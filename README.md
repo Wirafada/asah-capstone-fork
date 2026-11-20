@@ -1,5 +1,9 @@
 # Fullstack
 
+This project is for a gurame fish business that sells by kilogram. Customers browse the product and start a WhatsApp conversation with their requested weight. Admins maintain product information and inventory, record harvests, and enter sales completed outside the website.
+
+Start with the [product knowledge](docs/product/product-knowledge.md) to understand the application. The [documentation index](docs/README.md) is the entry point for project documentation. Setup and development instructions for the current codebase are below.
+
 An npm workspaces monorepo containing an Express API and a React application built with Vite. Both apps use strict TypeScript and build independently.
 
 ## Getting started
@@ -12,29 +16,38 @@ nvm use
 npm install
 cp apps/api/.env.example apps/api/.env
 cp apps/web/.env.example apps/web/.env
+# Fill required API configuration using your existing PostgreSQL. SMTP is optional.
+# See docs/authentication.md before running these commands.
+npm run db:migrate:up
+npm run db:seed:admin
 npm run dev
 ```
 
 The frontend runs at <http://localhost:5173> and the API health endpoint at <http://localhost:3000/api/v1/health>. The frontend displays the live API connection status. Stop both processes with Ctrl+C. If either development process exits, the other is stopped too. Vite fails instead of switching ports if port 5173 is already occupied.
 
-Environment files are optional for the default local configuration. Keep real values out of version control. After cloning a repository containing the lockfile, use `npm ci` for a reproducible installation.
+The API requires database, signing, and rate-limit configuration; SMTP is optional. Configuration is documented in [authentication setup](docs/authentication.md) and `apps/api/.env.example`. No database, SMTP service, or default admin credentials are created automatically. Keep real values out of version control. After cloning a repository containing the lockfile, use `npm ci` for a reproducible installation.
 
 ## Commands
 
 Run these from the repository root:
 
-| Command                | Purpose                                         |
-| ---------------------- | ----------------------------------------------- |
-| `npm run dev`          | Start both apps with automatic reloading        |
-| `npm run dev:api`      | Start only the Express API                      |
-| `npm run dev:web`      | Start only the React frontend                   |
-| `npm run build`        | Type-check and build both apps                  |
-| `npm run lint`         | Run ESLint without modifying files              |
-| `npm run typecheck`    | Type-check source, tests, and app configuration |
-| `npm test`             | Run both test suites once                       |
-| `npm run format`       | Format files and sort Tailwind classes          |
-| `npm run format:check` | Check formatting without modifying files        |
-| `npm run check`        | Run formatting, lint, types, tests, and builds  |
+| Command                                       | Purpose                                                        |
+| --------------------------------------------- | -------------------------------------------------------------- |
+| `npm run dev`                                 | Start both apps with automatic reloading                       |
+| `npm run dev:api`                             | Start only the Express API                                     |
+| `npm run dev:web`                             | Start only the React frontend                                  |
+| `npm run build`                               | Type-check and build both apps                                 |
+| `npm run lint`                                | Run ESLint without modifying files                             |
+| `npm run typecheck`                           | Type-check source, tests, and app configuration                |
+| `npm test`                                    | Run both test suites once                                      |
+| `npm run format`                              | Format files and sort Tailwind classes                         |
+| `npm run format:check`                        | Check formatting without modifying files                       |
+| `npm run db:migrate:create -- migration-name` | Create a TypeScript migration                                  |
+| `npm run db:migrate:up`                       | Apply pending database migrations                              |
+| `npm run db:migrate:down`                     | Roll back the latest migration (removes affected data)         |
+| `npm run db:seed:admin`                       | Create the configured admin if absent                          |
+| `npm run test:db`                             | Run integration tests in the configured separate test database |
+| `npm run check`                               | Run formatting, lint, types, tests, and builds                 |
 
 For watch-mode tests, use `npm run test:watch --workspace @fullstack/api` or `npm run test:watch --workspace @fullstack/web`.
 
@@ -46,6 +59,10 @@ apps/
     src/
       config/        Environment schema and configuration parsing
       controllers/   HTTP request and response handling
+      db/            PostgreSQL pool and versioned migrations
+      repositories/  Parameterized persistence queries
+      services/      Authentication, hashing, JWTs, and SMTP
+      scripts/       Explicit migration and admin seed commands
       middleware/    Error handling and unmatched routes
       routes/        URL-to-controller mappings
       validation/    Reusable Joi request validation
@@ -55,6 +72,7 @@ apps/
   web/
     src/
       api/           Axios client, request services, and response types
+      components/    Route guards and shadcn/ui components
       hooks/         React state and request lifecycle management
       pages/         Page-level presentation
       app.tsx        Application composition
@@ -91,7 +109,7 @@ Errors have an `error` envelope. Validation failures include `details` entries c
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Request validation failed.",
+    "message": "Periksa kembali data yang Anda masukkan.",
     "details": [{ "path": "body.name", "message": "\"name\" is required" }]
   }
 }
@@ -106,7 +124,7 @@ Unknown routes return JSON 404 responses, malformed JSON returns 400, and oversi
 3. Compose presentation under `pages/` and extract reusable UI into `components/` as needed. Use Tailwind utilities; Prettier sorts their order.
 4. Test meaningful user states and interactions with React Testing Library, and test request behavior independently of presentation.
 
-Joi is backend-only. Frontend form validation, routing, authentication, database access, and application features will be introduced with their requirements.
+Joi is backend-only. Admin authentication includes React Router, shadcn/ui forms, in-memory Bearer tokens, and rotating HttpOnly refresh cookies. See [the authentication contract and setup](docs/authentication.md). Session restoration is intentionally shared across mounts; do not abort a refresh on StrictMode effect cleanup.
 
 ## Configuration and independent builds
 
@@ -128,4 +146,4 @@ npm run start --workspace @fullstack/api
 
 The API starts from `apps/api/dist/server.js` and closes its HTTP server on SIGINT/SIGTERM, allowing up to ten seconds for active requests to finish. The frontend output is `apps/web/dist`; serve it from a separate static host. For local inspection of the built frontend, run `npm run preview --workspace @fullstack/web`. Vite preview is a local verification tool.
 
-Set the API's `CLIENT_ORIGIN` to the actual frontend origin and build the frontend with its deployed API URL. Express does not serve the frontend bundle. Database setup, authentication, deployment infrastructure, Docker, and CI are intentionally deferred.
+Set the API's `CLIENT_ORIGIN` to the actual frontend origin and build the frontend with its deployed API URL. Express does not serve the frontend bundle. Use HTTPS on same-site frontend/API domains for production, and configure your static host to serve `index.html` for frontend routes. PostgreSQL is an external prerequisite; SMTP is optional and needed only for new recovery emails. Deployment infrastructure, Docker, and CI are outside this implementation.

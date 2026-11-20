@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHealth } from '../src/api/health';
-import App from '../src/app';
+import { StatusPage } from '../src/pages/status-page';
 
 vi.mock('../src/api/health', () => ({ getHealth: vi.fn() }));
 const health = vi.mocked(getHealth);
@@ -14,7 +14,7 @@ beforeEach(() => {
 describe('connection status page', () => {
   it('shows loading while a request is pending', () => {
     health.mockReturnValue(new Promise(() => {}));
-    render(<App />);
+    render(<StatusPage />);
     expect(screen.getByRole('status')).toHaveTextContent(
       'Checking the API connection',
     );
@@ -22,7 +22,7 @@ describe('connection status page', () => {
 
   it('shows a successful connection', async () => {
     health.mockResolvedValue(undefined);
-    render(<App />);
+    render(<StatusPage />);
     await waitFor(() =>
       expect(screen.getByRole('status')).toHaveTextContent(
         'connected and ready',
@@ -40,7 +40,7 @@ describe('connection status page', () => {
         }),
     );
     const user = userEvent.setup();
-    render(<App />);
+    render(<StatusPage />);
     await user.click(
       await screen.findByRole('button', { name: 'Retry connection' }),
     );
@@ -58,7 +58,7 @@ describe('connection status page', () => {
 
   it('cancels the request when unmounted', () => {
     health.mockReturnValue(new Promise(() => {}));
-    const { unmount } = render(<App />);
+    const { unmount } = render(<StatusPage />);
     const signal = health.mock.calls[0]![0];
     expect(signal.aborted).toBe(false);
     unmount();
@@ -72,7 +72,7 @@ describe('connection status page', () => {
         rejectRequest = reject;
       }),
     );
-    const { unmount } = render(<App />);
+    const { unmount } = render(<StatusPage />);
     unmount();
     rejectRequest(new Error('cancelled'));
     await Promise.resolve();

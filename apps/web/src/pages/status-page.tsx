@@ -11,7 +11,10 @@ export function StatusPage() {
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-stone-100 px-6 py-16 text-stone-900">
-      <section className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-8 shadow-sm sm:p-12">
+      <section
+        lang="en"
+        className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-8 shadow-sm sm:p-12"
+      >
         <p className="text-xs font-semibold tracking-widest text-stone-500 uppercase">
           Fullstack
         </p>
@@ -22,6 +25,13 @@ export function StatusPage() {
           Your application is up and running. Check the connection below to get
           started.
         </p>
+        <a
+          href="/login"
+          lang="id"
+          className="mt-6 inline-flex text-sm font-medium text-emerald-800 underline-offset-4 hover:underline"
+        >
+          Masuk admin
+        </a>
         <div className="mt-8 rounded-2xl bg-stone-50 p-5">
           <div className="flex items-center gap-3">
             <span

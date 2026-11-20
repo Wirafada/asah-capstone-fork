@@ -1,3 +1,4 @@
+import functionSpacing from './tooling/function-spacing.js';
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -28,4 +29,8 @@ export default tseslint.config(
     },
   },
   prettier,
+  {
+    plugins: { local: { rules: { 'function-spacing': functionSpacing } } },
+    rules: { 'local/function-spacing': 'error' },
+  },
 );

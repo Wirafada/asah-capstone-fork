@@ -9,3 +9,18 @@ coverage/
 .env.*
 !.env.example
 .DS_Store
+
+.agents
+skills-lock.json
+
+# Local credentials, agent state, and database backups
+.aws/
+.ssh/
+.codex/
+secrets/
+*.pem
+*.key
+*.p12
+*.pfx
+*.dump
+*.backup

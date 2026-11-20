@@ -20,7 +20,12 @@
     "test": "npm run test --workspaces",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test && npm run build",
+    "db:migrate:create": "npm run db:migrate:create --workspace @fullstack/api --",
+    "db:migrate:up": "npm run db:migrate:up --workspace @fullstack/api",
+    "db:migrate:down": "npm run db:migrate:down --workspace @fullstack/api",
+    "db:seed:admin": "npm run db:seed:admin --workspace @fullstack/api",
+    "test:db": "npm run test:db --workspace @fullstack/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -28,9 +33,12 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
+    "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.6",
+    "@types/nodemailer": "^8.0.2",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",

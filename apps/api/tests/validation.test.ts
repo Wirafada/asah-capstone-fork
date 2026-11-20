@@ -88,10 +88,22 @@ describe('unexpected errors', () => {
       expect(response.body).toEqual({
         error: {
           code: 'INTERNAL_ERROR',
-          message: 'An unexpected error occurred.',
+          message:
+            'Layanan sedang mengalami gangguan. Silakan coba lagi nanti.',
         },
       });
       expect(log).toHaveBeenCalledOnce();
+      const diagnostic = log.mock.calls[0]![1];
+      expect(diagnostic).toMatchObject({
+        method: 'GET',
+        operation: '/failure',
+        errorType: 'Error',
+      });
+      expect(JSON.stringify(diagnostic)).not.toContain(
+        'private database connection details',
+      );
+      expect(diagnostic.requestId).toEqual(expect.any(String));
+      expect(diagnostic.stack.length).toBeGreaterThan(0);
     } finally {
       log.mockRestore();
     }

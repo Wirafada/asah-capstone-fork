@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
 import type { Environment } from '../config/env.js';
 
@@ -20,7 +21,11 @@ export class HttpError extends Error {
 
 export const notFound: RequestHandler = (_request, _response, next) => {
   next(
-    new HttpError(404, 'NOT_FOUND', 'The requested resource was not found.'),
+    new HttpError(
+      404,
+      'NOT_FOUND',
+      'Sumber daya yang diminta tidak ditemukan.',
+    ),
   );
 };
 
@@ -44,7 +49,7 @@ export function errorHandler(
       failure = new HttpError(
         400,
         'INVALID_JSON',
-        'Request body must contain valid JSON.',
+        'Data permintaan harus menggunakan format JSON yang valid.',
       );
     } else if (
       error instanceof Error &&
@@ -54,14 +59,48 @@ export function errorHandler(
       failure = new HttpError(
         413,
         'PAYLOAD_TOO_LARGE',
-        'Request body is too large.',
+        'Data permintaan terlalu besar.',
       );
     } else {
-      if (environment !== 'test') console.error(error);
+      if (environment !== 'test')
+        console.error('Terjadi kesalahan internal pada API.', {
+          requestId: randomUUID(),
+          method: _request.method,
+          // Route template only: never log URLs, bodies, headers, or error messages.
+          operation:
+            typeof _request.route?.path === 'string'
+              ? _request.route.path
+              : 'unmatched',
+          errorType:
+            error instanceof Error && /^[A-Za-z]+Error$/.test(error.name)
+              ? error.name
+              : 'Error',
+          code:
+            error &&
+            typeof error === 'object' &&
+            'code' in error &&
+            typeof error.code === 'string' &&
+            /^[A-Z0-9_]{1,40}$/.test(error.code)
+              ? error.code
+              : undefined,
+          // Extract only source locations, excluding messages and arbitrary stack text.
+          stack:
+            error instanceof Error
+              ? error.stack
+                  ?.split('\n')
+                  .slice(1)
+                  .flatMap(
+                    (line) =>
+                      line.match(
+                        /(?:file:\/\/)?(?:\/?[\w.@-]+\/)*[\w.-]+\.[cm]?[jt]sx?:\d+:\d+/g,
+                      ) ?? [],
+                  )
+              : [],
+        });
       failure = new HttpError(
         500,
         'INTERNAL_ERROR',
-        'An unexpected error occurred.',
+        'Layanan sedang mengalami gangguan. Silakan coba lagi nanti.',
       );
     }
 

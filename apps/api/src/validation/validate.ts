@@ -36,7 +36,7 @@ export function validate(
         new HttpError(
           400,
           'VALIDATION_ERROR',
-          'Request validation failed.',
+          'Periksa kembali data yang Anda masukkan.',
           details,
         ),
       );

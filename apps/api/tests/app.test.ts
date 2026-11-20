@@ -19,7 +19,7 @@ describe('HTTP application', () => {
     expect(response.body).toEqual({
       error: {
         code: 'NOT_FOUND',
-        message: 'The requested resource was not found.',
+        message: 'Sumber daya yang diminta tidak ditemukan.',
       },
     });
   });
@@ -33,7 +33,7 @@ describe('HTTP application', () => {
     expect(response.body).toEqual({
       error: {
         code: 'INVALID_JSON',
-        message: 'Request body must contain valid JSON.',
+        message: 'Data permintaan harus menggunakan format JSON yang valid.',
       },
     });
   });

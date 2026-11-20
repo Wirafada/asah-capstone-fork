@@ -1,0 +1,6 @@
+export default {
+  singleQuote: true,
+  trailingComma: 'all',
+  plugins: ['prettier-plugin-tailwindcss'],
+  tailwindStylesheet: './apps/web/src/index.css',
+};

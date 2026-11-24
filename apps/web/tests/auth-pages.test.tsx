@@ -25,6 +25,27 @@ vi.mock('../src/api/auth', async (original) => ({
   resetPassword: vi.fn(),
   retrySession: vi.fn(),
 }));
+vi.mock('../src/api/product', async (original) => ({
+  ...(await original<typeof import('../src/api/product')>()),
+  fetchAdminProduct: vi.fn().mockResolvedValue({
+    id: 'prod-1',
+    slug: 'gurame-segar',
+    name: 'Ikan Gurame Segar',
+    description: 'Gurame sehat dari kolam sendiri.',
+    pricePerKgIdr: 45000,
+    avgFishPerKg: 2.5,
+    minOrderKg: 1,
+    lowStockThresholdKg: 10,
+    availableWeightKg: 26.9,
+    availableFishCount: 73,
+    imageUrl: null,
+    whatsappNumber: '6281234567890',
+    storeAddress: 'Bogor',
+    operatingHours: '07.00-17.00',
+    isActive: true,
+    updatedAt: '2026-11-24T12:00:00.000Z',
+  }),
+}));
 const admin = {
   id: 'admin',
   name: 'Admin',
@@ -63,7 +84,7 @@ describe('authentication routes and forms', () => {
     const view = open('/dashboard');
     expect(screen.getByRole('status')).toHaveTextContent('Memeriksa sesi');
     expect(
-      screen.queryByRole('heading', { name: 'Dashboard' }),
+      screen.queryByRole('heading', { name: 'Ringkasan' }),
     ).not.toBeInTheDocument();
     session.status = 'anonymous';
     view.rerender(<App />);
@@ -72,15 +93,15 @@ describe('authentication routes and forms', () => {
     ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/login');
   });
-  it('redirects authenticated visitors from login to an empty dashboard', () => {
+  it('redirects authenticated visitors from login to the admin shell', async () => {
     session.status = 'authenticated';
     session.user = admin;
     open('/login');
     expect(
-      screen.getByRole('heading', { name: 'Dashboard' }),
+      await screen.findByRole('heading', { name: 'Ringkasan' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Ubah kata sandi' }),
+      screen.getByRole('link', { name: 'Ubah Kata Sandi' }),
     ).toHaveAttribute('href', '/settings/password');
     expect(screen.getByRole('button', { name: 'Keluar' })).toBeInTheDocument();
   });
@@ -109,7 +130,7 @@ describe('authentication routes and forms', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
     expect(
-      await screen.findByRole('heading', { name: 'Dashboard' }),
+      await screen.findByRole('heading', { name: 'Ringkasan' }),
     ).toBeInTheDocument();
     expect(signIn).toHaveBeenCalledWith(admin.email, 'a long test password');
   });
@@ -208,7 +229,7 @@ describe('authentication routes and forms', () => {
       'Tautan pemulihan tidak valid',
     );
     expect(
-      screen.getByRole('button', { name: 'Simpan kata sandi baru' }),
+      screen.getByRole('button', { name: 'Simpan kata sandi' }),
     ).toBeDisabled();
     expect(
       screen.getByRole('link', { name: 'Minta tautan pemulihan baru' }),
@@ -227,26 +248,22 @@ describe('authentication routes and forms', () => {
       'a new long password',
     );
     await user.type(
-      screen.getByLabelText('Konfirmasi kata sandi', { exact: true }),
+      screen.getByLabelText('Konfirmasi kata sandi baru', { exact: true }),
       'different password',
     );
-    await user.click(
-      screen.getByRole('button', { name: 'Simpan kata sandi baru' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Simpan kata sandi' }));
     expect(
       screen.getByText('Konfirmasi kata sandi tidak cocok.'),
     ).toBeInTheDocument();
     expect(resetPassword).not.toHaveBeenCalled();
     await user.clear(
-      screen.getByLabelText('Konfirmasi kata sandi', { exact: true }),
+      screen.getByLabelText('Konfirmasi kata sandi baru', { exact: true }),
     );
     await user.type(
-      screen.getByLabelText('Konfirmasi kata sandi', { exact: true }),
+      screen.getByLabelText('Konfirmasi kata sandi baru', { exact: true }),
       'a new long password',
     );
-    await user.click(
-      screen.getByRole('button', { name: 'Simpan kata sandi baru' }),
-    );
+    await user.click(screen.getByRole('button', { name: 'Simpan kata sandi' }));
     await waitFor(() => expect(window.location.pathname).toBe('/login'));
     expect(resetPassword).toHaveBeenCalledWith(
       token,
@@ -257,7 +274,7 @@ describe('authentication routes and forms', () => {
       'Kata sandi berhasil diatur ulang',
     );
   });
-  it('changes the password on a separate page and returns to login', async () => {
+  it('changes the password inside AdminLayout and returns to login', async () => {
     session.status = 'authenticated';
     session.user = admin;
     vi.mocked(changePassword).mockImplementation(async () => {
@@ -276,7 +293,7 @@ describe('authentication routes and forms', () => {
       'a new long password',
     );
     await user.type(
-      screen.getByLabelText('Konfirmasi kata sandi', { exact: true }),
+      screen.getByLabelText('Konfirmasi kata sandi baru', { exact: true }),
       'a new long password',
     );
     await user.click(screen.getByRole('button', { name: 'Ubah kata sandi' }));

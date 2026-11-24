@@ -1,55 +1,127 @@
-import { useRef, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { toast } from 'sonner';
-import { describeAuthError, signOut } from '@/api/auth';
-import { Button } from '@/components/ui/button';
+import { Link } from 'react-router-dom';
+import { ArrowRight, KeyRound, Store } from 'lucide-react';
+import { useAdminProduct } from '@/hooks/use-admin-product';
 import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { formatKg, formatRupiah } from '@/lib/format';
 
 export function DashboardPage() {
-  const navigate = useNavigate();
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const submitting = useRef(false);
-  async function logout() {
-    if (submitting.current) return;
-    submitting.current = true;
-    setPending(true);
-    setError(null);
-    try {
-      const message = await signOut();
-      toast.success(message);
-      navigate('/login', { replace: true, state: { success: message } });
-    } catch (failure) {
-      setError(describeAuthError(failure).message);
-    } finally {
-      submitting.current = false;
-      setPending(false);
-    }
-  }
+  const { product, loading, error, reload } = useAdminProduct();
+
   return (
-    <main className="mx-auto min-h-svh max-w-6xl px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4 border-b pb-6">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <nav aria-label="Akun admin" className="flex items-center gap-2">
-          <Button variant="ghost" asChild>
-            <Link to="/settings/password">Ubah kata sandi</Link>
-          </Button>
+    <div className="grid gap-6">
+      <div className="grid gap-2">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">
+          Ringkasan
+        </h1>
+        <p className="text-sm leading-[1.6] text-muted-foreground">
+          Kelola informasi produk, kontak WhatsApp, dan pantau stok siap jual
+          usaha gurame Anda.
+        </p>
+      </div>
+
+      {error && (
+        <Alert variant="warning" className="items-center justify-between">
+          <span>{error}</span>
           <Button
+            type="button"
             variant="outline"
-            disabled={pending}
+            size="sm"
+            className="min-h-11 sm:min-h-9"
             onClick={() => {
-              void logout();
+              void reload();
             }}
           >
-            {pending ? 'Memproses…' : 'Keluar'}
+            Muat ulang
           </Button>
-        </nav>
-      </header>
-      {error && (
-        <Alert variant="warning" className="mt-6">
-          {error}
         </Alert>
       )}
-    </main>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>Stok Siap Jual Saat Ini</CardTitle>
+            <CardDescription>
+              Diperbarui otomatis dari mutasi stok pada Fase 3 dan transaksi
+              pada Fase 5.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            {loading ? (
+              <p className="font-mono text-sm text-muted-foreground">
+                Memuat data produk…
+              </p>
+            ) : product ? (
+              <>
+                <p className="font-mono text-[28px] font-semibold tracking-tight">
+                  {formatKg(product.availableWeightKg)} kg
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Badge
+                    variant={
+                      product.availableWeightKg > 0 ? 'masuk' : 'neutral'
+                    }
+                  >
+                    <span className="font-mono">
+                      {product.availableFishCount} ekor hidup
+                    </span>
+                  </Badge>
+                  <span className="font-mono text-[13px] text-muted-foreground">
+                    Harga aktif: {formatRupiah(product.pricePerKgIdr)} / kg
+                  </span>
+                </div>
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Data produk belum tersedia. Jalankan seeder produk terlebih
+                dahulu.
+              </p>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Pengaturan &amp; Akses Cepat</CardTitle>
+            <CardDescription>
+              Grafik KPI penjualan, catatan panen, dan ekspor CSV akan aktif
+              setelah Fase 3–7 selesai.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <Button asChild className="w-full justify-between">
+              <Link to="/dashboard/product">
+                <span className="flex items-center gap-2">
+                  <Store aria-hidden="true" />
+                  Buka Pengaturan Produk &amp; Toko
+                </span>
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              asChild
+              className="w-full justify-between"
+            >
+              <Link to="/settings/password">
+                <span className="flex items-center gap-2">
+                  <KeyRound aria-hidden="true" />
+                  Ubah Kata Sandi Admin
+                </span>
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }

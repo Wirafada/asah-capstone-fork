@@ -2,8 +2,11 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
+  CircleAlert,
+  CircleCheck,
   Eye,
   EyeOff,
+  Info,
   LoaderCircle,
   ShieldCheck,
 } from 'lucide-react';
@@ -16,22 +19,27 @@ import {
   signIn,
   type AuthFailure,
 } from '@/api/auth';
-import { useAuth } from '@/hooks/use-auth';
+import pondHero from '@/assets/pond-hero.jpg';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   Card,
   CardContent,
   CardDescription,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { useAuth } from '@/hooks/use-auth';
 
 type Mode = 'login' | 'forgot' | 'reset' | 'change';
-const content = {
+
+const content: Record<
+  Mode,
+  { title: string; description: string; submit: string }
+> = {
   login: {
     title: 'Masuk admin',
     description: 'Masuk untuk mengelola usaha gurame Anda.',
@@ -39,13 +47,13 @@ const content = {
   },
   forgot: {
     title: 'Lupa kata sandi?',
-    description: 'Masukkan email admin untuk menerima tautan pemulihan.',
+    description: 'Kami akan mengirim tautan pemulihan ke email Anda.',
     submit: 'Kirim tautan pemulihan',
   },
   reset: {
     title: 'Atur ulang kata sandi',
-    description: 'Buat kata sandi baru untuk akun admin Anda.',
-    submit: 'Simpan kata sandi baru',
+    description: 'Buat kata sandi baru untuk mengamankan akun Anda.',
+    submit: 'Simpan kata sandi',
   },
   change: {
     title: 'Ubah kata sandi',
@@ -53,15 +61,24 @@ const content = {
     submit: 'Ubah kata sandi',
   },
 };
+
 interface Field {
   name: string;
   label: string;
   type: 'email' | 'password';
   autoComplete: string;
+  placeholder?: string;
 }
+
 const fields: Record<Mode, Field[]> = {
   login: [
-    { name: 'email', label: 'Email', type: 'email', autoComplete: 'username' },
+    {
+      name: 'email',
+      label: 'Email',
+      type: 'email',
+      autoComplete: 'username',
+      placeholder: 'admin@usahagurame.id',
+    },
     {
       name: 'password',
       label: 'Kata sandi',
@@ -70,7 +87,13 @@ const fields: Record<Mode, Field[]> = {
     },
   ],
   forgot: [
-    { name: 'email', label: 'Email', type: 'email', autoComplete: 'email' },
+    {
+      name: 'email',
+      label: 'Email',
+      type: 'email',
+      autoComplete: 'email',
+      placeholder: 'admin@usahagurame.id',
+    },
   ],
   reset: [
     {
@@ -81,7 +104,7 @@ const fields: Record<Mode, Field[]> = {
     },
     {
       name: 'confirmPassword',
-      label: 'Konfirmasi kata sandi',
+      label: 'Konfirmasi kata sandi baru',
       type: 'password',
       autoComplete: 'new-password',
     },
@@ -101,68 +124,60 @@ const fields: Record<Mode, Field[]> = {
     },
     {
       name: 'confirmPassword',
-      label: 'Konfirmasi kata sandi',
+      label: 'Konfirmasi kata sandi baru',
       type: 'password',
       autoComplete: 'new-password',
     },
   ],
 };
 
-function PasswordField({
+function AuthField({
   field,
+  visible,
   error,
   disabled,
+  clearError,
 }: {
   field: Field;
+  visible: boolean;
   error?: string;
   disabled: boolean;
+  clearError: () => void;
 }) {
-  const [visible, setVisible] = useState(false);
   const hint = field.name === 'newPassword';
   const describedBy =
     [error ? `${field.name}-error` : '', hint ? `${field.name}-hint` : '']
       .filter(Boolean)
       .join(' ') || undefined;
+
   return (
-    <div className="grid gap-2.5">
+    <div className="grid gap-2">
       <Label htmlFor={field.name}>{field.label}</Label>
-      <div className="relative">
-        <Input
-          id={field.name}
-          name={field.name}
-          type={field.type === 'password' && visible ? 'text' : field.type}
-          autoComplete={field.autoComplete}
-          required
-          disabled={disabled}
-          aria-invalid={!!error}
-          aria-describedby={describedBy}
-          className={field.type === 'password' ? 'pr-11' : ''}
-        />
-        {field.type === 'password' && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="absolute top-0 right-0"
-            disabled={disabled}
-            aria-label={`${visible ? 'Sembunyikan' : 'Tampilkan'} ${field.label.toLowerCase()}`}
-            aria-pressed={visible}
-            onClick={() => setVisible(!visible)}
-          >
-            {visible ? <EyeOff /> : <Eye />}
-          </Button>
-        )}
-      </div>
+      <Input
+        id={field.name}
+        name={field.name}
+        type={field.type === 'password' && visible ? 'text' : field.type}
+        autoComplete={field.autoComplete}
+        placeholder={field.placeholder}
+        autoCorrect={field.type === 'email' ? 'off' : undefined}
+        autoCapitalize={field.type === 'email' ? 'none' : undefined}
+        spellCheck={field.type === 'email' ? false : undefined}
+        required
+        disabled={disabled}
+        aria-invalid={!!error}
+        aria-describedby={describedBy}
+        onChange={clearError}
+      />
       {hint && (
         <p
           id={`${field.name}-hint`}
-          className="text-xs leading-relaxed text-muted-foreground"
+          className="font-mono text-[13px] leading-[1.6] text-muted-foreground"
         >
           Gunakan 15–128 karakter. Spasi dan karakter Unicode diperbolehkan.
         </p>
       )}
       {error && (
-        <p id={`${field.name}-error`} className="text-sm text-destructive">
+        <p id={`${field.name}-error`} className="text-[13px] text-destructive">
           {error}
         </p>
       )}
@@ -179,23 +194,29 @@ export function AuthPage({ mode }: { mode: Mode }) {
       ? (new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '')
       : '',
   );
+  const [showPasswords, setShowPasswords] = useState(false);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const [failure, setFailure] = useState<AuthFailure | null>(null);
+  const [failureCount, setFailureCount] = useState(0);
   const [success, setSuccess] = useState<string | null>(null);
   const feedbackRef = useRef<HTMLDivElement>(null);
   const copy = content[mode];
+
   useEffect(() => {
-    if (mode === 'reset' && window.location.hash)
+    if (mode === 'reset' && window.location.hash) {
       window.history.replaceState(
         window.history.state,
         '',
         `${window.location.pathname}${window.location.search}`,
       );
+    }
   }, [mode]);
+
   useEffect(() => {
     if (failure) feedbackRef.current?.focus();
-  }, [failure]);
+  }, [failure, failureCount]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitting.current) return;
@@ -203,56 +224,70 @@ export function AuthPage({ mode }: { mode: Mode }) {
       new FormData(event.currentTarget),
     ) as Record<string, string>;
     const errors: Record<string, string> = {};
-    for (const field of fields[mode])
-      if (!values[field.name])
+    for (const field of fields[mode]) {
+      if (!values[field.name]) {
         errors[field.name] = `${field.label} wajib diisi.`;
+      }
+    }
     if (
       values.newPassword &&
       (Array.from(values.newPassword).length < 15 ||
         Array.from(values.newPassword).length > 128)
-    )
+    ) {
       errors.newPassword = 'Kata sandi harus berisi 15–128 karakter.';
-    if (values.confirmPassword && values.confirmPassword !== values.newPassword)
+    }
+    if (
+      values.confirmPassword &&
+      values.confirmPassword !== values.newPassword
+    ) {
       errors.confirmPassword = 'Konfirmasi kata sandi tidak cocok.';
+    }
     if (Object.keys(errors).length) {
       setFailure({
         message: 'Periksa kembali data yang Anda masukkan.',
         fields: errors,
         warning: false,
       });
+      setFailureCount((c) => c + 1);
       return;
     }
+
     submitting.current = true;
     setPending(true);
     setFailure(null);
     setSuccess(null);
     try {
       let message: string;
-      if (mode === 'login')
+      if (mode === 'login') {
         message = await signIn(values.email!, values.password!);
-      else if (mode === 'forgot') message = await forgotPassword(values.email!);
-      else if (mode === 'reset')
+      } else if (mode === 'forgot') {
+        message = await forgotPassword(values.email!);
+      } else if (mode === 'reset') {
         message = await resetPassword(
           token,
           values.newPassword!,
           values.confirmPassword!,
         );
-      else
+      } else {
         message = await changePassword(
           values.currentPassword!,
           values.newPassword!,
           values.confirmPassword!,
         );
+      }
       toast.success(message);
-      if (mode === 'forgot') setSuccess(message);
-      else
+      if (mode === 'forgot') {
+        setSuccess(message);
+      } else {
         navigate(mode === 'login' ? '/dashboard' : '/login', {
           replace: true,
           state: { success: message },
         });
+      }
     } catch (error) {
       const described = describeAuthError(error);
       setFailure(described);
+      setFailureCount((c) => c + 1);
       if (described.warning) toast.warning(described.message);
       else toast.error(described.message);
     } finally {
@@ -260,111 +295,250 @@ export function AuthPage({ mode }: { mode: Mode }) {
       setPending(false);
     }
   }
+
   const flash = (location.state as { success?: string } | null)?.success;
   const invalidLink = mode === 'reset' && !/^[A-Za-z0-9_-]{43}$/.test(token);
-  return (
-    <main className="flex min-h-svh items-center justify-center px-4 py-12 sm:px-6">
-      <div className="w-full max-w-md">
-        <div className="mb-7 flex items-center justify-center gap-2 text-sm font-medium text-primary">
-          <ShieldCheck className="size-5" aria-hidden="true" />
-          Area admin
+  const hasPasswordField = fields[mode].some((f) => f.type === 'password');
+
+  function clearFieldError(name: string) {
+    if (!failure?.fields[name]) return;
+    setFailure((prev) => {
+      if (!prev) return null;
+      const nextFields = { ...prev.fields };
+      delete nextFields[name];
+      return { ...prev, fields: nextFields };
+    });
+  }
+
+  const formContent = (
+    <form
+      noValidate
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+      className="grid gap-5"
+      aria-busy={pending}
+    >
+      {mode === 'login' && flash && (
+        <Alert variant="success">
+          <CircleCheck
+            className="mt-0.5 size-[18px] shrink-0"
+            aria-hidden="true"
+          />
+          <span>{flash}</span>
+        </Alert>
+      )}
+      {mode === 'login' && session.notice && (
+        <Alert variant="warning">
+          <CircleAlert
+            className="mt-0.5 size-[18px] shrink-0"
+            aria-hidden="true"
+          />
+          <span>{session.notice}</span>
+        </Alert>
+      )}
+      {success && (
+        <Alert variant="info">
+          <Info className="mt-0.5 size-[18px] shrink-0" aria-hidden="true" />
+          <span>{success}</span>
+        </Alert>
+      )}
+      {invalidLink && (
+        <Alert variant="warning">
+          <CircleAlert
+            className="mt-0.5 size-[18px] shrink-0"
+            aria-hidden="true"
+          />
+          <span>Tautan pemulihan tidak valid. Silakan minta tautan baru.</span>
+        </Alert>
+      )}
+      {failure && (
+        <Alert
+          ref={feedbackRef}
+          tabIndex={-1}
+          variant={failure.warning ? 'warning' : 'destructive'}
+        >
+          <CircleAlert
+            className="mt-0.5 size-[18px] shrink-0"
+            aria-hidden="true"
+          />
+          <span>{failure.message}</span>
+        </Alert>
+      )}
+
+      {fields[mode].map((field) => (
+        <AuthField
+          key={field.name}
+          field={field}
+          visible={showPasswords}
+          disabled={pending || invalidLink}
+          clearError={() => clearFieldError(field.name)}
+          {...(failure?.fields[field.name]
+            ? { error: failure.fields[field.name] }
+            : {})}
+        />
+      ))}
+
+      {hasPasswordField && (
+        <button
+          type="button"
+          aria-pressed={showPasswords}
+          disabled={pending || invalidLink}
+          onClick={() => setShowPasswords((v) => !v)}
+          className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
+        >
+          {showPasswords ? (
+            <EyeOff className="size-[18px]" aria-hidden="true" />
+          ) : (
+            <Eye className="size-[18px]" aria-hidden="true" />
+          )}
+          <span>
+            {showPasswords ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+          </span>
+        </button>
+      )}
+
+      {mode === 'login' && (
+        <Link
+          to="/forgot-password"
+          className="inline-flex min-h-11 items-center justify-self-end text-[13px] font-medium text-accent-foreground underline-offset-4 hover:underline"
+        >
+          Lupa kata sandi?
+        </Link>
+      )}
+
+      <Button
+        type="submit"
+        disabled={pending || invalidLink}
+        className="w-full"
+      >
+        {pending && (
+          <LoaderCircle className="animate-spin" aria-hidden="true" />
+        )}
+        {pending ? 'Memproses…' : copy.submit}
+      </Button>
+
+      {mode === 'reset' && (
+        <div className="text-center text-[13px]">
+          <Link
+            className="font-medium text-primary underline-offset-4 hover:underline"
+            to="/forgot-password"
+          >
+            Minta tautan pemulihan baru
+          </Link>
+        </div>
+      )}
+    </form>
+  );
+
+  if (mode === 'change') {
+    return (
+      <div className="mx-auto grid w-full max-w-xl gap-6">
+        <div className="grid gap-1.5">
+          <h1 className="text-[28px] leading-tight font-semibold tracking-[-0.02em]">
+            {copy.title}
+          </h1>
+          <p className="text-sm text-muted-foreground">{copy.description}</p>
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>{copy.title}</CardTitle>
-            <CardDescription>{copy.description}</CardDescription>
+            <CardTitle>Keamanan akun admin</CardTitle>
+            <CardDescription>
+              Perbarui kata sandi secara berkala untuk menjaga keamanan data
+              kolam dan transaksi.
+            </CardDescription>
           </CardHeader>
-          <CardContent>
-            <form
-              noValidate
-              onSubmit={(event) => {
-                void submit(event);
-              }}
-              className="grid gap-5"
-              aria-busy={pending}
-            >
-              {mode === 'login' && flash && (
-                <Alert variant="success">{flash}</Alert>
-              )}
-              {mode === 'login' && session.notice && (
-                <Alert variant="warning">{session.notice}</Alert>
-              )}
-              {success && <Alert variant="success">{success}</Alert>}
-              {invalidLink && (
-                <Alert variant="warning">
-                  Tautan pemulihan tidak valid. Silakan minta tautan baru.
-                </Alert>
-              )}
-              {failure && (
-                <Alert
-                  ref={feedbackRef}
-                  tabIndex={-1}
-                  variant={failure.warning ? 'warning' : 'destructive'}
-                >
-                  {failure.message}
-                </Alert>
-              )}
-              {fields[mode].map((field) => (
-                <PasswordField
-                  key={field.name}
-                  field={field}
-                  disabled={pending || invalidLink}
-                  {...(failure?.fields[field.name]
-                    ? { error: failure.fields[field.name] }
-                    : {})}
-                />
-              ))}
-              {mode === 'login' && (
-                <Link
-                  to="/forgot-password"
-                  className="justify-self-end text-sm text-primary underline-offset-4 hover:underline"
-                >
-                  Lupa kata sandi?
-                </Link>
-              )}
-              <Button
-                type="submit"
-                disabled={pending || invalidLink}
-                className="w-full"
-              >
-                {pending && (
-                  <LoaderCircle className="animate-spin" aria-hidden="true" />
-                )}
-                {pending ? 'Memproses…' : copy.submit}
-              </Button>
-            </form>
-          </CardContent>
-          <CardFooter className="justify-center">
+          <CardContent className="grid gap-5">
+            {formContent}
             <Link
-              className="flex items-center gap-2 text-sm text-muted-foreground underline-offset-4 hover:underline"
-              to={
-                mode === 'login'
-                  ? '/'
-                  : mode === 'change'
-                    ? '/dashboard'
-                    : '/login'
-              }
+              to="/dashboard"
+              className="inline-flex min-h-11 w-fit items-center gap-2 text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
             >
               <ArrowLeft className="size-4" aria-hidden="true" />
-              {mode === 'login'
-                ? 'Kembali ke beranda'
-                : mode === 'change'
-                  ? 'Kembali ke dashboard'
-                  : 'Kembali ke halaman masuk'}
+              Kembali ke ringkasan
             </Link>
-          </CardFooter>
-          {mode === 'reset' && (
-            <div className="px-6 text-center text-sm">
-              <Link
-                className="text-primary underline-offset-4 hover:underline"
-                to="/forgot-password"
-              >
-                Minta tautan pemulihan baru
-              </Link>
-            </div>
-          )}
+          </CardContent>
         </Card>
       </div>
+    );
+  }
+
+  return (
+    <main className="grid min-h-svh bg-background text-foreground lg:grid-cols-2">
+      <aside className="relative hidden flex-col justify-between overflow-hidden bg-[var(--brand-forest)] p-12 text-[var(--brand-forest-foreground)] lg:flex">
+        <img
+          src={pondHero}
+          alt=""
+          width={720}
+          height={960}
+          loading="lazy"
+          decoding="async"
+          aria-hidden="true"
+          className="absolute inset-0 size-full object-cover"
+        />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 bg-gradient-to-t from-[var(--dark-canvas)] via-transparent to-[var(--brand-forest)] opacity-80"
+        />
+        <div className="relative z-10 flex items-center gap-3 text-[15px] font-medium">
+          <ShieldCheck className="size-[22px]" aria-hidden="true" />
+          <span>Area Admin • Usaha Gurame</span>
+        </div>
+        <div className="relative z-10 grid gap-5">
+          <p className="text-5xl leading-[1.12] font-semibold tracking-[-0.04em]">
+            Dari kolam, tercatat rapi.
+          </p>
+          <p className="max-w-[460px] text-lg leading-[1.6] opacity-90">
+            Pantau Stok Siap Jual, Catatan Panen, &amp; Kas Masuk Secara Akurat
+          </p>
+        </div>
+      </aside>
+
+      <section className="flex flex-col bg-card">
+        <div className="flex items-center gap-3 border-b border-border bg-background px-5 py-4 lg:hidden">
+          <ShieldCheck
+            className="size-[18px] text-primary"
+            aria-hidden="true"
+          />
+          <span className="text-[13px] font-medium">
+            Area Admin • Usaha Gurame
+          </span>
+        </div>
+
+        <div className="flex flex-1 flex-col gap-8 p-5 sm:p-10">
+          <div className="flex items-center justify-between gap-3">
+            <Link
+              to={mode === 'login' ? '/' : '/login'}
+              className="inline-flex min-h-11 items-center gap-2.5 text-[13px] text-foreground underline-offset-4 hover:underline"
+            >
+              <ArrowLeft className="size-[18px]" aria-hidden="true" />
+              <span>
+                {mode === 'login'
+                  ? 'Kembali ke beranda'
+                  : 'Kembali ke halaman masuk'}
+              </span>
+            </Link>
+            <ThemeToggle />
+          </div>
+
+          <div className="flex flex-1 flex-col justify-center pb-10 lg:pb-20">
+            <div className="mx-auto grid w-full max-w-[400px] gap-6">
+              <div className="grid gap-2">
+                <h1 className="text-2xl leading-tight font-semibold tracking-[-0.02em] sm:text-[28px]">
+                  {copy.title}
+                </h1>
+                <p className="text-sm leading-[1.6] text-muted-foreground">
+                  {copy.description}
+                </p>
+              </div>
+              {formContent}
+              <p className="text-[13px] leading-[1.6] text-muted-foreground">
+                Akses khusus pengelola Usaha Gurame.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
     </main>
   );
 }

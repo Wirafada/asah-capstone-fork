@@ -1,0 +1,460 @@
+# Development phases and project success roadmap
+
+This document translates [Product knowledge](product-knowledge.md) into a step-by-step fullstack execution roadmap, database blueprint, API/UI contracts, and practical recommendations to make the Gurame Fish platform succeed both for real-world operations and capstone evaluation.
+
+---
+
+## 1. Roadmap at a glance
+
+| Phase   | Title                                                       | Status    | Depends on | Can run in parallel with |
+| ------- | ----------------------------------------------------------- | --------- | ---------- | ------------------------ |
+| Phase 0 | Monorepo, tooling, health check, and quality gates          | Completed | —          | —                        |
+| Phase 1 | Admin authentication, sessions, and password recovery       | Completed | Phase 0    | —                        |
+| Phase 2 | Product & store settings + mobile-first Admin shell         | Completed | Phase 1    | —                        |
+| Phase 3 | Sellable inventory ledger & manual stock adjustments        | Planned   | Phase 2    | —                        |
+| Phase 4 | Pond harvest operational notes & manual restock shortcut    | Planned   | Phase 3    | Phase 5, Phase 6         |
+| Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Planned   | Phase 3    | Phase 4, Phase 6         |
+| Phase 6 | Public customer storefront & WhatsApp order builder         | Planned   | Phase 3    | Phase 4, Phase 5         |
+| Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Planned   | Phases 4–6 | —                        |
+
+```mermaid
+flowchart LR
+  P0["Phase 0: Monorepo & Tooling (Done)"] --> P1["Phase 1: Admin Auth (Done)"]
+  P1 --> P2["Phase 2: Product Settings & Admin Shell (Done)"]
+  P2 --> P3["Phase 3: Inventory Ledger & Adjustments"]
+  P3 --> P4["Phase 4: Harvest Notes"]
+  P3 --> P5["Phase 5: Transactions & WA Receipt"]
+  P3 --> P6["Phase 6: Customer Storefront & WA Order"]
+  P4 --> P7["Phase 7: KPI Dashboard & CSV Exports"]
+  P5 --> P7
+  P6 --> P7
+```
+
+> **Team velocity tip:** Once **Phase 3** merges, teammates can build **Phase 4 (Harvests)**, **Phase 5 (Transactions)**, and **Phase 6 (Customer Storefront)** concurrently without blocking one another.
+
+---
+
+## 2. Core domain workflows & invariants
+
+Understanding the strict boundary between **Harvest**, **Sellable Inventory**, **Transactions**, and **Customer WhatsApp Inquiries** prevents the most common bugs in fish-farm inventory systems.
+
+```mermaid
+flowchart TD
+  H["Pond Harvest Note (harvests table)"] -. "Optional UI pre-fill only (NEVER auto-adds stock)" .-> R["Admin Manual Restock (reason: restock)"]
+  R --> INV["Sellable Inventory (available_weight_kg & available_fish_count >= 0)"]
+  M["Fish Deaths (reason: mortality)"] --> INV
+  C["Manual Correction (reason: correction)"] --> INV
+  CUST["Customer Website (/)"] -- "Opens WhatsApp message only (NO DB write, NO stock change)" --> WA["WhatsApp Chat Off-Site"]
+  WA -- "Deal completed" --> TX["Admin Records Transaction (transactions table)"]
+  TX -- "Atomic deduction (reason: sale)" --> INV
+  VOID["Admin Voids Mistaken Transaction"] -- "Atomic restore (reason: void_reversal)" --> INV
+```
+
+### Non-negotiable business rules
+
+| Rule                          | Specification                                                                                                                                                                     |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Harvest ≠ sellable stock**  | Harvest records (`harvests`) are pond operational notes (`harvest_date`, `fish_count`, `weight_kg`, `pond_location`, `notes`). Saving or editing a harvest never changes stock.   |
+| **Explicit inventory gate**   | Fish become sellable **only** when an Admin records an inventory addition (`restock` or positive `correction`).                                                                   |
+| **Dual-unit stock tracking**  | Sellable stock tracks **both** `available_weight_kg` (`NUMERIC(10,2)`, e.g. `12.50` kg) and `available_fish_count` (`INTEGER`), backed by an immutable `inventory_movements` log. |
+| **Strict non-negative stock** | `available_weight_kg >= 0` and `available_fish_count >= 0` are enforced in both service logic (`SELECT ... FOR UPDATE`) and PostgreSQL `CHECK` constraints.                       |
+| **Insufficient stock guard**  | If a sale or mortality entry exceeds available `kg` or `fish_count`, the API rejects with `409 INSUFFICIENT_INVENTORY` and prompts the Admin to restock or apply a correction.    |
+| **Whole-Rupiah pricing**      | All monetary values (`price_per_kg_idr`, `cash_inflow_idr`) use whole Indonesian Rupiah integers (`BIGINT` in SQL, safe integer in JS) with zero floating-point rounding drift.   |
+| **Server-calculated inflow**  | `price_per_kg_idr` defaults to the product's current price (editable per deal). Server computes `cash_inflow_idr = Math.round(weight_kg * price_per_kg_idr)`.                     |
+| **Void instead of delete**    | Mistaken transactions are never silently deleted; voiding marks `status = 'voided'`, excludes them from revenue KPIs, and inserts a `void_reversal` inventory movement.           |
+| **Read-only storefront**      | Opening WhatsApp from `/` never creates a transaction or reserves/decreases inventory.                                                                                            |
+
+---
+
+## 3. Database schema blueprint
+
+All schema changes use versioned TypeScript migrations under `apps/api/src/db/migrations` via `npm run db:migrate:create -- <name>`.
+
+### Planned tables
+
+1. **`products`** _(MVP seeds one primary Gurame product; foreign keys allow adding size grades/variants later without schema changes)_
+   - `id` (`uuid PRIMARY KEY`)
+   - `slug` (`text NOT NULL UNIQUE`, default `'gurame-segar'`)
+   - `name` (`text NOT NULL`, 1–120 chars)
+   - `description` (`text NOT NULL`, 0–2000 chars)
+   - `price_per_kg_idr` (`bigint NOT NULL CHECK (price_per_kg_idr > 0)`)
+   - `avg_fish_per_kg` (`numeric(5,2) NOT NULL CHECK (avg_fish_per_kg > 0)`)
+   - `min_order_kg` (`numeric(6,2) NOT NULL DEFAULT 1.00 CHECK (min_order_kg > 0)`)
+   - `low_stock_threshold_kg` (`numeric(10,2) NOT NULL DEFAULT 10.00 CHECK (low_stock_threshold_kg >= 0)`)
+   - `available_weight_kg` (`numeric(10,2) NOT NULL DEFAULT 0 CHECK (available_weight_kg >= 0)`)
+   - `available_fish_count` (`integer NOT NULL DEFAULT 0 CHECK (available_fish_count >= 0)`)
+   - `image_url` (`text`, nullable — falls back to bundled Gurame photo when null)
+   - `whatsapp_number` (`text NOT NULL`, normalized digits e.g. `'6281234567890'`)
+   - `store_address` (`text NOT NULL DEFAULT ''`)
+   - `operating_hours` (`text NOT NULL DEFAULT ''`)
+   - `is_active` (`boolean NOT NULL DEFAULT true`)
+   - `created_at`, `updated_at` (`timestamptz NOT NULL DEFAULT now()`)
+
+2. **`inventory_movements`** _(Append-only audit ledger)_
+   - `id` (`uuid PRIMARY KEY`)
+   - `product_id` (`uuid NOT NULL REFERENCES products(id) ON DELETE RESTRICT`)
+   - `transaction_id` (`uuid REFERENCES transactions(id) ON DELETE RESTRICT`, nullable; required when `reason IN ('sale', 'void_reversal')`)
+   - `reason` (`text NOT NULL CHECK (reason IN ('restock', 'mortality', 'correction', 'sale', 'void_reversal'))`)
+   - `delta_weight_kg` (`numeric(10,2) NOT NULL`) — positive for `restock`/`void_reversal`, negative for `mortality`/`sale`, non-zero signed for `correction`
+   - `delta_fish_count` (`integer NOT NULL`) — signed integer matching direction rules
+   - `balance_weight_kg` (`numeric(10,2) NOT NULL CHECK (balance_weight_kg >= 0)`) — snapshot after movement
+   - `balance_fish_count` (`integer NOT NULL CHECK (balance_fish_count >= 0)`) — snapshot after movement
+   - `notes` (`text NOT NULL DEFAULT ''`)
+   - `created_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
+   - `created_at` (`timestamptz NOT NULL DEFAULT now()`)
+   - Indexes: `(product_id, created_at DESC)`, `(reason, created_at DESC)`
+
+3. **`harvests`** _(Standalone pond harvest logs)_
+   - `id` (`uuid PRIMARY KEY`)
+   - `harvest_date` (`date NOT NULL`)
+   - `fish_count` (`integer NOT NULL CHECK (fish_count > 0)`)
+   - `weight_kg` (`numeric(10,2) NOT NULL CHECK (weight_kg > 0)`)
+   - `pond_location` (`text NOT NULL DEFAULT ''`, up to 120 chars, e.g. `'Kolam A1'`)
+   - `notes` (`text NOT NULL DEFAULT ''`, up to 1000 chars)
+   - `created_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
+   - `created_at`, `updated_at` (`timestamptz NOT NULL DEFAULT now()`)
+   - Index: `(harvest_date DESC, created_at DESC)`
+
+4. **`transactions`** _(Completed off-site sales & void status)_
+   - `id` (`uuid PRIMARY KEY`)
+   - `product_id` (`uuid NOT NULL REFERENCES products(id) ON DELETE RESTRICT`)
+   - `transaction_date` (`date NOT NULL`)
+   - `fish_count` (`integer NOT NULL CHECK (fish_count > 0)`)
+   - `weight_kg` (`numeric(10,2) NOT NULL CHECK (weight_kg > 0)`)
+   - `price_per_kg_idr` (`bigint NOT NULL CHECK (price_per_kg_idr > 0)`)
+   - `cash_inflow_idr` (`bigint NOT NULL CHECK (cash_inflow_idr >= 0)`)
+   - `pickup_method` (`text NOT NULL CHECK (pickup_method IN ('pickup_at_store', 'cod', 'deliver'))`)
+   - `buyer_name` (`text NOT NULL DEFAULT ''`, up to 120 chars)
+   - `notes` (`text NOT NULL DEFAULT ''`, up to 1000 chars)
+   - `status` (`text NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'voided'))`)
+   - `void_reason` (`text`)
+   - `voided_at` (`timestamptz`)
+   - `voided_by` (`uuid REFERENCES users(id) ON DELETE RESTRICT`)
+   - `created_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
+   - `created_at` (`timestamptz NOT NULL DEFAULT now()`)
+   - Indexes: `(transaction_date DESC, created_at DESC)`, `(status, transaction_date DESC)`
+
+> **Migration ordering note:** Create `products` in Phase 2, `inventory_movements` (initially without `transaction_id` FK, or add `transaction_id` FK in Phase 5 when `transactions` is created) in Phase 3, `harvests` in Phase 4, and `transactions` + `inventory_movements.transaction_id` FK in Phase 5 so every phase's migration runs cleanly in order.
+
+---
+
+## 4. Completed foundation phases
+
+### Phase 0 — Monorepo, quality gates, and API health _(Completed)_
+
+- npm workspaces monorepo (`@fullstack/api` + `@fullstack/web`) with strict TypeScript, ESLint, Prettier + Tailwind class sorting, and `npm run check`.
+- Express 5 API with `/api/v1/health`, Joi request/env validation, structured `{ data }` / `{ error }` JSON envelopes, and Supertest coverage.
+- React 19 + Vite + Tailwind v4 frontend with Axios client and live health check page.
+
+### Phase 1 — Admin authentication & session security _(Completed)_
+
+- PostgreSQL migrations (`users`, `auth_sessions`, `refresh_tokens`, `password_reset_tokens`) and `npm run db:seed:admin`.
+- Argon2id password hashing, HS256 access JWTs, rotating HttpOnly refresh cookies, `X-CSRF-Protection: 1` enforcement, per-route rate limiting, and optional SMTP recovery.
+- Frontend `/login`, `/forgot-password`, `/reset-password`, `/settings/password`, `AuthGuard`, cross-tab session coordination, and initial `/dashboard` shell.
+
+### Phase 2 — Product & store settings + mobile-first Admin shell _(Completed)_
+
+- PostgreSQL `products` migration (`1795132800002_products.ts`) with `CHECK` constraints and idempotent `npm run db:seed:product`.
+- Reusable `requireAdminAuth` + `requireCsrf` middleware (`admin-auth.ts`), public `GET /api/v1/product`, and admin `GET`/`PUT /api/v1/admin/product` with WhatsApp normalization (`62...`) and stock-field immutability.
+- Warm Stone + Deep Pond Emerald `light-dark()` theme system, responsive Pond-Side `AdminLayout` (live stock header pill, mobile bottom nav, native `<dialog>` `ActionSheet`), and `/dashboard/product` settings screen with live storefront & WhatsApp previews.
+- Documented in [Product & store settings](../features/product-settings.md), [Pond-side admin shell](../features/admin-shell.md), and [Design system](../features/design-system.md).
+
+---
+
+## 5. Upcoming vertical development phases
+
+Each phase below is structured vertically (**Database → Backend API → Frontend Web → Verification**) so fullstack developers can ship end-to-end increments or Backend/Frontend teammates can split cleanly along the API contract.
+
+---
+
+### Phase 2 — Product & store settings + mobile-first Admin shell _(Completed)_
+
+**Goal:** Establish the primary Gurame product configuration (pricing, average fish/kg, WhatsApp destination, store details, image URL, low-stock threshold) and upgrade `/dashboard` into a mobile-first **"Pond-Side" Admin shell** ready for all operational modules.
+
+#### Database
+
+- [x] Create migration adding `products` table with `CHECK` constraints.
+- [x] Add idempotent product seeding (`npm run db:seed:product`) creating the default `'gurame-segar'` product if no product exists.
+
+#### Backend API
+
+- [x] Add authentication middleware (`requireAdminAuth`) for `/api/v1/admin/*` routes (Bearer JWT + active DB session check; require `X-CSRF-Protection: 1` on mutating methods `POST`/`PUT`/`PATCH`/`DELETE`).
+- [x] `GET /api/v1/product` _(Public)_ — returns active product card details (`name`, `description`, `pricePerKgIdr`, `avgFishPerKg`, `minOrderKg`, `availableWeightKg`, `imageUrl`, `whatsappNumber`, `storeAddress`, `operatingHours`). Excludes internal admin thresholds if unneeded publicly.
+- [x] `GET /api/v1/admin/product` _(Admin)_ — returns full product configuration including `availableWeightKg`, `availableFishCount`, and `lowStockThresholdKg`.
+- [x] `PUT /api/v1/admin/product` _(Admin)_ — Joi-validated update for `name`, `description`, `pricePerKgIdr`, `avgFishPerKg`, `minOrderKg`, `lowStockThresholdKg`, `imageUrl`, `whatsappNumber` (normalized to `62...` digits), `storeAddress`, and `operatingHours`. Never directly overwrites `available_weight_kg` or `available_fish_count` (those belong strictly to Phase 3 movements).
+
+#### Frontend Web
+
+- [x] Build `AdminLayout` wrapping protected routes (`/dashboard`, `/dashboard/inventory`, `/dashboard/harvests`, `/dashboard/transactions`, `/dashboard/product`, `/settings/password`):
+  - Desktop: clean left sidebar + top header with live sellable stock pill (`X.XX kg • Y ekor`).
+  - Mobile ("Pond-Side UX"): fixed bottom navigation bar + sticky **"Quick Action"** trigger with minimum `44px` tap targets for single-handed phone use near ponds.
+- [x] Build `/dashboard/product` (**Pengaturan Produk & Toko**) form using shadcn/ui inputs, live Rupiah preview, WhatsApp number test-link preview, and image URL preview with built-in Gurame fallback image.
+
+#### Verification
+
+- [x] Supertest tests covering public `GET /api/v1/product`, unauthorized/CSRF rejection on `PUT /api/v1/admin/product`, WhatsApp phone normalization, and validation errors.
+- [x] DB integration test verifying constraints and idempotent product seed.
+- [x] Frontend RTL test for loading, editing, and saving product settings.
+
+---
+
+### Phase 3 — Sellable inventory ledger & manual stock adjustments
+
+**Goal:** Enable Admins to control sellable stock explicitly—adding sellable fish (`restock`), recording fish deaths (`mortality`), and making stock reconciliations (`correction`)—with strict non-negative enforcement and a complete audit trail.
+
+#### Database
+
+- [ ] Create migration adding `inventory_movements` table (`restock`, `mortality`, `correction`, `sale`, `void_reversal`) with post-movement balance snapshots (`balance_weight_kg`, `balance_fish_count`).
+
+#### Backend API
+
+- [ ] Implement transactional `InventoryService.recordMovement` using `BEGIN` + `SELECT ... FROM products WHERE id = $1 FOR UPDATE`:
+  - `restock`: requires `deltaWeightKg > 0` and `deltaFishCount > 0` (or allows one `> 0` and the other `>= 0` when adjusting partial weight/count; recommended: both `> 0` for `restock` and `mortality`, signed non-zero for `correction`).
+  - `mortality`: converts positive input quantities into negative deltas (`-weightKg`, `-fishCount`).
+  - `correction`: accepts signed `deltaWeightKg` and/or `deltaFishCount` (at least one non-zero) with mandatory `notes` explaining the reconciliation (e.g., natural fish weight gain/shrinkage in holding tank).
+  - Checks resulting `available_weight_kg >= 0` and `available_fish_count >= 0`; throws `409 Conflict` (`code: 'INSUFFICIENT_INVENTORY'`) with a clear Indonesian message if stock would go below zero.
+- [ ] `POST /api/v1/admin/inventory/movements` _(Admin)_ — records `restock`, `mortality`, or `correction`.
+- [ ] `GET /api/v1/admin/inventory/movements` _(Admin)_ — paginated ledger with optional filters (`reason`, `dateFrom`, `dateTo`).
+
+#### Frontend Web
+
+- [ ] Build `/dashboard/inventory` (**Stok Siap Jual**):
+  - Current stock hero cards: **Berat Siap Jual (`kg`)**, **Jumlah Ikan Hidup (`ekor`)**, and **Rata-rata Berat Aktual (`kg/ekor`)**.
+  - Low-stock warning `Alert` whenever `availableWeightKg <= lowStockThresholdKg`.
+  - Three dedicated, mistake-proof Pond-Side quick-action dialogs/tabs:
+    1. **Tambah Stok Jual (`Restock`)** — positive kg + fish count + optional note.
+    2. **Catat Ikan Mati (`Mortality`)** — dead fish count + weight (with helper button to estimate weight from `avgFishPerKg` if dead fish weren't weighed) + cause note.
+    3. **Koreksi Stok (`Correction`)** — either enter target actual stock (UI computes delta) or signed adjustment + mandatory reason.
+  - Filterable movement history table with color-coded badges (`Masuk`, `Kematian`, `Koreksi`, `Terjual`, `Batal Transaksi`).
+
+#### Verification
+
+- [ ] DB concurrency test (`test:db`): two simultaneous mortality deductions against limited stock ensure one succeeds, one returns `409 INSUFFICIENT_INVENTORY`, and stock never drops below `0`.
+- [ ] Frontend tests verifying stock cards, low-stock alert state, and movement form validation.
+
+---
+
+### Phase 4 — Pond harvest operational notes & manual restock shortcut
+
+**Goal:** Give Admins a fast, reliable pond-harvest log (`harvests`) capturing date, fish count, weight, pond location, and notes—completely decoupled from automatic inventory changes—plus a convenient shortcut to open the manual Restock form.
+
+#### Database
+
+- [ ] Create migration adding `harvests` table (`harvest_date`, `fish_count`, `weight_kg`, `pond_location`, `notes`, `created_by`).
+
+#### Backend API
+
+- [ ] `POST /api/v1/admin/harvests` _(Admin)_ — creates a harvest note. **Must not** modify `products` or `inventory_movements`.
+- [ ] `GET /api/v1/admin/harvests` _(Admin)_ — paginated list ordered by `harvest_date DESC, created_at DESC`, with `dateFrom` / `dateTo` and `pondLocation` filters plus period totals (`totalHarvestedWeightKg`, `totalHarvestedFishCount`).
+- [ ] `PUT /api/v1/admin/harvests/:id` & `DELETE /api/v1/admin/harvests/:id` _(Admin)_ — allows fixing typos on harvest notes without any side effect on inventory.
+
+#### Frontend Web
+
+- [ ] Build `/dashboard/harvests` (**Catatan Panen Kolam**):
+  - Clear informational banner: _"Catatan panen tidak otomatis menambah stok jual. Gunakan tombol Tambah ke Stok Jual setelah ikan disortir."_
+  - Quick-entry form: `Tanggal Panen` (defaults to today), `Jumlah Ikan (ekor)`, `Total Berat (kg)` (displays calculated `rata-rata ekor/kg` live), optional `Lokasi Kolam` (e.g., `Kolam B2`), and `Catatan Sortir / Kondisi`.
+  - Harvest history list with edit/delete actions and an optional **"Buka Form Stok Jual"** shortcut button on each row that navigates/opens Phase 3's manual Restock dialog with a pre-filled note (`"Hasil sortir panen <tanggal> (<kolam>)"`) so the Admin manually types the actual sellable `kg` and `ekor`.
+
+#### Verification
+
+- [ ] API & DB tests proving creating, updating, and deleting harvests leaves `products.available_weight_kg` and `inventory_movements` completely unchanged.
+- [ ] Frontend test verifying harvest creation and the manual Restock pre-fill dialog flow.
+
+---
+
+### Phase 5 — Sales transactions, atomic stock deduction, void recovery & 1-click WA receipt
+
+**Goal:** Let Admins record completed sales, enforce `cash_inflow = weight_kg × price_per_kg`, atomically deduct sellable stock, safely recover from entry mistakes via **Void**, and copy a formatted WhatsApp receipt in one tap.
+
+#### Database
+
+- [ ] Create migration adding `transactions` table and linking `inventory_movements.transaction_id` (`REFERENCES transactions(id)`).
+
+#### Backend API
+
+- [ ] `POST /api/v1/admin/transactions` _(Admin)_ — runs inside a single PostgreSQL transaction:
+  1. Locks `products` row (`FOR UPDATE`).
+  2. Checks `available_weight_kg >= weight_kg` and `available_fish_count >= fish_count`; otherwise throws `409 INSUFFICIENT_INVENTORY` (returning current `availableWeightKg` and `availableFishCount` in error metadata/message so the UI can offer a quick restock/correction link).
+  3. Computes `cash_inflow_idr = Math.round(weight_kg * price_per_kg_idr)`.
+  4. Inserts `transactions` row (`status = 'completed'`).
+  5. Updates `products` stock and inserts `inventory_movements` row (`reason = 'sale'`, `transaction_id`, negative deltas).
+- [ ] `GET /api/v1/admin/transactions` _(Admin)_ — paginated list with filters (`dateFrom`, `dateTo`, `pickupMethod`, `status`) and summary totals for matching `completed` transactions.
+- [ ] `POST /api/v1/admin/transactions/:id/void` _(Admin)_ — requires `{ voidReason }`:
+  1. Locks transaction and product rows (`FOR UPDATE`).
+  2. Rejects with `409 ALREADY_VOIDED` if already voided.
+  3. Marks transaction `status = 'voided'`, `void_reason`, `voided_at = now()`, `voided_by`.
+  4. Restores `weight_kg` and `fish_count` to `products` and inserts `inventory_movements` (`reason = 'void_reversal'`, `transaction_id`).
+
+#### Frontend Web
+
+- [ ] Build `/dashboard/transactions` (**Transaksi Penjualan**):
+  - Fast Pond-Side **Catat Transaksi** form:
+    - `Tanggal Transaksi` (default today)
+    - `Berat Terjual (kg)` (step `0.01`) & `Jumlah Ikan (ekor)` (shows remaining stock inline!)
+    - `Harga per Kg (Rp)` (pre-filled from product's current `pricePerKgIdr`, editable for wholesale/negotiated deals)
+    - Read-only live **Total Kas Masuk (`Rp`)** (`weight × pricePerKg`)
+    - `Metode Pengambilan` radio pills: `Ambil di Toko`, `COD`, `Diantar (Deliver)`
+    - Optional `Nama Pembeli` & `Catatan`
+  - **Insufficient Stock helper**: if Admin enters more kg/fish than available, show inline warning + quick button to open **Tambah / Koreksi Stok** without losing form state.
+  - **Post-save success modal / toast with 1-Click `"Salin Struk WhatsApp"`** button (also available on every completed row in the table).
+  - **Batalkan (Void) dialog** requiring a short reason and confirming stock restoration.
+
+#### Verification
+
+- [ ] DB transactional tests (`test:db`):
+  - Recording a sale decreases stock and logs a `sale` movement atomically.
+  - Insufficient weight or fish count rolls back completely with zero partial writes.
+  - Voiding restores exact weight and fish count, logs `void_reversal`, and prevents double-voiding.
+- [ ] Frontend tests covering auto-calculated `cashInflow`, insufficient stock alert, void confirmation, and clipboard receipt copy.
+
+---
+
+### Phase 6 — High-conversion public customer storefront & WhatsApp order flow
+
+**Goal:** Turn `/` into an inviting, fast, trustworthy Gurame storefront where customers check live availability, calculate estimated price & fish count, and launch a pre-formatted WhatsApp chat in seconds.
+
+#### Routing & API
+
+- [ ] Move existing technical `StatusPage` from `/` to `/status` (updating `status-page` route references while keeping all `StatusPage` tests green).
+- [ ] Consume public `GET /api/v1/product` from Phase 2 (no new backend endpoints needed; storefront makes zero mutating calls).
+
+#### Frontend Web
+
+- [ ] Build public `StorefrontPage` at `/`:
+  - **Freshness & Trust Hero**: Product name, appetizing Gurame photo (`imageUrl` with high-quality local fallback), description, **Harga per Kg (`Rp .../kg`)**, average size badge (`~X ekor/kg`), and live stock indicator (`Stok tersedia: XX.X kg` or `Stok sedang kosong`).
+  - **Interactive Order Calculator Card**:
+    - Desired weight input (`kg`, respecting `minOrderKg`, with quick-pick chips e.g. `1 kg`, `2 kg`, `5 kg`, `10 kg`).
+    - Instant breakdown: **Estimasi Total Harga (`Rp ...`)** and **Estimasi Jumlah Ikan (`~X–Y ekor`)** with a clear note that final total follows actual scale weight when packed.
+    - Optional `Nama Anda` and `Metode Pengambilan` selector (`Ambil di Tempat`, `COD (Bayar saat Terima)`, `Diantar / Kurir`) with clear microcopy explaining each method.
+    - Primary CTA **"Pesan Sekarang via WhatsApp"** opening `https://wa.me/<whatsappNumber>?text=<encodedMessage>` in a new tab.
+  - **Out-of-stock / Over-stock UX**:
+    - If `desiredKg > availableWeightKg` (when stock > 0), show a friendly notice that current ready stock is `X kg` (allowing customer to either cap to `X kg` or ask via WhatsApp for larger orders).
+    - When `availableWeightKg === 0`, switch CTA to **"Tanya Ketersediaan Stok via WhatsApp"** with a pre-filled inquiry message.
+  - **Store Info Footer**: Store address, operating hours, subtle `"Masuk Admin"` link (`/login`).
+
+#### Verification
+
+- [ ] Frontend RTL tests verifying:
+  - Live Rupiah & estimated fish calculation as customer types `kg`.
+  - Generated `wa.me` URL and URL-encoded Bahasa Indonesia message across pickup options.
+  - Zero-stock fallback UI and API error/retry state.
+
+---
+
+### Phase 7 — Aquaculture & business KPI dashboard, CSV exports & launch polish
+
+**Goal:** Transform `/dashboard` from a blank landing shell into an executive decision center for the farm owner, add one-click CSV bookkeeping exports for Excel/Google Sheets, and run full launch verification.
+
+#### Backend API
+
+- [ ] `GET /api/v1/admin/dashboard/summary?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` _(Admin)_ — returns aggregated metrics in one fast query set:
+  - **Current Stock Snapshot**: `availableWeightKg`, `availableFishCount`, `lowStockThresholdKg`, `isLowStock`.
+  - **Sales KPIs** (`status = 'completed'` in range): `totalCashInflowIdr`, `totalSoldWeightKg`, `totalSoldFishCount`, `transactionCount`, `avgRealizedPricePerKgIdr`, breakdown by `pickupMethod`, and daily sales series for charting.
+  - **Aquaculture Mortality Insight** (`reason = 'mortality'` in range): `mortalityFishCount`, `mortalityWeightKg`, and `estimatedMortalityLossIdr` (`mortalityWeightKg × current pricePerKgIdr`).
+  - **Pond Harvest vs. Restock Summary** (in range): `harvestedWeightKg`, `harvestedFishCount` vs. `restockedWeightKg`, `restockedFishCount`.
+- [ ] CSV Export endpoints (or streamed `text/csv; charset=utf-8` with UTF-8 BOM `\uFEFF` so Microsoft Excel opens Indonesian columns cleanly):
+  - `GET /api/v1/admin/exports/transactions.csv?dateFrom=...&dateTo=...`
+  - `GET /api/v1/admin/exports/harvests.csv?dateFrom=...&dateTo=...`
+  - `GET /api/v1/admin/exports/inventory-movements.csv?dateFrom=...&dateTo=...`
+
+#### Frontend Web
+
+- [ ] Upgrade `/dashboard` (**Ringkasan Bisnis & Kolam**):
+  - Date range selector (`Hari Ini`, `7 Hari Terakhir`, `30 Hari Terakhir`, `Bulan Ini`, `Kustom`).
+  - Top **Pond-Side Quick Action Bar**: `+ Catat Transaksi`, `+ Tambah Stok`, `+ Catat Panen`, `+ Catat Kematian`.
+  - KPI Cards: **Total Kas Masuk (`Rp`)**, **Ikan Terjual (`kg` & `ekor`)**, **Stok Siap Jual Saat Ini**, **Kematian Ikan & Estimasi Kerugian (`Rp`)**, and **Total Panen Kolam (`kg`)**.
+  - Clean lightweight SVG/CSS bar trend of daily cash inflow & pickup method distribution (avoiding bloated chart bundles unless needed).
+  - **Unduh Laporan CSV** dropdown on Dashboard and on each module table.
+
+#### Verification
+
+- [ ] API & DB tests verifying KPI math accuracy (confirming `voided` transactions are excluded from revenue and mortality loss matches movement logs).
+- [ ] CSV export tests verifying headers, UTF-8 BOM, CSV formula-injection escaping (prefixing leading `=`, `+`, `-`, `@` in free-text notes with `'`), and date filtering.
+- [ ] Full suite pass: `npm run check` and `npm run test:db`, plus mobile viewport (`375px`) walkthrough.
+
+---
+
+## 6. Standard Bahasa Indonesia message templates
+
+### Customer WhatsApp order message (`availableWeightKg > 0`)
+
+```text
+Halo Admin, saya ingin memesan *Ikan Gurame Segar*.
+
+• Berat pesanan: 3.00 kg (estimasi ~6–9 ekor)
+• Estimasi harga: Rp 135.000 (Rp 45.000/kg)
+• Metode pengambilan: COD (Bayar di Tempat)
+• Nama pemesan: Budi
+
+Mohon info ketersediaan dan total akhirnya setelah ditimbang ya. Terima kasih!
+```
+
+### Customer WhatsApp stock inquiry (`availableWeightKg === 0`)
+
+```text
+Halo Admin, saya melihat stok *Ikan Gurame Segar* di website sedang habis. Kapan stok siap jual tersedia kembali untuk pesanan sekitar 3.00 kg? Terima kasih!
+```
+
+### Admin 1-click WhatsApp receipt (`Salin Struk WhatsApp`)
+
+```text
+*STRUK PEMBELIAN — IKAN GURAME SEGAR*
+Tanggal: 24 Nov 2026
+Pembeli: Budi
+--------------------------------
+Jumlah Ikan : 7 ekor
+Berat Aktual: 3,10 kg
+Harga / kg  : Rp 45.000
+Metode      : COD
+--------------------------------
+*Total Bayar: Rp 139.500*
+
+Terima kasih sudah berbelanja! Ikan segar langsung dari kolam kami.
+```
+
+---
+
+## 7. Ideas & playbook to make this project succeed
+
+### A. Domain ideas that impress real owners & capstone evaluators
+
+1. **Mortality Opportunity-Loss Visibility (`Kerugian Kematian Ikan`)**
+   - Most student projects only show "current stock" and "total sales". Showing fish-farm owners _"12 fish (4.2 kg) died this month ≈ Rp 189.000 potential revenue lost"_ turns raw logs into actionable pond/water-quality feedback.
+2. **Pond-Side Mobile Ergonomics**
+   - Fish harvests, mortality checks, and cash handovers happen outdoors with wet hands—not at a desk. Designing Admin actions with sticky mobile buttons, numeric input keyboards (`inputMode="decimal"` / `inputMode="numeric"`), smart defaults (today's date, current product price), and 2-tap workflows makes the app genuinely usable in the field.
+3. **Closing the WhatsApp Loop (`WA Order → Physical Weigh-In → 1-Click WA Struk`)**
+   - Because live fish cannot have an exact weight until netted and placed on a scale, online cart checkouts fail for live fish businesses. Explaining _why_ the customer estimates weight online, chats on WhatsApp, and receives an exact weighed receipt back on WhatsApp demonstrates deep product thinking during capstone Q&A.
+4. **Accountant-Ready CSV Exports (with Spreadsheet Injection Protection)**
+   - UMKM owners still share monthly summaries in Excel or Google Sheets. Providing UTF-8 BOM CSV exports—while sanitizing free-text notes against CSV formula injection—shows both business empathy and security maturity.
+
+### B. Engineering practices to keep velocity high and bugs zero
+
+1. **Money & Weight Precision Discipline**
+   - PostgreSQL returns `NUMERIC` and `BIGINT` columns as strings in `node-pg` (`pg`) by default to preserve precision. Parse and format them through a dedicated shared helper (`parseNumericKg`, `formatRupiah`) in `apps/api` and `apps/web` rather than ad-hoc `Number()` calls scattered across components.
+2. **Concurrency Safety on Inventory**
+   - Always lock the `products` row (`SELECT ... FOR UPDATE`) inside a single `BEGIN ... COMMIT` database client transaction before validating and updating `available_weight_kg` and `available_fish_count`. Include one parallel-request test in `apps/api/tests/db/` to prove stock can never go negative under race conditions.
+3. **Parallel Team Workflow (Backend + Frontend)**
+   - At the start of each phase, spend 15 minutes locking the **endpoint URL, request payload, and JSON response type**. Once agreed:
+     - **Backend** implements migration + repository + service + controller + Supertest/DB tests.
+     - **Frontend** builds API client functions + hooks + pages + RTL tests (mocking the API function in Vitest just like `apps/web/tests/status-page.test.tsx`).
+     - Both merge cleanly with zero rework.
+
+### C. Recommended 5-minute capstone demo script
+
+1. **Show the Empty-Stock Guardrail (30s):** Open `/` as a Customer when stock is `0 kg` → show the `"Tanya Ketersediaan Stok via WhatsApp"` state.
+2. **Log a Pond Harvest Note (45s):** Switch to Admin mobile view (`/dashboard/harvests`) → record harvesting `100 ekor / 36.50 kg` from `Kolam A1`. Point out on the top badge that **sellable stock is still `0 kg`** (proving Harvest ≠ Sellable Inventory).
+3. **Release Sorted Fish into Sellable Inventory (45s):** Click `"Buka Form Stok Jual"` → enter the sorted sellable subset (`80 ekor / 30.00 kg`). Show `/` immediately updating live to `30.00 kg` available!
+4. **Customer Storefront Order (45s):** As a Customer on `/`, enter `3 kg`, choose `COD`, see instant `Rp` + `~ekor` estimate, and click **Pesan via WhatsApp** to preview the formatted message.
+5. **Record Weighed Sale + Copy WA Struk (60s):** Back as Admin, record the actual weighed sale (`7 ekor`, `3.10 kg`) → show stock automatically dropping to `26.90 kg / 73 ekor` → click **Salin Struk WhatsApp** and paste the formatted receipt.
+6. **Log Mortality, Void a Typo & Export KPIs (45s):** Log `2 ekor` fish death, demonstrate voiding a mistaken transaction (stock restores cleanly), show `/dashboard` KPI & mortality cards, and download `transactions.csv`.
+
+---
+
+## Related documentation
+
+- [Product knowledge](product-knowledge.md) — Confirmed business rules and domain definitions
+- [Developer onboarding](../onboarding.md) — Local setup, layer conventions, and verification workflow
+- [Admin authentication](../features/authentication.md) — Auth configuration, security contract, and DB test setup
+- [Product & store settings](../features/product-settings.md) — Phase 2 product schema, API contract, and settings UI
+- [Front-End UI tech debt](../tech-debt.md) — UI surfaces not yet covered by Wonder Design
+- [Documentation hub](../README.md) — Entry point for all project docs

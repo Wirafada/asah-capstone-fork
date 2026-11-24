@@ -1,0 +1,80 @@
+# Pond-Side Admin Shell & Dashboard (Phase 2)
+
+The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes with persistent navigation, a shared live-stock context, desktop sidebar ergonomics, and single-handed mobile controls designed for outdoor fish-pond operations.
+
+## Key files
+
+| File                                          | Responsibility                                                                                |
+| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `apps/web/src/app.tsx`                        | Route hierarchy, `AuthGuard` nesting, `React.lazy` code splitting, and `RouteFallback`        |
+| `apps/web/src/components/admin-layout.tsx`    | Desktop sidebar/header, mobile header/bottom nav, live stock badge, logout, and `ActionSheet` |
+| `apps/web/src/hooks/use-admin-product.ts`     | `AdminProductContext` and `useAdminProduct()` hook shared across admin screens                |
+| `apps/web/src/components/ui/action-sheet.tsx` | Accessible native `<dialog>` bottom sheet / modal for mobile `"Aksi Cepat"`                   |
+| `apps/web/src/pages/dashboard-page.tsx`       | Phase 2 `/dashboard` overview with live sellable stock snapshot and quick links               |
+| `apps/web/src/pages/coming-soon-page.tsx`     | Temporary placeholder view for Phases 3–5 routes (`/inventory`, `/harvests`, `/transactions`) |
+
+---
+
+## Route map
+
+```text
+/                         StatusPage (moves to /status when Phase 6 Storefront ships)
+/login                    AuthPage (guest-guarded via <AuthGuard guest />)
+/forgot-password          AuthPage (mode="forgot")
+/reset-password           AuthPage (mode="reset")
+<AuthGuard>
+  <AdminLayout>
+    /dashboard            DashboardPage (Phase 2 stock summary; Phase 7 KPI hub)
+    /dashboard/product    ProductSettingsPage (lazy-loaded)
+    /dashboard/inventory  ComingSoonPage — Fase 3 (lazy-loaded)
+    /dashboard/harvests   ComingSoonPage — Fase 4 (lazy-loaded)
+    /dashboard/transactions ComingSoonPage — Fase 5 (lazy-loaded)
+    /settings/password    AuthPage (mode="change")
+*                         404 "Halaman tidak ditemukan" fallback
+```
+
+---
+
+## Shared product & stock context (`AdminProductContext`)
+
+`AdminLayout` fetches `GET /api/v1/admin/product` once on mount (with `AbortController` cleanup) and exposes `{ product, loading, error, reload, setProduct }` via `useAdminProduct()`:
+
+- **Header live stock pill:** Both desktop (`h-20` top bar) and mobile sticky headers render `● X,XX kg • Y ekor` in `JetBrains Mono`, switching badge styling between `masuk` (emerald when `availableWeightKg > 0`) and `neutral` (`0,00 kg` or loading).
+- **Zero stale reads after edits:** When [ProductSettingsPage](product-settings.md) updates settings—or when upcoming Phase 3/5 forms mutate stock—calling `setProduct(updated)` or `reload()` updates the shell header and child pages simultaneously.
+
+---
+
+## Responsive Pond-Side ergonomics
+
+### Desktop (`md:` and up)
+
+- **Collapsible `260px` sidebar:** Contains brand identity (`Usaha Gurame • Area Admin`), 5 primary `NavLink` items (`min-h-12`), and bottom account actions (`Ubah Kata Sandi`, `Keluar`). Toggled via the header's `PanelLeft` icon button (`aria-expanded`).
+- **Sticky top header:** Displays the active route title, live stock badge, and [ThemeToggle](design-system.md).
+
+### Mobile (`< md`, 390px Pond-Side view)
+
+- **Sticky compact top header:** Current page title, live stock badge, and `ThemeToggle`.
+- **Fixed bottom bar (`pb-[max(0.75rem,env(safe-area-inset-bottom))]`):**
+  1. Full-width primary `"Aksi Cepat"` button (`min-h-12`).
+  2. 5-column bottom tab bar (`Ringkasan`, `Transaksi`, `Stok`, `Panen`, `Produk`) with `60px` minimum height tap targets (`min-h-[60px]`).
+  3. Main content reserves bottom padding (`pb-44 md:pb-8`) so form footers and cards are never obscured behind the fixed bar.
+
+---
+
+## Native `<dialog>` `ActionSheet`
+
+`apps/web/src/components/ui/action-sheet.tsx` implements the mobile `"Aksi Cepat"` sheet using modern web platform primitives without heavy third-party drawer dependencies:
+
+- Opens as a true top-layer modal via `dialog.showModal()`, providing native Escape-key dismissal, focus trapping, and inert background behavior.
+- Uses HTML `<dialog closedby="any">` for native backdrop light-dismiss, paired with a `pointerdown` + `pointerup` bounding-box fallback for browsers where `HTMLDialogElement.prototype.closedBy` is not yet supported.
+- Prevents background page scroll chaining via `dialog:modal { overscroll-behavior: contain; }` in `src/index.css`.
+- Houses immediate navigation to **Pengaturan Produk & Toko**, mobile account controls (**Ubah Kata Sandi** and **Keluar**, which are hidden when the desktop sidebar collapses on mobile), and phase-badged shortcuts to upcoming Phase 3–5 modules.
+
+> **Design note:** Several views in this shell (`ActionSheet`, `ComingSoonPage`, Phase 2 `DashboardPage`, and `/settings/password`) were built in code without dedicated Wonder Design artboards. See [Front-End UI tech debt](../tech-debt.md) for details.
+
+---
+
+- [Documentation hub](../README.md)
+- [Product & store settings](product-settings.md)
+- [Design system & theming](design-system.md)
+- [Front-End UI tech debt](../tech-debt.md)

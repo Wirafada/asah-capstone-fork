@@ -84,10 +84,10 @@ apps/
     src/
       api/                    Axios clients (apiClient, authTransport), services, error mappers
       assets/                 Bundled fallback & hero images (gurame-fallback.jpg, pond-hero.jpg)
-      components/             AuthGuard, AdminLayout, ThemeToggle, and UI primitives (ui/)
+      components/             AuthGuard, AdminLayout, InventoryDialog, ThemeToggle, and UI primitives (ui/)
       hooks/                  Session, health, and AdminProductContext hooks
-      lib/                    Rupiah/kg/WhatsApp formatters, color-scheme store, class merge
-      pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, ComingSoon)
+      lib/                    Rupiah/kg/decimal/date/WhatsApp formatters, color-scheme store, class merge
+      pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, Inventory, ComingSoon)
       app.tsx                 BrowserRouter route tree, lazy boundaries, and Sonner Toaster
       index.css               Design tokens, light-dark() palette, typography, dialog rules
     tests/                    Vitest + React Testing Library suites
@@ -110,7 +110,7 @@ tooling/
 1. **Database migration (if needed):** Create a versioned TypeScript migration via `npm run db:migrate:create -- <name>` under `apps/api/src/db/migrations`. Enforce invariants with PostgreSQL `CHECK` constraints (non-negative stock, positive Rupiah `bigint`). Note that `pg` returns `BIGINT` and `NUMERIC` columns as strings—parse them through explicit helpers (`parseSafeRupiah`, `parseNumericKg` in `repositories/product.repository.ts`).
 2. **Validation (`validation/`):** Define Joi schemas and apply `validate({ body, query, params })` only for the request parts used. Joi conversion and defaults are enabled, `abortEarly` is disabled, and unknown object keys are rejected by default.
 3. **Read validated inputs (`controllers/`):** Read converted inputs from `res.locals.validated` (never mutate Express 5's read-only `req.query` getter). Express 5 forwards rejected async handlers automatically to `errorHandler`; throw `HttpError(status, code, indonesianMessage)` for expected client/conflict errors.
-4. **Protect admin routes (`middleware/admin-auth.ts`):** Apply both `requireCsrf` (requiring `X-CSRF-Protection: 1` and matching `Origin` on `POST`/`PUT`/`PATCH`/`DELETE`) and `requireAdminAuth` (verifying the Bearer JWT and active database session) plus `Cache-Control: no-store` on `/api/v1/admin/*` routers.
+4. **Protect admin routes (`middleware/admin-auth.ts`):** Apply `express-rate-limit`, `requireCsrf` (requiring `X-CSRF-Protection: 1` and matching `Origin` on `POST`/`PUT`/`PATCH`/`DELETE`), and `requireAdminAuth` (verifying the Bearer JWT and active database session) plus `Cache-Control: no-store` on `/api/v1/admin/*` routers.
 5. **Response envelopes:**
    - Success: `{ "data": { ... } }`
    - Error: `{ "error": { "code": "...", "message": "Indonesian user-facing message", "details"?: [{ "path": "body.field", "message": "..." }] } }`

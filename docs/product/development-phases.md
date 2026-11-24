@@ -11,7 +11,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 | Phase 0 | Monorepo, tooling, health check, and quality gates          | Completed | —          | —                        |
 | Phase 1 | Admin authentication, sessions, and password recovery       | Completed | Phase 0    | —                        |
 | Phase 2 | Product & store settings + mobile-first Admin shell         | Completed | Phase 1    | —                        |
-| Phase 3 | Sellable inventory ledger & manual stock adjustments        | Planned   | Phase 2    | —                        |
+| Phase 3 | Sellable inventory ledger & manual stock adjustments        | Completed | Phase 2    | —                        |
 | Phase 4 | Pond harvest operational notes & manual restock shortcut    | Planned   | Phase 3    | Phase 5, Phase 6         |
 | Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Planned   | Phase 3    | Phase 4, Phase 6         |
 | Phase 6 | Public customer storefront & WhatsApp order builder         | Planned   | Phase 3    | Phase 4, Phase 5         |
@@ -21,7 +21,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 flowchart LR
   P0["Phase 0: Monorepo & Tooling (Done)"] --> P1["Phase 1: Admin Auth (Done)"]
   P1 --> P2["Phase 2: Product Settings & Admin Shell (Done)"]
-  P2 --> P3["Phase 3: Inventory Ledger & Adjustments"]
+  P2 --> P3["Phase 3: Inventory Ledger & Adjustments (Done)"]
   P3 --> P4["Phase 4: Harvest Notes"]
   P3 --> P5["Phase 5: Transactions & WA Receipt"]
   P3 --> P6["Phase 6: Customer Storefront & WA Order"]
@@ -198,39 +198,39 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 ---
 
-### Phase 3 — Sellable inventory ledger & manual stock adjustments
+### Phase 3 — Sellable inventory ledger & manual stock adjustments _(Completed)_
 
 **Goal:** Enable Admins to control sellable stock explicitly—adding sellable fish (`restock`), recording fish deaths (`mortality`), and making stock reconciliations (`correction`)—with strict non-negative enforcement and a complete audit trail.
 
 #### Database
 
-- [ ] Create migration adding `inventory_movements` table (`restock`, `mortality`, `correction`, `sale`, `void_reversal`) with post-movement balance snapshots (`balance_weight_kg`, `balance_fish_count`).
+- [x] Create migration adding `inventory_movements` table (`restock`, `mortality`, `correction`, `sale`, `void_reversal`) with post-movement balance snapshots (`balance_weight_kg`, `balance_fish_count`).
 
 #### Backend API
 
-- [ ] Implement transactional `InventoryService.recordMovement` using `BEGIN` + `SELECT ... FROM products WHERE id = $1 FOR UPDATE`:
-  - `restock`: requires `deltaWeightKg > 0` and `deltaFishCount > 0` (or allows one `> 0` and the other `>= 0` when adjusting partial weight/count; recommended: both `> 0` for `restock` and `mortality`, signed non-zero for `correction`).
-  - `mortality`: converts positive input quantities into negative deltas (`-weightKg`, `-fishCount`).
-  - `correction`: accepts signed `deltaWeightKg` and/or `deltaFishCount` (at least one non-zero) with mandatory `notes` explaining the reconciliation (e.g., natural fish weight gain/shrinkage in holding tank).
+- [x] Implement transactional `InventoryService.recordMovement` using `transaction()` (`BEGIN` + `SELECT ... FROM products ... FOR UPDATE`):
+  - `restock`: requires `weightKg > 0` (up to 2 decimal places) and `fishCount > 0`.
+  - `mortality`: converts positive `weightKg > 0` (up to 2 decimal places) and `fishCount > 0` into negative deltas (`-weightKg`, `-fishCount`).
+  - `correction`: accepts signed `deltaWeightKg` (up to 2 decimal places) and/or `deltaFishCount` (at least one non-zero) with mandatory `notes` (1–500 chars) explaining the reconciliation (e.g., natural fish weight gain/shrinkage in holding tank).
   - Checks resulting `available_weight_kg >= 0` and `available_fish_count >= 0`; throws `409 Conflict` (`code: 'INSUFFICIENT_INVENTORY'`) with a clear Indonesian message if stock would go below zero.
-- [ ] `POST /api/v1/admin/inventory/movements` _(Admin)_ — records `restock`, `mortality`, or `correction`.
-- [ ] `GET /api/v1/admin/inventory/movements` _(Admin)_ — paginated ledger with optional filters (`reason`, `dateFrom`, `dateTo`).
+- [x] `POST /api/v1/admin/inventory/movements` _(Admin, rate-limited)_ — records `restock`, `mortality`, or `correction`.
+- [x] `GET /api/v1/admin/inventory/movements` _(Admin, rate-limited)_ — paginated ledger with optional filters (`reason`, `dateFrom`, `dateTo` in `Asia/Jakarta`).
 
 #### Frontend Web
 
-- [ ] Build `/dashboard/inventory` (**Stok Siap Jual**):
-  - Current stock hero cards: **Berat Siap Jual (`kg`)**, **Jumlah Ikan Hidup (`ekor`)**, and **Rata-rata Berat Aktual (`kg/ekor`)**.
+- [x] Build `/dashboard/inventory` (**Stok Siap Jual**):
+  - Current stock hero cards: **Berat Siap Jual (`kg`)**, **Jumlah Ikan Hidup (`ekor`)**, and **Rata-rata Aktual (`kg/ekor`)**.
   - Low-stock warning `Alert` whenever `availableWeightKg <= lowStockThresholdKg`.
-  - Three dedicated, mistake-proof Pond-Side quick-action dialogs/tabs:
+  - Three dedicated, mistake-proof Pond-Side quick-action dialogs:
     1. **Tambah Stok Jual (`Restock`)** — positive kg + fish count + optional note.
-    2. **Catat Ikan Mati (`Mortality`)** — dead fish count + weight (with helper button to estimate weight from `avgFishPerKg` if dead fish weren't weighed) + cause note.
-    3. **Koreksi Stok (`Correction`)** — either enter target actual stock (UI computes delta) or signed adjustment + mandatory reason.
-  - Filterable movement history table with color-coded badges (`Masuk`, `Kematian`, `Koreksi`, `Terjual`, `Batal Transaksi`).
+    2. **Catat Ikan Mati (`Mortality`)** — dead fish count + weight (with helper button to estimate weight from `avgFishPerKg` if dead fish weren't weighed) + optional cause note.
+    3. **Koreksi Stok (`Correction`)** — toggle between target actual stock (UI computes delta) or signed adjustment + mandatory note.
+  - Filterable movement history table/cards with color-coded legend badges (`Masuk`, `Kematian`, `Koreksi`, `Terjual`, `Batal Transaksi`). (`Unduh CSV` buttons from `04 Stok` are deferred to Phase 7.)
 
 #### Verification
 
-- [ ] DB concurrency test (`test:db`): two simultaneous mortality deductions against limited stock ensure one succeeds, one returns `409 INSUFFICIENT_INVENTORY`, and stock never drops below `0`.
-- [ ] Frontend tests verifying stock cards, low-stock alert state, and movement form validation.
+- [x] DB concurrency test (`test:db`): two simultaneous mortality deductions against limited stock ensure one succeeds, one returns `409 INSUFFICIENT_INVENTORY`, and stock never drops below `0`.
+- [x] Frontend tests verifying stock cards, low-stock alert state, and movement form validation.
 
 ---
 

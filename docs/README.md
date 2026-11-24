@@ -10,11 +10,12 @@ Follow the reading order that matches your goal:
 
 1. **[Product knowledge](product/product-knowledge.md)** — Understand the business model, customer WhatsApp flow, and why harvests, sellable inventory, and transactions are strictly separated.
 2. **[Developer onboarding](onboarding.md)** — Configure PostgreSQL and `.env` files, run migrations and seeders (`db:seed:admin` and `db:seed:product`), learn layer conventions, and run `npm run check`.
-3. **[Development phases](product/development-phases.md)** — See what is already completed (Phases 0–2) and how upcoming vertical phases (Phases 3–7) fit together.
+3. **[Development phases](product/development-phases.md)** — See what is already completed (Phases 0–3) and how upcoming vertical phases (Phases 4–7) fit together.
 4. **Feature docs (`features/`)** — Read the contract and implementation details for the module you are working on:
    - [Admin authentication](features/authentication.md)
    - [Product & store settings](features/product-settings.md)
    - [Pond-side admin shell & dashboard](features/admin-shell.md)
+   - [Sellable inventory ledger](features/inventory.md)
    - [Design system & dark/light theming](features/design-system.md)
 5. **[Front-End UI tech debt](tech-debt.md)** — Check which frontend screens, dialogs, and states are not yet covered in the Wonder Design canvas before modifying UI.
 
@@ -40,6 +41,7 @@ docs/
     authentication.md                Admin login, rotating refresh cookies, recovery, and auth middleware
     product-settings.md              Primary Gurame product schema, seed, public/admin API, and settings UI
     admin-shell.md                   Pond-side AdminLayout, live stock context, mobile ActionSheet, and dashboard
+    inventory.md                     Sellable inventory ledger, concurrency locking, and /dashboard/inventory UI
     design-system.md                 Warm Stone + Deep Pond Emerald tokens, light-dark() theme, and UI primitives
 ```
 

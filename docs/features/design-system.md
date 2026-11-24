@@ -4,15 +4,15 @@ The frontend implements the **Warm Stone + Deep Pond Emerald** design language d
 
 ## Key files
 
-| File                                       | Responsibility                                                                                |
-| ------------------------------------------ | --------------------------------------------------------------------------------------------- |
-| `apps/web/index.html`                      | `<html lang="id">`, `<meta name="color-scheme">`, and synchronous FOUC-prevention boot script |
-| `apps/web/src/index.css`                   | Light/dark raw tokens, `light-dark()` mappings, `@supports` fallback, `@theme` bindings       |
-| `apps/web/src/lib/theme.ts`                | External theme store (`useTheme`, `toggleTheme`), `matchMedia` & cross-tab `storage` sync     |
-| `apps/web/src/components/theme-toggle.tsx` | Accessible `48px` dark-mode toggle button (`aria-label="Mode gelap"`, `aria-pressed`)         |
-| `apps/web/src/main.tsx`                    | Self-hosted `@fontsource/plus-jakarta-sans` and `@fontsource/jetbrains-mono` font imports     |
-| `apps/web/src/lib/format.ts`               | `formatRupiah`, `formatKg`, `formatFishRange`, `parseDecimalInput`, WhatsApp URL builders     |
-| `apps/web/src/components/ui/*`             | `Button`, `Input`, `UnitInput`, `Textarea`, `Card`, `Badge`, `Alert`, `Label`, `ActionSheet`  |
+| File                                       | Responsibility                                                                                                                                                            |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/index.html`                      | `<html lang="id">`, `<meta name="color-scheme">`, and synchronous FOUC-prevention boot script                                                                             |
+| `apps/web/src/index.css`                   | Light/dark raw tokens, `light-dark()` mappings, `@supports` fallback, `@theme` bindings                                                                                   |
+| `apps/web/src/lib/theme.ts`                | External theme store (`useTheme`, `toggleTheme`), `matchMedia` & cross-tab `storage` sync                                                                                 |
+| `apps/web/src/components/theme-toggle.tsx` | Accessible `48px` dark-mode toggle button (`aria-label="Mode gelap"`, `aria-pressed`)                                                                                     |
+| `apps/web/src/main.tsx`                    | Self-hosted `@fontsource/plus-jakarta-sans` and `@fontsource/jetbrains-mono` font imports                                                                                 |
+| `apps/web/src/lib/format.ts`               | Rupiah, kg, decimal normalization (`formatDecimalInput`, `normalizeDecimalDisplay`, `parseDecimalToHundredths`), `Asia/Jakarta` date/timestamp, and WhatsApp URL builders |
+| `apps/web/src/components/ui/*`             | `Button`, `Input`, `UnitInput`, `Textarea`, `Card`, `Badge`, `Alert`, `Label`, `ActionSheet`                                                                              |
 
 ---
 
@@ -68,7 +68,9 @@ Mapped into `Badge` (`src/components/ui/badge.tsx`) and `Alert` (`src/components
 - **Formatting helpers (`src/lib/format.ts`):**
   - `formatRupiah(45000)` → `'Rp 45.000'` (`id-ID` grouping, whole integers).
   - `formatKg(26.9)` → `'26,90'` (`id-ID` two-decimal formatting).
+  - `formatDecimalInput(2.5)` → `'2,50'` and `normalizeDecimalDisplay('2.5')` → `'2,5'` (unifying Indonesian comma display and `.` → `,` normalization across admin forms alongside `parseDecimalToHundredths`).
   - `formatFishRange(3, 2.5)` → `'~7–9 ekor'`.
+  - `formatMovementTimestamp(...)` and `getJakartaDateRangePreset(...)` format ledger timestamps and date ranges deterministically in `Asia/Jakarta` (`hourCycle: 'h23'`).
 
 ---
 

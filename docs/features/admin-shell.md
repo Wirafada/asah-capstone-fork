@@ -10,8 +10,8 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 | `apps/web/src/components/admin-layout.tsx`    | Desktop sidebar/header, mobile header/bottom nav, live stock badge, logout, and `ActionSheet` |
 | `apps/web/src/hooks/use-admin-product.ts`     | `AdminProductContext` and `useAdminProduct()` hook shared across admin screens                |
 | `apps/web/src/components/ui/action-sheet.tsx` | Accessible native `<dialog>` bottom sheet / modal for mobile `"Aksi Cepat"`                   |
-| `apps/web/src/pages/dashboard-page.tsx`       | Phase 2 `/dashboard` overview with live sellable stock snapshot and quick links               |
-| `apps/web/src/pages/coming-soon-page.tsx`     | Temporary placeholder view for Phases 3–5 routes (`/inventory`, `/harvests`, `/transactions`) |
+| `apps/web/src/pages/dashboard-page.tsx`       | Interim `/dashboard` overview with live sellable stock snapshot and quick links               |
+| `apps/web/src/pages/coming-soon-page.tsx`     | Temporary placeholder view for Phases 4–5 routes (`/harvests`, `/transactions`)               |
 
 ---
 
@@ -26,7 +26,7 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
   <AdminLayout>
     /dashboard            DashboardPage (Phase 2 stock summary; Phase 7 KPI hub)
     /dashboard/product    ProductSettingsPage (lazy-loaded)
-    /dashboard/inventory  ComingSoonPage — Fase 3 (lazy-loaded)
+    /dashboard/inventory  InventoryPage — Fase 3 (lazy-loaded)
     /dashboard/harvests   ComingSoonPage — Fase 4 (lazy-loaded)
     /dashboard/transactions ComingSoonPage — Fase 5 (lazy-loaded)
     /settings/password    AuthPage (mode="change")
@@ -37,10 +37,10 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 
 ## Shared product & stock context (`AdminProductContext`)
 
-`AdminLayout` fetches `GET /api/v1/admin/product` once on mount (with `AbortController` cleanup) and exposes `{ product, loading, error, reload, setProduct }` via `useAdminProduct()`:
+`AdminLayout` fetches `GET /api/v1/admin/product` once on mount (with `AbortController` cleanup) and exposes a memoized `{ product, loading, error, reload, setProduct }` context value via `useAdminProduct()`:
 
 - **Header live stock pill:** Both desktop (`h-20` top bar) and mobile sticky headers render `● X,XX kg • Y ekor` in `JetBrains Mono`, switching badge styling between `masuk` (emerald when `availableWeightKg > 0`) and `neutral` (`0,00 kg` or loading).
-- **Zero stale reads after edits:** When [ProductSettingsPage](product-settings.md) updates settings—or when upcoming Phase 3/5 forms mutate stock—calling `setProduct(updated)` or `reload()` updates the shell header and child pages simultaneously.
+- **Zero stale reads after edits:** When [ProductSettingsPage](product-settings.md) updates settings—or when [InventoryPage](inventory.md) and upcoming Phase 5 forms mutate stock—calling `setProduct(updated)` or `reload()` updates the shell header and child pages simultaneously.
 
 ---
 
@@ -66,9 +66,9 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 `apps/web/src/components/ui/action-sheet.tsx` implements the mobile `"Aksi Cepat"` sheet using modern web platform primitives without heavy third-party drawer dependencies:
 
 - Opens as a true top-layer modal via `dialog.showModal()`, providing native Escape-key dismissal, focus trapping, and inert background behavior.
-- Uses HTML `<dialog closedby="any">` for native backdrop light-dismiss, paired with a `pointerdown` + `pointerup` bounding-box fallback for browsers where `HTMLDialogElement.prototype.closedBy` is not yet supported.
+- Uses HTML `<dialog closedby="any">` for native backdrop light-dismiss, paired with a `pointerdown` + `pointerup` bounding-box fallback for browsers where `HTMLDialogElement.prototype.closedBy` is not yet supported. Passing `dismissible={false}` switches to `closedby="none"`, prevents `cancel` events, and disables the close button while async form submissions are in flight.
 - Prevents background page scroll chaining via `dialog:modal { overscroll-behavior: contain; }` in `src/index.css`.
-- Houses immediate navigation to **Pengaturan Produk & Toko**, mobile account controls (**Ubah Kata Sandi** and **Keluar**, which are hidden when the desktop sidebar collapses on mobile), and phase-badged shortcuts to upcoming Phase 3–5 modules.
+- Houses direct Phase 3 quick actions (**Tambah Stok Jual**, **Catat Ikan Mati** — disabled whenever `availableWeightKg <= 0 || availableFishCount <= 0` — and **Koreksi Stok** linking to `/dashboard/inventory?action=...`), navigation to **Pengaturan Produk & Toko**, mobile account controls (**Ubah Kata Sandi** and **Keluar**, which are hidden when the desktop sidebar collapses on mobile), and phase-badged shortcuts to upcoming Phases 4–5 modules.
 
 > **Design note:** Several views in this shell (`ActionSheet`, `ComingSoonPage`, Phase 2 `DashboardPage`, and `/settings/password`) were built in code without dedicated Wonder Design artboards. See [Front-End UI tech debt](../tech-debt.md) for details.
 

@@ -81,11 +81,11 @@ Returns `404 PRODUCT_NOT_FOUND` if no active product exists.
 
 ### 2. Admin product configuration — `GET /api/v1/admin/product`
 
-Requires `Authorization: Bearer <accessToken>` (`requireAdminAuth`) and sets `Cache-Control: no-store`. Returns the full `AdminProduct` object including `id`, `slug`, `availableFishCount`, `lowStockThresholdKg`, `isActive`, and `updatedAt`.
+Requires `Authorization: Bearer <accessToken>` (`requireAdminAuth`), enforces `express-rate-limit` (default `120` requests/minute), and sets `Cache-Control: no-store`. Returns the full `AdminProduct` object including `id`, `slug`, `availableFishCount`, `lowStockThresholdKg`, `isActive`, and `updatedAt`.
 
 ### 3. Update product & store settings — `PUT /api/v1/admin/product`
 
-Requires `Authorization: Bearer <accessToken>`, `X-CSRF-Protection: 1`, and matching `Origin` (`CLIENT_ORIGIN`). Validated by `updateProductSchema` (`src/validation/product.ts`) with Bahasa Indonesia field labels:
+Requires `Authorization: Bearer <accessToken>`, `X-CSRF-Protection: 1`, matching `Origin` (`CLIENT_ORIGIN`), and passes the admin rate limiter. Validated by `updateProductSchema` (`src/validation/product.ts`) with Bahasa Indonesia field labels:
 
 - **`whatsappNumber` normalization:** Accepts `0812-3456-7890`, `+62 812 3456 7890`, or `6281234567890`, strips spaces/punctuation, converts leading `0` or `+62` to `62`, and validates `^62[0-9]{7,13}$`.
 - **`imageUrl` normalization:** Empty/whitespace strings convert to `null`; non-empty values must be valid `http` or `https` URLs (`<= 2048` chars).
@@ -101,7 +101,7 @@ Returns `200` with `{ data: { product, message: "Pengaturan produk dan toko berh
 
 - **Two-column desktop / stacked mobile layout:**
   - **Left column (editable cards):**
-    1. _Informasi Produk Gurame_ — `name`, `description`, `UnitInput` fields for `pricePerKgIdr` (`Rp`), `avgFishPerKg` (`ekor/kg`), `minOrderKg` (`kg`), `lowStockThresholdKg` (`kg`), plus `imageUrl` with a one-tap `"Gunakan foto bawaan"` reset button. Decimal inputs accept both Indonesian comma (`2,5`) and dot (`2.5`) separators via `parseDecimalInput`.
+    1. _Informasi Produk Gurame_ — `name`, `description`, `UnitInput` fields for `pricePerKgIdr` (`Rp`), `avgFishPerKg` (`ekor/kg`), `minOrderKg` (`kg`), `lowStockThresholdKg` (`kg`), plus `imageUrl` with a one-tap `"Gunakan foto bawaan"` reset button. Decimal inputs display Indonesian comma formatting (`formatDecimalInput`, e.g., `2,50`), normalize typed `.` to `,` on blur and submit (`normalizeDecimalDisplay`), enforce up to 2 decimal places (`hasMoreThanTwoDecimals`), and parse exact hundredths via `parseDecimalToHundredths`.
     2. _Kontak WhatsApp & Informasi Toko_ — `whatsappNumber` (`font-mono`), live `"Tes Buka Link WA"` external link button (enabled whenever the normalized number matches `^62[0-9]{7,13}$`), `storeAddress`, and `operatingHours`.
   - **Right column (live previews):**
     1. _Pratinjau Toko_ — live preview of the customer product card, formatted Rupiah price (`formatRupiah`), stock badge, and automatic fallback to `gurame-fallback.jpg` when `imageUrl` is empty or fails `onError`.

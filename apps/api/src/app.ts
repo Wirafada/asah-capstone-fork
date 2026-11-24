@@ -8,6 +8,7 @@ export function createApp(
   config: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'>,
   authRouter?: Router,
   productRouters?: { publicRouter: Router; adminRouter: Router },
+  inventoryRouter?: Router,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -17,6 +18,9 @@ export function createApp(
   if (productRouters) {
     app.use('/api/v1/product', productRouters.publicRouter);
     app.use('/api/v1/admin/product', productRouters.adminRouter);
+  }
+  if (inventoryRouter) {
+    app.use('/api/v1/admin/inventory', inventoryRouter);
   }
   app.use('/api/v1', apiRouter);
   app.use(notFound);

@@ -5,8 +5,10 @@ import { parseEnvironment } from './config/env.js';
 import { createPool } from './db/pool.js';
 import { createAdminAuthMiddleware } from './middleware/admin-auth.js';
 import { createAuthHttp } from './routes/auth.js';
+import { createInventoryHttp } from './routes/inventory.js';
 import { createProductHttp } from './routes/product.js';
 import { createAuthService } from './services/auth.service.js';
+import { createInventoryService } from './services/inventory.service.js';
 import { createProductService } from './services/product.service.js';
 import { AuthRepository } from './repositories/auth.repository.js';
 import { createMailer } from './services/mailer.js';
@@ -36,12 +38,18 @@ const productRouters = createProductHttp(
   createProductService(pool),
   adminMiddleware,
 );
-const server = createApp(config, auth.router, productRouters).listen(
-  config.PORT,
-  () => {
-    console.info(`API listening on http://localhost:${config.PORT}`);
-  },
+const inventoryRouter = createInventoryHttp(
+  createInventoryService(pool),
+  adminMiddleware,
 );
+const server = createApp(
+  config,
+  auth.router,
+  productRouters,
+  inventoryRouter,
+).listen(config.PORT, () => {
+  console.info(`API listening on http://localhost:${config.PORT}`);
+});
 
 server.on('error', (error) => {
   console.error('API failed to start:', error.message);

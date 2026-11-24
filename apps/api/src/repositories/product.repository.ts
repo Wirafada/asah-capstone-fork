@@ -23,7 +23,7 @@ export interface AdminProduct extends PublicProduct {
   updatedAt: string;
 }
 
-interface DbProductRow {
+export interface DbProductRow {
   id: string;
   slug: string;
   name: string;
@@ -42,6 +42,11 @@ interface DbProductRow {
   updated_at: Date;
 }
 
+export const PRODUCT_ADMIN_COLUMNS = `id, slug, name, description, price_per_kg_idr, avg_fish_per_kg,
+              min_order_kg, low_stock_threshold_kg, available_weight_kg,
+              available_fish_count, image_url, whatsapp_number, store_address,
+              operating_hours, is_active, updated_at`;
+
 export function parseNumericKg(value: string | number): number {
   const parsed = typeof value === 'number' ? value : Number(value);
   return Math.round(parsed * 100) / 100;
@@ -55,7 +60,7 @@ export function parseSafeRupiah(value: string | number): number {
   return parsed;
 }
 
-function mapAdminProduct(row: DbProductRow): AdminProduct {
+export function mapAdminProduct(row: DbProductRow): AdminProduct {
   return {
     id: row.id,
     slug: row.slug,
@@ -109,13 +114,22 @@ export class ProductRepository {
 
   async findPrimaryAdmin(): Promise<AdminProduct | undefined> {
     const result = await this.db.query<DbProductRow>(
-      `SELECT id, slug, name, description, price_per_kg_idr, avg_fish_per_kg,
-              min_order_kg, low_stock_threshold_kg, available_weight_kg,
-              available_fish_count, image_url, whatsapp_number, store_address,
-              operating_hours, is_active, updated_at
+      `SELECT ${PRODUCT_ADMIN_COLUMNS}
        FROM products
        ORDER BY (slug = 'gurame-segar') DESC, created_at ASC, id ASC
        LIMIT 1`,
+    );
+    const row = result.rows[0];
+    return row ? mapAdminProduct(row) : undefined;
+  }
+
+  async findPrimaryAdminForUpdate(): Promise<AdminProduct | undefined> {
+    const result = await this.db.query<DbProductRow>(
+      `SELECT ${PRODUCT_ADMIN_COLUMNS}
+       FROM products
+       ORDER BY (slug = 'gurame-segar') DESC, created_at ASC, id ASC
+       LIMIT 1
+       FOR UPDATE`,
     );
     const row = result.rows[0];
     return row ? mapAdminProduct(row) : undefined;

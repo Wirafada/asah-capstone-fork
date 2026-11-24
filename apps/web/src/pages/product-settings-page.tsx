@@ -18,10 +18,14 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   buildWhatsappOrderMessage,
   buildWhatsappUrl,
+  formatDecimalInput,
   formatKg,
   formatRupiah,
+  hasMoreThanTwoDecimals,
+  normalizeDecimalDisplay,
   normalizeWhatsappInput,
   parseDecimalInput,
+  parseDecimalToHundredths,
 } from '@/lib/format';
 
 interface ProductFormValues {
@@ -42,9 +46,9 @@ function toFormValues(product: AdminProduct): ProductFormValues {
     name: product.name,
     description: product.description,
     pricePerKgIdr: String(product.pricePerKgIdr),
-    avgFishPerKg: product.avgFishPerKg.toFixed(2),
-    minOrderKg: product.minOrderKg.toFixed(2),
-    lowStockThresholdKg: product.lowStockThresholdKg.toFixed(2),
+    avgFishPerKg: formatDecimalInput(product.avgFishPerKg),
+    minOrderKg: formatDecimalInput(product.minOrderKg),
+    lowStockThresholdKg: formatDecimalInput(product.lowStockThresholdKg),
     imageUrl: product.imageUrl ?? '',
     whatsappNumber: product.whatsappNumber,
     storeAddress: product.storeAddress,
@@ -60,10 +64,6 @@ function isValidHttpUrl(value: string): boolean {
   } catch {
     return false;
   }
-}
-
-function roundTwoDecimals(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 function validateForm(values: ProductFormValues): Record<string, string> {
@@ -85,27 +85,45 @@ function validateForm(values: ProductFormValues): Record<string, string> {
       'Harga per kilogram harus berupa angka bulat positif.';
   }
 
-  const avgFish = roundTwoDecimals(parseDecimalInput(values.avgFishPerKg));
-  if (!Number.isFinite(avgFish) || avgFish < 0.01) {
-    errors.avgFishPerKg = 'Rata-rata ikan per kg minimal 0,01 ekor/kg.';
-  } else if (avgFish > 999.99) {
-    errors.avgFishPerKg = 'Rata-rata ikan per kg maksimal 999,99 ekor/kg.';
+  if (hasMoreThanTwoDecimals(values.avgFishPerKg)) {
+    errors.avgFishPerKg =
+      'Rata-rata ikan per kg maksimal 2 angka di belakang koma.';
+  } else {
+    const avgFishHundredths = parseDecimalToHundredths(values.avgFishPerKg);
+    const avgFish = avgFishHundredths / 100;
+    if (!Number.isFinite(avgFish) || avgFish < 0.01) {
+      errors.avgFishPerKg = 'Rata-rata ikan per kg minimal 0,01 ekor/kg.';
+    } else if (avgFish > 999.99) {
+      errors.avgFishPerKg = 'Rata-rata ikan per kg maksimal 999,99 ekor/kg.';
+    }
   }
 
-  const minOrder = roundTwoDecimals(parseDecimalInput(values.minOrderKg));
-  if (!Number.isFinite(minOrder) || minOrder < 0.01) {
-    errors.minOrderKg = 'Minimal pemesanan minimal 0,01 kg.';
-  } else if (minOrder > 9999.99) {
-    errors.minOrderKg = 'Minimal pemesanan maksimal 9.999,99 kg.';
+  if (hasMoreThanTwoDecimals(values.minOrderKg)) {
+    errors.minOrderKg = 'Minimal pemesanan maksimal 2 angka di belakang koma.';
+  } else {
+    const minOrderHundredths = parseDecimalToHundredths(values.minOrderKg);
+    const minOrder = minOrderHundredths / 100;
+    if (!Number.isFinite(minOrder) || minOrder < 0.01) {
+      errors.minOrderKg = 'Minimal pemesanan minimal 0,01 kg.';
+    } else if (minOrder > 9999.99) {
+      errors.minOrderKg = 'Minimal pemesanan maksimal 9.999,99 kg.';
+    }
   }
 
-  const threshold = roundTwoDecimals(
-    parseDecimalInput(values.lowStockThresholdKg),
-  );
-  if (!Number.isFinite(threshold) || threshold < 0) {
-    errors.lowStockThresholdKg = 'Batas stok menipis minimal 0 kg.';
-  } else if (threshold > 99999999.99) {
-    errors.lowStockThresholdKg = 'Batas stok menipis melebihi batas maksimum.';
+  if (hasMoreThanTwoDecimals(values.lowStockThresholdKg)) {
+    errors.lowStockThresholdKg =
+      'Batas stok menipis maksimal 2 angka di belakang koma.';
+  } else {
+    const thresholdHundredths = parseDecimalToHundredths(
+      values.lowStockThresholdKg,
+    );
+    const threshold = thresholdHundredths / 100;
+    if (!Number.isFinite(threshold) || threshold < 0) {
+      errors.lowStockThresholdKg = 'Batas stok menipis minimal 0 kg.';
+    } else if (threshold > 99999999.99) {
+      errors.lowStockThresholdKg =
+        'Batas stok menipis melebihi batas maksimum.';
+    }
   }
 
   const trimmedImage = values.imageUrl.trim();
@@ -218,11 +236,37 @@ export function ProductSettingsPage() {
     if (formError) setFormError(null);
   }
 
+  function normalizeDecimalField(
+    key: 'avgFishPerKg' | 'minOrderKg' | 'lowStockThresholdKg',
+  ) {
+    setDraft((prev) => {
+      const base = prev ?? (product ? toFormValues(product) : null);
+      if (!base) return null;
+      const normalized = normalizeDecimalDisplay(base[key]);
+      if (normalized === base[key]) return prev;
+      return { ...base, [key]: normalized };
+    });
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form || submitting.current) return;
 
-    const errors = validateForm(form);
+    const normalizedForm: ProductFormValues = {
+      ...form,
+      avgFishPerKg: normalizeDecimalDisplay(form.avgFishPerKg),
+      minOrderKg: normalizeDecimalDisplay(form.minOrderKg),
+      lowStockThresholdKg: normalizeDecimalDisplay(form.lowStockThresholdKg),
+    };
+    if (
+      normalizedForm.avgFishPerKg !== form.avgFishPerKg ||
+      normalizedForm.minOrderKg !== form.minOrderKg ||
+      normalizedForm.lowStockThresholdKg !== form.lowStockThresholdKg
+    ) {
+      setDraft(normalizedForm);
+    }
+
+    const errors = validateForm(normalizedForm);
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       setFormError('Periksa kembali data yang Anda masukkan.');
@@ -237,18 +281,18 @@ export function ProductSettingsPage() {
 
     try {
       const result = await updateAdminProduct({
-        name: form.name.trim(),
-        description: form.description.trim(),
-        pricePerKgIdr: Math.round(Number(form.pricePerKgIdr.trim())),
-        avgFishPerKg: roundTwoDecimals(parseDecimalInput(form.avgFishPerKg)),
-        minOrderKg: roundTwoDecimals(parseDecimalInput(form.minOrderKg)),
-        lowStockThresholdKg: roundTwoDecimals(
-          parseDecimalInput(form.lowStockThresholdKg),
-        ),
-        imageUrl: form.imageUrl.trim() || null,
-        whatsappNumber: form.whatsappNumber.trim(),
-        storeAddress: form.storeAddress.trim(),
-        operatingHours: form.operatingHours.trim(),
+        name: normalizedForm.name.trim(),
+        description: normalizedForm.description.trim(),
+        pricePerKgIdr: Math.round(Number(normalizedForm.pricePerKgIdr.trim())),
+        avgFishPerKg:
+          parseDecimalToHundredths(normalizedForm.avgFishPerKg) / 100,
+        minOrderKg: parseDecimalToHundredths(normalizedForm.minOrderKg) / 100,
+        lowStockThresholdKg:
+          parseDecimalToHundredths(normalizedForm.lowStockThresholdKg) / 100,
+        imageUrl: normalizedForm.imageUrl.trim() || null,
+        whatsappNumber: normalizedForm.whatsappNumber.trim(),
+        storeAddress: normalizedForm.storeAddress.trim(),
+        operatingHours: normalizedForm.operatingHours.trim(),
       });
       setProduct(result.product);
       setDraft(null);
@@ -430,6 +474,7 @@ export function ProductSettingsPage() {
                     name="avgFishPerKg"
                     type="text"
                     inputMode="decimal"
+                    placeholder="2,50"
                     required
                     unit="ekor/kg"
                     value={form.avgFishPerKg}
@@ -440,6 +485,7 @@ export function ProductSettingsPage() {
                         ? 'avgFishPerKg-error'
                         : undefined
                     }
+                    onBlur={() => normalizeDecimalField('avgFishPerKg')}
                     onChange={(e) =>
                       updateField('avgFishPerKg', e.target.value)
                     }
@@ -461,6 +507,7 @@ export function ProductSettingsPage() {
                     name="minOrderKg"
                     type="text"
                     inputMode="decimal"
+                    placeholder="1,00"
                     required
                     unit="kg"
                     value={form.minOrderKg}
@@ -469,6 +516,7 @@ export function ProductSettingsPage() {
                     aria-describedby={
                       fieldErrors.minOrderKg ? 'minOrderKg-error' : undefined
                     }
+                    onBlur={() => normalizeDecimalField('minOrderKg')}
                     onChange={(e) => updateField('minOrderKg', e.target.value)}
                   />
                   {fieldErrors.minOrderKg && (
@@ -490,6 +538,7 @@ export function ProductSettingsPage() {
                     name="lowStockThresholdKg"
                     type="text"
                     inputMode="decimal"
+                    placeholder="10,00"
                     required
                     unit="kg"
                     value={form.lowStockThresholdKg}
@@ -500,6 +549,7 @@ export function ProductSettingsPage() {
                         ? 'lowStockThresholdKg-error'
                         : undefined
                     }
+                    onBlur={() => normalizeDecimalField('lowStockThresholdKg')}
                     onChange={(e) =>
                       updateField('lowStockThresholdKg', e.target.value)
                     }

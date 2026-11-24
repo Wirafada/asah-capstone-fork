@@ -132,7 +132,7 @@ describe('AdminLayout & ProductSettingsPage', () => {
     );
   });
 
-  it('rejects empty low-stock threshold and normalizes Indonesian comma decimals', async () => {
+  it('displays Indonesian comma decimals, converts dot input to comma on submit, and validates precision', async () => {
     vi.mocked(updateAdminProduct).mockResolvedValue({
       product: { ...initialProduct, avgFishPerKg: 2.75 },
       message: 'Pengaturan produk dan toko berhasil disimpan.',
@@ -140,7 +140,14 @@ describe('AdminLayout & ProductSettingsPage', () => {
 
     openProductPage();
     const user = userEvent.setup();
-    const thresholdInput = await screen.findByLabelText('Batas Stok Menipis');
+    const avgFishInput = await screen.findByLabelText('Rata-rata Ikan per Kg');
+    const minOrderInput = screen.getByLabelText('Minimal Pemesanan');
+    const thresholdInput = screen.getByLabelText('Batas Stok Menipis');
+
+    expect(avgFishInput).toHaveValue('2,50');
+    expect(minOrderInput).toHaveValue('1,00');
+    expect(thresholdInput).toHaveValue('10,00');
+
     await user.clear(thresholdInput);
     await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
 
@@ -150,12 +157,24 @@ describe('AdminLayout & ProductSettingsPage', () => {
     expect(updateAdminProduct).not.toHaveBeenCalled();
 
     await user.type(thresholdInput, '10');
-    const avgFishInput = screen.getByLabelText('Rata-rata Ikan per Kg');
     await user.clear(avgFishInput);
-    await user.type(avgFishInput, '2,75');
+    await user.type(avgFishInput, '2.755');
+    await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
+
+    expect(avgFishInput).toHaveValue('2,755');
+    expect(
+      screen.getByText(
+        'Rata-rata ikan per kg maksimal 2 angka di belakang koma.',
+      ),
+    ).toBeInTheDocument();
+    expect(updateAdminProduct).not.toHaveBeenCalled();
+
+    await user.clear(avgFishInput);
+    await user.type(avgFishInput, '2.75');
     await user.click(screen.getByRole('button', { name: 'Simpan Perubahan' }));
 
     await waitFor(() => expect(updateAdminProduct).toHaveBeenCalledOnce());
+    expect(avgFishInput).toHaveValue('2,75');
     expect(updateAdminProduct).toHaveBeenCalledWith(
       expect.objectContaining({
         avgFishPerKg: 2.75,

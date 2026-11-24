@@ -7,12 +7,14 @@ export function ActionSheet({
   onClose,
   title,
   description,
+  dismissible = true,
   children,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   description?: string;
+  dismissible?: boolean;
   children: ReactNode;
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -41,6 +43,7 @@ export function ActionSheet({
     const dialog = dialogRef.current;
     if (
       !dialog ||
+      !dismissible ||
       typeof HTMLDialogElement === 'undefined' ||
       'closedBy' in HTMLDialogElement.prototype
     ) {
@@ -63,26 +66,46 @@ export function ActionSheet({
     };
 
     const onPointerUp = (event: PointerEvent) => {
-      if (pressedOutside && isOutside(event) && dialog.open) {
+      const wasOutside = pressedOutside;
+      pressedOutside = false;
+      if (wasOutside && isOutside(event) && dialog.open) {
         if (typeof dialog.close === 'function') dialog.close();
         else onClose();
       }
     };
 
+    const onPointerCancel = () => {
+      pressedOutside = false;
+    };
+
     dialog.addEventListener('pointerdown', onPointerDown);
     dialog.addEventListener('pointerup', onPointerUp);
+    dialog.addEventListener('pointercancel', onPointerCancel);
     return () => {
       dialog.removeEventListener('pointerdown', onPointerDown);
       dialog.removeEventListener('pointerup', onPointerUp);
+      dialog.removeEventListener('pointercancel', onPointerCancel);
     };
-  }, [onClose]);
+  }, [dismissible, onClose]);
 
   return (
     <dialog
       ref={dialogRef}
-      {...({ closedby: 'any' } as Record<string, string>)}
+      {...({ closedby: dismissible ? 'any' : 'none' } as Record<
+        string,
+        string
+      >)}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onCancel={(event) => {
+        if (!dismissible) {
+          event.preventDefault();
+        }
+      }}
+      onClose={() => {
+        if (dismissible) {
+          onClose();
+        }
+      }}
       className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-6 text-foreground shadow-lg sm:inset-0 sm:m-auto sm:rounded-[var(--radius-card)]"
     >
       <div className="flex items-start justify-between gap-4">
@@ -98,7 +121,9 @@ export function ActionSheet({
           type="button"
           variant="outline"
           size="icon"
+          disabled={!dismissible}
           onClick={() => {
+            if (!dismissible) return;
             if (
               dialogRef.current?.open &&
               typeof dialogRef.current.close === 'function'

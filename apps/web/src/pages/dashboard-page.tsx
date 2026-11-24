@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, KeyRound, Store } from 'lucide-react';
+import { ArrowRight, Fish, KeyRound, Store } from 'lucide-react';
 import { useAdminProduct } from '@/hooks/use-admin-product';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -50,8 +50,7 @@ export function DashboardPage() {
           <CardHeader>
             <CardTitle>Stok Siap Jual Saat Ini</CardTitle>
             <CardDescription>
-              Diperbarui otomatis dari mutasi stok pada Fase 3 dan transaksi
-              pada Fase 5.
+              Diperbarui otomatis dari mutasi stok dan transaksi penjualan.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
@@ -93,11 +92,24 @@ export function DashboardPage() {
             <CardTitle>Pengaturan &amp; Akses Cepat</CardTitle>
             <CardDescription>
               Grafik KPI penjualan, catatan panen, dan ekspor CSV akan aktif
-              setelah Fase 3–7 selesai.
+              setelah Fase 4–7 selesai.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
             <Button asChild className="w-full justify-between">
+              <Link to="/dashboard/inventory">
+                <span className="flex items-center gap-2">
+                  <Fish aria-hidden="true" />
+                  Kelola Stok Siap Jual
+                </span>
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              asChild
+              className="w-full justify-between"
+            >
               <Link to="/dashboard/product">
                 <span className="flex items-center gap-2">
                   <Store aria-hidden="true" />

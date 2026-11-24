@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Link,
   NavLink,
@@ -14,6 +14,7 @@ import {
   PanelLeft,
   Plus,
   Receipt,
+  Scale,
   Store,
   Waves,
 } from 'lucide-react';
@@ -156,17 +157,19 @@ export function AdminLayout() {
   const stockLabel = product
     ? `${formatKg(product.availableWeightKg)} kg • ${product.availableFishCount} ekor`
     : '— kg • — ekor';
+  const contextValue = useMemo(
+    () => ({
+      product,
+      loading,
+      error,
+      reload,
+      setProduct,
+    }),
+    [error, loading, product, reload],
+  );
 
   return (
-    <AdminProductContext.Provider
-      value={{
-        product,
-        loading,
-        error,
-        reload,
-        setProduct,
-      }}
-    >
+    <AdminProductContext.Provider value={contextValue}>
       <div className="flex min-h-svh bg-background text-foreground">
         {sidebarOpen && (
           <aside className="hidden w-[260px] shrink-0 flex-col border-r border-border bg-card p-5 md:flex">
@@ -349,6 +352,52 @@ export function AdminLayout() {
           className="w-full justify-start"
           onClick={() => setSheetOpen(false)}
         >
+          <Link to="/dashboard/inventory?action=restock">
+            <Plus aria-hidden="true" />
+            Tambah Stok Jual
+          </Link>
+        </Button>
+        {product &&
+        (product.availableWeightKg <= 0 || product.availableFishCount <= 0) ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled
+            className="w-full justify-start"
+          >
+            <Fish aria-hidden="true" />
+            Catat Ikan Mati
+          </Button>
+        ) : (
+          <Button
+            variant="outline"
+            asChild
+            className="w-full justify-start"
+            onClick={() => setSheetOpen(false)}
+          >
+            <Link to="/dashboard/inventory?action=mortality">
+              <Fish aria-hidden="true" />
+              Catat Ikan Mati
+            </Link>
+          </Button>
+        )}
+        <Button
+          variant="outline"
+          asChild
+          className="w-full justify-start"
+          onClick={() => setSheetOpen(false)}
+        >
+          <Link to="/dashboard/inventory?action=correction">
+            <Scale aria-hidden="true" />
+            Koreksi Stok
+          </Link>
+        </Button>
+        <Button
+          variant="outline"
+          asChild
+          className="w-full justify-start"
+          onClick={() => setSheetOpen(false)}
+        >
           <Link to="/dashboard/product">
             <Store aria-hidden="true" />
             Pengaturan Produk &amp; Toko
@@ -382,17 +431,6 @@ export function AdminLayout() {
           <p className="text-xs font-medium text-muted-foreground">
             Segera hadir di fase berikutnya
           </p>
-          <Button
-            variant="ghost"
-            asChild
-            className="w-full justify-between"
-            onClick={() => setSheetOpen(false)}
-          >
-            <Link to="/dashboard/inventory">
-              <span>+ Tambah Stok Jual</span>
-              <Badge variant="neutral">Fase 3</Badge>
-            </Link>
-          </Button>
           <Button
             variant="ghost"
             asChild

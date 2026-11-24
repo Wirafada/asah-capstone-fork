@@ -14,6 +14,11 @@ const ProductSettingsPage = lazy(() =>
     default: m.ProductSettingsPage,
   })),
 );
+const InventoryPage = lazy(() =>
+  import('./pages/inventory-page').then((m) => ({
+    default: m.InventoryPage,
+  })),
+);
 const ComingSoonPage = lazy(() =>
   import('./pages/coming-soon-page').then((m) => ({
     default: m.ComingSoonPage,
@@ -71,11 +76,7 @@ export default function App() {
               path="/dashboard/inventory"
               element={
                 <Suspense fallback={<RouteFallback />}>
-                  <ComingSoonPage
-                    title="Stok Siap Jual"
-                    phase="Fase 3"
-                    description="Pencatatan tambah stok jual, kematian ikan, koreksi stok, dan buku mutasi akan tersedia di Fase 3."
-                  />
+                  <InventoryPage />
                 </Suspense>
               }
             />

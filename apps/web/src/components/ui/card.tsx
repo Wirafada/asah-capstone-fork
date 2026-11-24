@@ -6,7 +6,7 @@ export function Card({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="card"
       className={cn(
-        'flex flex-col gap-6 rounded-xl border bg-card py-6 text-card-foreground shadow-sm',
+        'flex flex-col gap-5 rounded-[var(--radius-card)] border border-border bg-card p-6 text-card-foreground',
         className,
       )}
       {...props}
@@ -18,18 +18,18 @@ export function CardHeader({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-header"
-      className={cn('grid gap-2 px-6', className)}
+      className={cn('grid gap-1.5', className)}
       {...props}
     />
   );
 }
 
-export function CardTitle({ className, ...props }: ComponentProps<'h1'>) {
+export function CardTitle({ className, ...props }: ComponentProps<'h2'>) {
   return (
-    <h1
+    <h2
       data-slot="card-title"
       className={cn(
-        'text-2xl leading-none font-semibold tracking-tight',
+        'text-lg leading-[1.35] font-semibold tracking-[-0.02em]',
         className,
       )}
       {...props}
@@ -41,7 +41,10 @@ export function CardDescription({ className, ...props }: ComponentProps<'p'>) {
   return (
     <p
       data-slot="card-description"
-      className={cn('text-sm leading-relaxed text-muted-foreground', className)}
+      className={cn(
+        'text-[13px] leading-[1.6] text-muted-foreground',
+        className,
+      )}
       {...props}
     />
   );
@@ -49,11 +52,7 @@ export function CardDescription({ className, ...props }: ComponentProps<'p'>) {
 
 export function CardContent({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <div
-      data-slot="card-content"
-      className={cn('px-6', className)}
-      {...props}
-    />
+    <div data-slot="card-content" className={cn('', className)} {...props} />
   );
 }
 
@@ -61,7 +60,7 @@ export function CardFooter({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       data-slot="card-footer"
-      className={cn('flex items-center px-6', className)}
+      className={cn('flex items-center', className)}
       {...props}
     />
   );

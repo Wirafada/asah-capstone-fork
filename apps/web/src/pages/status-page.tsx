@@ -10,29 +10,29 @@ export function StatusPage() {
   const { state, retry } = useApiHealth();
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-stone-100 px-6 py-16 text-stone-900">
+    <main className="flex min-h-svh items-center justify-center bg-background px-6 py-16 text-foreground">
       <section
         lang="en"
-        className="w-full max-w-lg rounded-3xl border border-stone-200 bg-white p-8 shadow-sm sm:p-12"
+        className="w-full max-w-lg rounded-[var(--radius-card)] border border-border bg-card p-8 sm:p-12"
       >
-        <p className="text-xs font-semibold tracking-widest text-stone-500 uppercase">
-          Fullstack
+        <p className="font-mono text-xs font-medium tracking-widest text-muted-foreground uppercase">
+          Usaha Gurame
         </p>
         <h1 className="mt-4 text-3xl font-semibold tracking-tight sm:text-4xl">
           A fresh start.
         </h1>
-        <p className="mt-4 leading-relaxed text-stone-600">
+        <p className="mt-4 leading-relaxed text-muted-foreground">
           Your application is up and running. Check the connection below to get
           started.
         </p>
         <a
           href="/login"
           lang="id"
-          className="mt-6 inline-flex text-sm font-medium text-emerald-800 underline-offset-4 hover:underline"
+          className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
         >
           Masuk admin
         </a>
-        <div className="mt-8 rounded-2xl bg-stone-50 p-5">
+        <div className="mt-8 rounded-[var(--radius-control)] border border-border bg-muted p-5">
           <div className="flex items-center gap-3">
             <span
               aria-hidden="true"
@@ -40,11 +40,15 @@ export function StatusPage() {
                 state === 'connected'
                   ? 'bg-emerald-500'
                   : state === 'failed'
-                    ? 'bg-red-500'
+                    ? 'bg-destructive'
                     : 'bg-amber-500'
               }`}
             />
-            <p role="status" aria-live="polite" className="text-sm leading-6">
+            <p
+              role="status"
+              aria-live="polite"
+              className="font-mono text-sm leading-6"
+            >
               {messages[state]}
             </p>
           </div>
@@ -52,7 +56,7 @@ export function StatusPage() {
             <button
               type="button"
               onClick={retry}
-              className="mt-4 rounded-lg bg-stone-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-stone-700 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-stone-900"
+              className="mt-4 min-h-12 cursor-pointer rounded-[var(--radius-control)] bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
             >
               Retry connection
             </button>

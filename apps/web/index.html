@@ -4,12 +4,21 @@
     <meta charset="UTF-8" />
     <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#f5f5f4" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var scheme = localStorage.getItem('color-scheme');
+        if (scheme === 'light' || scheme === 'dark') {
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.setAttribute('content', scheme);
+        }
+      } catch (e) {}
+    </script>
     <meta
       name="description"
-      content="Fullstack application connection status."
+      content="Sistem pengelolaan usaha ikan gurame segar."
     />
-    <title>Fullstack</title>
+    <title>Usaha Gurame</title>
   </head>
   <body>
     <div id="root"></div>

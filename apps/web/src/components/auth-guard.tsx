@@ -2,18 +2,21 @@ import { Navigate, Outlet } from 'react-router-dom';
 import { LoaderCircle } from 'lucide-react';
 import { retrySession } from '@/api/auth';
 import { useAuth } from '@/hooks/use-auth';
-import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 
 export function AuthGuard({ guest = false }: { guest?: boolean }) {
   const session = useAuth();
   if (session.status === 'loading')
     return (
       <main
-        className="flex min-h-svh items-center justify-center gap-3"
+        className="flex min-h-svh items-center justify-center gap-3 bg-background text-foreground"
         role="status"
       >
-        <LoaderCircle className="size-5 animate-spin" aria-hidden="true" />
+        <LoaderCircle
+          className="size-5 animate-spin text-primary"
+          aria-hidden="true"
+        />
         Memeriksa sesi…
       </main>
     );

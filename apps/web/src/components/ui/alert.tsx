@@ -3,19 +3,21 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const variants = cva(
-  'relative w-full rounded-lg border px-4 py-3 text-sm leading-relaxed',
+  'relative flex w-full items-start gap-3 rounded-[var(--radius-control)] border p-4 text-[13px] leading-[1.6]',
   {
     variants: {
       variant: {
-        default: 'bg-background text-foreground',
-        destructive: 'border-destructive/30 bg-destructive/5 text-destructive',
-        warning: 'border-amber-300 bg-amber-50 text-amber-900',
-        success: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+        default: 'border-border bg-muted text-foreground',
+        info: 'border-border bg-accent text-accent-foreground',
+        destructive: 'border-destructive bg-kematian-bg text-kematian-text',
+        warning: 'border-koreksi-border bg-koreksi-bg text-koreksi-text',
+        success: 'border-masuk-border bg-masuk-bg text-masuk-text',
       },
     },
     defaultVariants: { variant: 'default' },
   },
 );
+
 export function Alert({
   className,
   variant,

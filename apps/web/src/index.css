@@ -2,21 +2,245 @@
 @import 'tw-animate-css';
 
 :root {
-  --background: oklch(0.985 0.001 106.423);
-  --foreground: oklch(0.216 0.006 56.043);
-  --card: oklch(1 0 0);
-  --card-foreground: var(--foreground);
-  --primary: oklch(0.386 0.063 163.5);
-  --primary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.97 0.001 106.424);
-  --muted-foreground: oklch(0.553 0.013 58.071);
-  --accent: oklch(0.94 0.015 163.5);
-  --accent-foreground: var(--primary);
-  --destructive: oklch(0.52 0.19 27.325);
-  --border: oklch(0.923 0.003 48.717);
-  --input: oklch(0.869 0.005 56.366);
-  --ring: oklch(0.55 0.08 163.5);
-  --radius: 0.625rem;
+  color-scheme: light dark;
+
+  --raw-bg-light: #fafaf9;
+  --raw-bg-dark: #0c0a09;
+  --raw-card-light: #ffffff;
+  --raw-card-dark: #171412;
+  --raw-muted-light: #f5f5f4;
+  --raw-muted-dark: #221f1d;
+  --raw-fg-light: #1c1917;
+  --raw-fg-dark: #f5f5f4;
+  --raw-muted-fg-light: #78716c;
+  --raw-muted-fg-dark: #a8a29e;
+  --raw-primary-light: #134e41;
+  --raw-primary-dark: #2dd4a8;
+  --raw-primary-fg-light: #fafaf9;
+  --raw-primary-fg-dark: #052920;
+  --raw-accent-light: #e6f2ee;
+  --raw-accent-dark: #132a24;
+  --raw-accent-fg-light: #134e41;
+  --raw-accent-fg-dark: #6ee7b7;
+  --raw-destructive-light: #dc2626;
+  --raw-destructive-dark: #f87171;
+  --raw-border-light: #e7e5e4;
+  --raw-border-dark: #292524;
+  --raw-input-light: #d6d3d1;
+  --raw-input-dark: #36312e;
+  --raw-ring-light: #2a7b68;
+  --raw-ring-dark: #2dd4a8;
+
+  --background: var(--raw-bg-light);
+  --foreground: var(--raw-fg-light);
+  --card: var(--raw-card-light);
+  --card-foreground: var(--raw-fg-light);
+  --primary: var(--raw-primary-light);
+  --primary-foreground: var(--raw-primary-fg-light);
+  --muted: var(--raw-muted-light);
+  --muted-foreground: var(--raw-muted-fg-light);
+  --accent: var(--raw-accent-light);
+  --accent-foreground: var(--raw-accent-fg-light);
+  --destructive: var(--raw-destructive-light);
+  --border: var(--raw-border-light);
+  --input: var(--raw-input-light);
+  --ring: var(--raw-ring-light);
+
+  --raw-masuk-bg-light: #ecfdf5;
+  --raw-masuk-bg-dark: #064e3b66;
+  --raw-masuk-border-light: #a7f3d0;
+  --raw-masuk-border-dark: #065f46;
+  --raw-masuk-text-light: #065f46;
+  --raw-masuk-text-dark: #6ee7b7;
+  --raw-terjual-bg-light: #f0f9ff;
+  --raw-terjual-bg-dark: #0c4a6e66;
+  --raw-terjual-border-light: #bae6fd;
+  --raw-terjual-border-dark: #075985;
+  --raw-terjual-text-light: #075985;
+  --raw-terjual-text-dark: #7dd3fc;
+  --raw-kematian-bg-light: #fff1f2;
+  --raw-kematian-bg-dark: #88133766;
+  --raw-kematian-border-light: #fecdd3;
+  --raw-kematian-border-dark: #9f1239;
+  --raw-kematian-text-light: #9f1239;
+  --raw-kematian-text-dark: #fda4af;
+  --raw-koreksi-bg-light: #fffbeb;
+  --raw-koreksi-bg-dark: #78350f66;
+  --raw-koreksi-border-light: #fde68a;
+  --raw-koreksi-border-dark: #92400e;
+  --raw-koreksi-text-light: #92400e;
+  --raw-koreksi-text-dark: #fcd34d;
+
+  --status-masuk-bg: var(--raw-masuk-bg-light);
+  --status-masuk-border: var(--raw-masuk-border-light);
+  --status-masuk-text: var(--raw-masuk-text-light);
+  --status-terjual-bg: var(--raw-terjual-bg-light);
+  --status-terjual-border: var(--raw-terjual-border-light);
+  --status-terjual-text: var(--raw-terjual-text-light);
+  --status-kematian-bg: var(--raw-kematian-bg-light);
+  --status-kematian-border: var(--raw-kematian-border-light);
+  --status-kematian-text: var(--raw-kematian-text-light);
+  --status-koreksi-bg: var(--raw-koreksi-bg-light);
+  --status-koreksi-border: var(--raw-koreksi-border-light);
+  --status-koreksi-text: var(--raw-koreksi-text-light);
+
+  --brand-forest: #134e41;
+  --brand-forest-foreground: #fafaf9;
+  --dark-canvas: #0c0a09;
+
+  --radius-control: 8px;
+  --radius: 10px;
+  --radius-card: 12px;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='light']) {
+  color-scheme: light;
+}
+
+@supports (color: light-dark(white, black)) {
+  :root {
+    --background: light-dark(var(--raw-bg-light), var(--raw-bg-dark));
+    --foreground: light-dark(var(--raw-fg-light), var(--raw-fg-dark));
+    --card: light-dark(var(--raw-card-light), var(--raw-card-dark));
+    --card-foreground: light-dark(var(--raw-fg-light), var(--raw-fg-dark));
+    --primary: light-dark(var(--raw-primary-light), var(--raw-primary-dark));
+    --primary-foreground: light-dark(
+      var(--raw-primary-fg-light),
+      var(--raw-primary-fg-dark)
+    );
+    --muted: light-dark(var(--raw-muted-light), var(--raw-muted-dark));
+    --muted-foreground: light-dark(
+      var(--raw-muted-fg-light),
+      var(--raw-muted-fg-dark)
+    );
+    --accent: light-dark(var(--raw-accent-light), var(--raw-accent-dark));
+    --accent-foreground: light-dark(
+      var(--raw-accent-fg-light),
+      var(--raw-accent-fg-dark)
+    );
+    --destructive: light-dark(
+      var(--raw-destructive-light),
+      var(--raw-destructive-dark)
+    );
+    --border: light-dark(var(--raw-border-light), var(--raw-border-dark));
+    --input: light-dark(var(--raw-input-light), var(--raw-input-dark));
+    --ring: light-dark(var(--raw-ring-light), var(--raw-ring-dark));
+
+    --status-masuk-bg: light-dark(
+      var(--raw-masuk-bg-light),
+      var(--raw-masuk-bg-dark)
+    );
+    --status-masuk-border: light-dark(
+      var(--raw-masuk-border-light),
+      var(--raw-masuk-border-dark)
+    );
+    --status-masuk-text: light-dark(
+      var(--raw-masuk-text-light),
+      var(--raw-masuk-text-dark)
+    );
+    --status-terjual-bg: light-dark(
+      var(--raw-terjual-bg-light),
+      var(--raw-terjual-bg-dark)
+    );
+    --status-terjual-border: light-dark(
+      var(--raw-terjual-border-light),
+      var(--raw-terjual-border-dark)
+    );
+    --status-terjual-text: light-dark(
+      var(--raw-terjual-text-light),
+      var(--raw-terjual-text-dark)
+    );
+    --status-kematian-bg: light-dark(
+      var(--raw-kematian-bg-light),
+      var(--raw-kematian-bg-dark)
+    );
+    --status-kematian-border: light-dark(
+      var(--raw-kematian-border-light),
+      var(--raw-kematian-border-dark)
+    );
+    --status-kematian-text: light-dark(
+      var(--raw-kematian-text-light),
+      var(--raw-kematian-text-dark)
+    );
+    --status-koreksi-bg: light-dark(
+      var(--raw-koreksi-bg-light),
+      var(--raw-koreksi-bg-dark)
+    );
+    --status-koreksi-border: light-dark(
+      var(--raw-koreksi-border-light),
+      var(--raw-koreksi-border-dark)
+    );
+    --status-koreksi-text: light-dark(
+      var(--raw-koreksi-text-light),
+      var(--raw-koreksi-text-dark)
+    );
+  }
+}
+
+@supports not (color: light-dark(white, black)) {
+  @media (prefers-color-scheme: dark) {
+    :root:not(:has(> head > meta[name='color-scheme'][content='light'])) {
+      --background: var(--raw-bg-dark);
+      --foreground: var(--raw-fg-dark);
+      --card: var(--raw-card-dark);
+      --card-foreground: var(--raw-fg-dark);
+      --primary: var(--raw-primary-dark);
+      --primary-foreground: var(--raw-primary-fg-dark);
+      --muted: var(--raw-muted-dark);
+      --muted-foreground: var(--raw-muted-fg-dark);
+      --accent: var(--raw-accent-dark);
+      --accent-foreground: var(--raw-accent-fg-dark);
+      --destructive: var(--raw-destructive-dark);
+      --border: var(--raw-border-dark);
+      --input: var(--raw-input-dark);
+      --ring: var(--raw-ring-dark);
+      --status-masuk-bg: var(--raw-masuk-bg-dark);
+      --status-masuk-border: var(--raw-masuk-border-dark);
+      --status-masuk-text: var(--raw-masuk-text-dark);
+      --status-terjual-bg: var(--raw-terjual-bg-dark);
+      --status-terjual-border: var(--raw-terjual-border-dark);
+      --status-terjual-text: var(--raw-terjual-text-dark);
+      --status-kematian-bg: var(--raw-kematian-bg-dark);
+      --status-kematian-border: var(--raw-kematian-border-dark);
+      --status-kematian-text: var(--raw-kematian-text-dark);
+      --status-koreksi-bg: var(--raw-koreksi-bg-dark);
+      --status-koreksi-border: var(--raw-koreksi-border-dark);
+      --status-koreksi-text: var(--raw-koreksi-text-dark);
+    }
+  }
+
+  :root:has(> head > meta[name='color-scheme'][content='dark']) {
+    --background: var(--raw-bg-dark);
+    --foreground: var(--raw-fg-dark);
+    --card: var(--raw-card-dark);
+    --card-foreground: var(--raw-fg-dark);
+    --primary: var(--raw-primary-dark);
+    --primary-foreground: var(--raw-primary-fg-dark);
+    --muted: var(--raw-muted-dark);
+    --muted-foreground: var(--raw-muted-fg-dark);
+    --accent: var(--raw-accent-dark);
+    --accent-foreground: var(--raw-accent-fg-dark);
+    --destructive: var(--raw-destructive-dark);
+    --border: var(--raw-border-dark);
+    --input: var(--raw-input-dark);
+    --ring: var(--raw-ring-dark);
+    --status-masuk-bg: var(--raw-masuk-bg-dark);
+    --status-masuk-border: var(--raw-masuk-border-dark);
+    --status-masuk-text: var(--raw-masuk-text-dark);
+    --status-terjual-bg: var(--raw-terjual-bg-dark);
+    --status-terjual-border: var(--raw-terjual-border-dark);
+    --status-terjual-text: var(--raw-terjual-text-dark);
+    --status-kematian-bg: var(--raw-kematian-bg-dark);
+    --status-kematian-border: var(--raw-kematian-border-dark);
+    --status-kematian-text: var(--raw-kematian-text-dark);
+    --status-koreksi-bg: var(--raw-koreksi-bg-dark);
+    --status-koreksi-border: var(--raw-koreksi-border-dark);
+    --status-koreksi-text: var(--raw-koreksi-text-dark);
+  }
 }
 
 @theme inline {
@@ -34,20 +258,46 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-masuk-bg: var(--status-masuk-bg);
+  --color-masuk-border: var(--status-masuk-border);
+  --color-masuk-text: var(--status-masuk-text);
+  --color-terjual-bg: var(--status-terjual-bg);
+  --color-terjual-border: var(--status-terjual-border);
+  --color-terjual-text: var(--status-terjual-text);
+  --color-kematian-bg: var(--status-kematian-bg);
+  --color-kematian-border: var(--status-kematian-border);
+  --color-kematian-text: var(--status-kematian-text);
+  --color-koreksi-bg: var(--status-koreksi-bg);
+  --color-koreksi-border: var(--status-koreksi-border);
+  --color-koreksi-text: var(--status-koreksi-text);
+  --radius-sm: var(--radius-control);
+  --radius-md: var(--radius);
+  --radius-lg: var(--radius-card);
+  --radius-xl: calc(var(--radius-card) + 4px);
 }
 
 @theme {
-  --font-sans: ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
   margin: 0;
   background: var(--background);
   color: var(--foreground);
+  font-family: var(--font-sans);
+  accent-color: var(--primary);
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background-color: rgb(12 10 9 / 0.55);
+  backdrop-filter: blur(2px);
 }
 
 @layer base {

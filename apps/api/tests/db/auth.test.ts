@@ -87,8 +87,9 @@ afterAll(async () => {
 
 describe('PostgreSQL authentication integration', () => {
   it('supports migration down/up and enforces normalized unique emails', async () => {
-    await migrate(pool, 'down', schema);
-    await migrate(pool, 'down', schema);
+    while ((await migrate(pool, 'down', schema)).length > 0) {
+      // Roll back every migration to verify clean teardown and re-creation.
+    }
     await migrate(pool, 'up', schema);
     expect(await seedAdmin(pool, seed)).toBe(true);
     const user = (await pool.query('SELECT * FROM users')).rows[0];

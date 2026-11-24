@@ -7,12 +7,17 @@ import { apiRouter } from './routes/index.js';
 export function createApp(
   config: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'>,
   authRouter?: Router,
+  productRouters?: { publicRouter: Router; adminRouter: Router },
 ) {
   const app = express();
   app.disable('x-powered-by');
   app.use(cors({ origin: config.CLIENT_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '1mb' }));
   if (authRouter) app.use('/api/v1/auth', authRouter);
+  if (productRouters) {
+    app.use('/api/v1/product', productRouters.publicRouter);
+    app.use('/api/v1/admin/product', productRouters.adminRouter);
+  }
   app.use('/api/v1', apiRouter);
   app.use(notFound);
   app.use(errorHandler(config.NODE_ENV));

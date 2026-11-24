@@ -3,8 +3,11 @@ import { createApp } from './app.js';
 import { parseAuthEnvironment } from './config/auth-env.js';
 import { parseEnvironment } from './config/env.js';
 import { createPool } from './db/pool.js';
+import { createAdminAuthMiddleware } from './middleware/admin-auth.js';
 import { createAuthHttp } from './routes/auth.js';
+import { createProductHttp } from './routes/product.js';
 import { createAuthService } from './services/auth.service.js';
+import { createProductService } from './services/product.service.js';
 import { AuthRepository } from './repositories/auth.repository.js';
 import { createMailer } from './services/mailer.js';
 
@@ -18,14 +21,27 @@ if (
 }
 const pool = createPool(authConfig.DATABASE_URL);
 const mailer = createMailer(authConfig);
-const auth = createAuthHttp(
-  createAuthService(pool, authConfig, config.CLIENT_ORIGIN, mailer),
+const authService = createAuthService(
+  pool,
   authConfig,
-  config,
+  config.CLIENT_ORIGIN,
+  mailer,
 );
-const server = createApp(config, auth.router).listen(config.PORT, () => {
-  console.info(`API listening on http://localhost:${config.PORT}`);
-});
+const auth = createAuthHttp(authService, authConfig, config);
+const adminMiddleware = createAdminAuthMiddleware(
+  authService,
+  config.CLIENT_ORIGIN,
+);
+const productRouters = createProductHttp(
+  createProductService(pool),
+  adminMiddleware,
+);
+const server = createApp(config, auth.router, productRouters).listen(
+  config.PORT,
+  () => {
+    console.info(`API listening on http://localhost:${config.PORT}`);
+  },
+);
 
 server.on('error', (error) => {
   console.error('API failed to start:', error.message);

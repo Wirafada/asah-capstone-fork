@@ -1,4 +1,11 @@
 import Joi from 'joi';
+import {
+  MAX_FISH_COUNT,
+  MAX_WEIGHT_KG,
+  parseCalendarDate,
+  sharedValidationMessages,
+  validateMaxTwoDecimals,
+} from './common.js';
 
 export const INVENTORY_REASONS = [
   'restock',
@@ -40,39 +47,11 @@ export interface ListMovementsQuery {
   limit: number;
 }
 
-const MAX_WEIGHT_KG = 99999999.99;
-const MAX_FISH_COUNT = 2147483647;
-
 const messages = {
-  'any.required': '{{#label}} wajib diisi.',
-  'any.only': '{{#label}} tidak valid.',
-  'string.empty': '{{#label}} wajib diisi.',
-  'string.base': '{{#label}} harus berupa teks.',
-  'string.max': '{{#label}} maksimal {{#limit}} karakter.',
-  'number.base': '{{#label}} harus berupa angka.',
-  'number.integer': '{{#label}} harus berupa bilangan bulat.',
-  'number.min': '{{#label}} tidak boleh kurang dari {{#limit}}.',
-  'number.max': '{{#label}} melebihi batas maksimum.',
-  'number.unsafe': '{{#label}} melebihi batas aman.',
-  'object.unknown': 'Kolom {{#label}} tidak dikenali.',
-  'object.base': 'Data permintaan tidak valid.',
+  ...sharedValidationMessages,
   'correction.emptyDelta':
     'Perubahan berat atau jumlah ikan tidak boleh keduanya 0.',
-  'number.precision': '{{#label}} maksimal 2 angka di belakang koma.',
-  'date.invalid':
-    '{{#label}} harus menggunakan format tanggal YYYY-MM-DD yang valid.',
-  'date.range': 'Tanggal mulai tidak boleh melebihi tanggal akhir.',
 };
-
-function validateMaxTwoDecimals(
-  value: number,
-  helpers: Joi.CustomHelpers,
-): unknown {
-  if (!Number.isFinite(value) || Math.round(value * 100) / 100 !== value) {
-    return helpers.error('number.precision');
-  }
-  return value;
-}
 
 const optionalNotesSchema = Joi.string()
   .trim()
@@ -171,25 +150,6 @@ export const recordMovementSchema = Joi.alternatives()
     otherwise: fallbackReasonSchema,
   })
   .messages(messages);
-
-function parseCalendarDate(value: string, helpers: Joi.CustomHelpers): unknown {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return helpers.error('date.invalid');
-  }
-  const [yearPart, monthPart, dayPart] = value.split('-');
-  const year = Number(yearPart);
-  const month = Number(monthPart);
-  const day = Number(dayPart);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() + 1 !== month ||
-    date.getUTCDate() !== day
-  ) {
-    return helpers.error('date.invalid');
-  }
-  return value;
-}
 
 export const listMovementsQuerySchema = Joi.object<ListMovementsQuery>({
   reason: Joi.string()

@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import { randomUUID } from 'node:crypto';
 import type { Environment } from '../config/env.js';
 
 export interface ErrorDetail {

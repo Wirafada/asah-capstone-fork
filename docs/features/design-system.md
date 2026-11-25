@@ -4,15 +4,16 @@ The frontend implements the **Warm Stone + Deep Pond Emerald** design language d
 
 ## Key files
 
-| File                                       | Responsibility                                                                                                                                                            |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/index.html`                      | `<html lang="id">`, `<meta name="color-scheme">`, and synchronous FOUC-prevention boot script                                                                             |
-| `apps/web/src/index.css`                   | Light/dark raw tokens, `light-dark()` mappings, `@supports` fallback, `@theme` bindings                                                                                   |
-| `apps/web/src/lib/theme.ts`                | External theme store (`useTheme`, `toggleTheme`), `matchMedia` & cross-tab `storage` sync                                                                                 |
-| `apps/web/src/components/theme-toggle.tsx` | Accessible `48px` dark-mode toggle button (`aria-label="Mode gelap"`, `aria-pressed`)                                                                                     |
-| `apps/web/src/main.tsx`                    | Self-hosted `@fontsource/plus-jakarta-sans` and `@fontsource/jetbrains-mono` font imports                                                                                 |
-| `apps/web/src/lib/format.ts`               | Rupiah, kg, decimal normalization (`formatDecimalInput`, `normalizeDecimalDisplay`, `parseDecimalToHundredths`), `Asia/Jakarta` date/timestamp, and WhatsApp URL builders |
-| `apps/web/src/components/ui/*`             | `Button`, `Input`, `UnitInput`, `Textarea`, `Card`, `Badge`, `Alert`, `Label`, `ActionSheet`                                                                              |
+| File                                             | Responsibility                                                                                                                                     |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/index.html`                            | `<html lang="id">`, `<meta name="color-scheme">`, and synchronous FOUC-prevention boot script                                                      |
+| `apps/web/src/index.css`                         | Light/dark raw tokens, `light-dark()` + `@supports` fallbacks, `@theme` bindings, `[popover].anchored-popover` & CSS Anchor Positioning rules      |
+| `apps/web/src/lib/theme.ts`                      | External theme store (`useTheme`, `toggleTheme`), `matchMedia` & cross-tab `storage` sync                                                          |
+| `apps/web/src/components/theme-toggle.tsx`       | Accessible `48px` dark-mode toggle button (`aria-label="Mode gelap"`, `aria-pressed`)                                                              |
+| `apps/web/src/main.tsx`                          | Self-hosted `@fontsource/plus-jakarta-sans` and `@fontsource/jetbrains-mono` font imports                                                          |
+| `apps/web/src/lib/format.ts`                     | Rupiah, kg, decimal normalization, integer/date validators, `Asia/Jakarta` calendar/timestamp helpers, harvest averages, and WhatsApp URL builders |
+| `apps/web/src/components/date-range-popover.tsx` | Shared `DateRangePopover` (`popover="auto"`, conditional `@oddbird/popover-polyfill`, and CSS Anchor Positioning `@supports` fallback)             |
+| `apps/web/src/components/ui/*`                   | `Button`, `Input`, `UnitInput`, `Textarea`, `Card`, `Badge`, `Alert`, `Label`, `ActionSheet`                                                       |
 
 ---
 
@@ -70,18 +71,20 @@ Mapped into `Badge` (`src/components/ui/badge.tsx`) and `Alert` (`src/components
   - `formatKg(26.9)` → `'26,90'` (`id-ID` two-decimal formatting).
   - `formatDecimalInput(2.5)` → `'2,50'` and `normalizeDecimalDisplay('2.5')` → `'2,5'` (unifying Indonesian comma display and `.` → `,` normalization across admin forms alongside `parseDecimalToHundredths`).
   - `formatFishRange(3, 2.5)` → `'~7–9 ekor'`.
-  - `formatMovementTimestamp(...)` and `getJakartaDateRangePreset(...)` format ledger timestamps and date ranges deterministically in `Asia/Jakarta` (`hourCycle: 'h23'`).
+  - `formatMovementTimestamp(...)`, `getTodayJakartaYmd(...)`, `getJakartaDateRangePreset(...)`, `formatCalendarDate(...)`, and `formatDateRangeLabel(...)` format ledger/harvest timestamps and calendar date ranges deterministically in `Asia/Jakarta` (`hourCycle: 'h23'`).
+  - `parsePositiveIntegerInput`, `isValidYmd`, `formatHarvestAverage`, and `buildHarvestRestockNote` provide shared positive-integer parsing, strict calendar-date validation, harvest headcount density formatting (`~X,XX ekor/kg`), and pre-filled restock notes.
 
 ---
 
-## Shared UI primitives (`src/components/ui/`)
+## Shared UI primitives (`src/components/ui/`) & overlays
 
-- **Control sizing & radii:** Primary interactive controls (`Button`, `Input`, `UnitInput`, `ThemeToggle`) enforce `48px` (`min-h-12` / `size-12`) touch targets with `--radius-control: 8px`; `Card` containers use `--radius-card: 12px` and `1px` `--border`.
+- **Control sizing & radii:** Primary interactive controls (`Button`, `Input`, `UnitInput`, `ThemeToggle`) enforce `48px` (`min-h-12` / `size-12`) touch targets (`min-h-11` / `size-11` on compact clear/secondary controls) with `--radius-control: 8px`; `Card` containers use `--radius-card: 12px` and `1px` `--border`.
 - **`UnitInput` (`src/components/ui/input.tsx`):** Wraps a monospaced `<input>` and trailing unit label (`Rp`, `kg`, `ekor/kg`) inside a unified focus/invalid ring container using CSS `:has(input:disabled)` and `:has(input[aria-invalid="true"])`.
 - **Toast feedback:** Global `<Toaster richColors position="top-right" closeButton theme={resolved} />` in `src/app.tsx` pairs transient toast confirmations with persistent inline `Alert` banners for keyboard/screen-reader accessibility.
+- **Baseline-safe popovers (`DateRangePopover`):** Uses native HTML `popover="auto"` + `popoverTarget` with an on-demand dynamic import of `@oddbird/popover-polyfill` when `HTMLElement.prototype.showPopover` is absent (`isPolyfilledPopover()` also drives explicit `[data-fallback-open='true']` display support). Positioning uses CSS Anchor Positioning inside `@supports (position-area: block-end)` with `position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline`, degrading cleanly on browsers without anchor positioning.
 
 ---
 
 - [Documentation hub](../README.md)
 - [Pond-side admin shell](admin-shell.md)
-- [Front-End UI tech debt](../tech-debt.md)
+- [Technical debt](../tech-debt.md)

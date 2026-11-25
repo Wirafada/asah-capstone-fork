@@ -4,11 +4,11 @@ Product & Store Settings establishes the primary Gurame catalog record (`product
 
 ## Key files
 
-| Workspace        | Files                                                                                                                                                                                                                                                                                    |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fullstack/api` | `src/db/migrations/1795132800002_products.ts`, `src/repositories/product.repository.ts`, `src/services/product.service.ts`, `src/services/seed-product.ts`, `src/scripts/seed-product.ts`, `src/validation/product.ts`, `src/controllers/product.controller.ts`, `src/routes/product.ts` |
-| `@fullstack/web` | `src/api/product.ts`, `src/hooks/use-admin-product.ts`, `src/pages/product-settings-page.tsx`, `src/lib/format.ts`, `src/assets/gurame-fallback.jpg`                                                                                                                                     |
-| Tests            | `apps/api/tests/product-http.test.ts`, `apps/api/tests/db/product.test.ts`, `apps/web/tests/product-page.test.tsx`                                                                                                                                                                       |
+| Workspace        | Files                                                                                                                                                                                                                                                                                                                      |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fullstack/api` | `src/db/migrations/1795132800002_products.ts`, `src/middleware/admin-router.ts`, `src/repositories/product.repository.ts`, `src/services/product.service.ts`, `src/services/seed-product.ts`, `src/scripts/seed-product.ts`, `src/validation/product.ts`, `src/controllers/product.controller.ts`, `src/routes/product.ts` |
+| `@fullstack/web` | `src/api/product.ts`, `src/hooks/use-admin-product.ts`, `src/pages/product-settings-page.tsx`, `src/lib/format.ts`, `src/assets/gurame-fallback.jpg`                                                                                                                                                                       |
+| Tests            | `apps/api/tests/product-http.test.ts`, `apps/api/tests/db/product.test.ts`, `apps/web/tests/product-page.test.tsx`                                                                                                                                                                                                         |
 
 ---
 
@@ -81,11 +81,11 @@ Returns `404 PRODUCT_NOT_FOUND` if no active product exists.
 
 ### 2. Admin product configuration — `GET /api/v1/admin/product`
 
-Requires `Authorization: Bearer <accessToken>` (`requireAdminAuth`), enforces `express-rate-limit` (default `120` requests/minute), and sets `Cache-Control: no-store`. Returns the full `AdminProduct` object including `id`, `slug`, `availableFishCount`, `lowStockThresholdKg`, `isActive`, and `updatedAt`.
+Mounted via `createAdminRouter` (`src/middleware/admin-router.ts`), enforcing `Authorization: Bearer <accessToken>` (`requireAdminAuth`), `express-rate-limit` (default `120` requests/minute returning `429 RATE_LIMITED`), and `Cache-Control: no-store`. Returns the full `AdminProduct` object including `id`, `slug`, `availableFishCount`, `lowStockThresholdKg`, `isActive`, and `updatedAt`.
 
 ### 3. Update product & store settings — `PUT /api/v1/admin/product`
 
-Requires `Authorization: Bearer <accessToken>`, `X-CSRF-Protection: 1`, matching `Origin` (`CLIENT_ORIGIN`), and passes the admin rate limiter. Validated by `updateProductSchema` (`src/validation/product.ts`) with Bahasa Indonesia field labels:
+Mounted via the same `createAdminRouter` (`requireAdminAuth`, `requireCsrf` validating `X-CSRF-Protection: 1` and `CLIENT_ORIGIN`, rate limiting, and `Cache-Control: no-store`). Validated by `updateProductSchema` (`src/validation/product.ts`) with Bahasa Indonesia field labels:
 
 - **`whatsappNumber` normalization:** Accepts `0812-3456-7890`, `+62 812 3456 7890`, or `6281234567890`, strips spaces/punctuation, converts leading `0` or `+62` to `62`, and validates `^62[0-9]{7,13}$`.
 - **`imageUrl` normalization:** Empty/whitespace strings convert to `null`; non-empty values must be valid `http` or `https` URLs (`<= 2048` chars).

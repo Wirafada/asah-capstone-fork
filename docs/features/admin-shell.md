@@ -4,14 +4,14 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 
 ## Key files
 
-| File                                          | Responsibility                                                                                |
-| --------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `apps/web/src/app.tsx`                        | Route hierarchy, `AuthGuard` nesting, `React.lazy` code splitting, and `RouteFallback`        |
-| `apps/web/src/components/admin-layout.tsx`    | Desktop sidebar/header, mobile header/bottom nav, live stock badge, logout, and `ActionSheet` |
-| `apps/web/src/hooks/use-admin-product.ts`     | `AdminProductContext` and `useAdminProduct()` hook shared across admin screens                |
-| `apps/web/src/components/ui/action-sheet.tsx` | Accessible native `<dialog>` bottom sheet / modal for mobile `"Aksi Cepat"`                   |
-| `apps/web/src/pages/dashboard-page.tsx`       | Interim `/dashboard` overview with live sellable stock snapshot and quick links               |
-| `apps/web/src/pages/coming-soon-page.tsx`     | Temporary placeholder view for Phases 4–5 routes (`/harvests`, `/transactions`)               |
+| File                                          | Responsibility                                                                                                           |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web/src/app.tsx`                        | Route hierarchy, `AuthGuard` nesting, `React.lazy` code splitting, and `RouteFallback`                                   |
+| `apps/web/src/components/admin-layout.tsx`    | Desktop sidebar/header, mobile header/bottom nav, live stock badge, logout, and `ActionSheet`                            |
+| `apps/web/src/hooks/use-admin-product.ts`     | `AdminProductContext` and `useAdminProduct()` hook shared across admin screens                                           |
+| `apps/web/src/components/ui/action-sheet.tsx` | Accessible native `<dialog>` bottom sheet / modal for mobile `"Aksi Cepat"`                                              |
+| `apps/web/src/pages/dashboard-page.tsx`       | Interim `/dashboard` overview with live sellable stock snapshot and quick links (Inventory, Harvests, Product, Password) |
+| `apps/web/src/pages/coming-soon-page.tsx`     | Temporary placeholder view for Phase 5 route (`/transactions`)                                                           |
 
 ---
 
@@ -27,7 +27,7 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
     /dashboard            DashboardPage (Phase 2 stock summary; Phase 7 KPI hub)
     /dashboard/product    ProductSettingsPage (lazy-loaded)
     /dashboard/inventory  InventoryPage — Fase 3 (lazy-loaded)
-    /dashboard/harvests   ComingSoonPage — Fase 4 (lazy-loaded)
+    /dashboard/harvests   HarvestsPage — Fase 4 (lazy-loaded)
     /dashboard/transactions ComingSoonPage — Fase 5 (lazy-loaded)
     /settings/password    AuthPage (mode="change")
 *                         404 "Halaman tidak ditemukan" fallback
@@ -68,13 +68,13 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 - Opens as a true top-layer modal via `dialog.showModal()`, providing native Escape-key dismissal, focus trapping, and inert background behavior.
 - Uses HTML `<dialog closedby="any">` for native backdrop light-dismiss, paired with a `pointerdown` + `pointerup` bounding-box fallback for browsers where `HTMLDialogElement.prototype.closedBy` is not yet supported. Passing `dismissible={false}` switches to `closedby="none"`, prevents `cancel` events, and disables the close button while async form submissions are in flight.
 - Prevents background page scroll chaining via `dialog:modal { overscroll-behavior: contain; }` in `src/index.css`.
-- Houses direct Phase 3 quick actions (**Tambah Stok Jual**, **Catat Ikan Mati** — disabled whenever `availableWeightKg <= 0 || availableFishCount <= 0` — and **Koreksi Stok** linking to `/dashboard/inventory?action=...`), navigation to **Pengaturan Produk & Toko**, mobile account controls (**Ubah Kata Sandi** and **Keluar**, which are hidden when the desktop sidebar collapses on mobile), and phase-badged shortcuts to upcoming Phases 4–5 modules.
+- Houses direct Phase 3–4 quick actions (**Tambah Stok Jual**, **Catat Ikan Mati** — disabled whenever `availableWeightKg <= 0 || availableFishCount <= 0` — **Koreksi Stok** linking to `/dashboard/inventory?action=...`, and **Catat Panen Kolam** linking to `/dashboard/harvests?action=create`), navigation to **Pengaturan Produk & Toko**, mobile account controls (**Ubah Kata Sandi** and **Keluar**, which are hidden when the desktop sidebar collapses on mobile), and the phase-badged shortcut to upcoming Phase 5 (`/dashboard/transactions`).
 
-> **Design note:** Several views in this shell (`ActionSheet`, `ComingSoonPage`, Phase 2 `DashboardPage`, and `/settings/password`) were built in code without dedicated Wonder Design artboards. See [Front-End UI tech debt](../tech-debt.md) for details.
+> **Design note:** Several views in this shell (`ActionSheet`, `ComingSoonPage`, Phase 2 `DashboardPage`, and `/settings/password`) were built in code without dedicated Wonder Design artboards. See [Technical debt](../tech-debt.md) for details.
 
 ---
 
 - [Documentation hub](../README.md)
 - [Product & store settings](product-settings.md)
 - [Design system & theming](design-system.md)
-- [Front-End UI tech debt](../tech-debt.md)
+- [Technical debt](../tech-debt.md)

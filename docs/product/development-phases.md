@@ -12,7 +12,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 | Phase 1 | Admin authentication, sessions, and password recovery       | Completed | Phase 0    | —                        |
 | Phase 2 | Product & store settings + mobile-first Admin shell         | Completed | Phase 1    | —                        |
 | Phase 3 | Sellable inventory ledger & manual stock adjustments        | Completed | Phase 2    | —                        |
-| Phase 4 | Pond harvest operational notes & manual restock shortcut    | Planned   | Phase 3    | Phase 5, Phase 6         |
+| Phase 4 | Pond harvest operational notes & manual restock shortcut    | Completed | Phase 3    | Phase 5, Phase 6         |
 | Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Planned   | Phase 3    | Phase 4, Phase 6         |
 | Phase 6 | Public customer storefront & WhatsApp order builder         | Planned   | Phase 3    | Phase 4, Phase 5         |
 | Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Planned   | Phases 4–6 | —                        |
@@ -112,8 +112,9 @@ All schema changes use versioned TypeScript migrations under `apps/api/src/db/mi
    - `pond_location` (`text NOT NULL DEFAULT ''`, up to 120 chars, e.g. `'Kolam A1'`)
    - `notes` (`text NOT NULL DEFAULT ''`, up to 1000 chars)
    - `created_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
+   - `updated_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
    - `created_at`, `updated_at` (`timestamptz NOT NULL DEFAULT now()`)
-   - Index: `(harvest_date DESC, created_at DESC)`
+   - Indexes: `(harvest_date DESC, created_at DESC, id DESC)` and conditional `GIN (pond_location gin_trgm_ops)` when `pg_trgm` is available
 
 4. **`transactions`** _(Completed off-site sales & void status)_
    - `id` (`uuid PRIMARY KEY`)
@@ -234,31 +235,31 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 ---
 
-### Phase 4 — Pond harvest operational notes & manual restock shortcut
+### Phase 4 — Pond harvest operational notes & manual restock shortcut _(Completed)_
 
 **Goal:** Give Admins a fast, reliable pond-harvest log (`harvests`) capturing date, fish count, weight, pond location, and notes—completely decoupled from automatic inventory changes—plus a convenient shortcut to open the manual Restock form.
 
 #### Database
 
-- [ ] Create migration adding `harvests` table (`harvest_date`, `fish_count`, `weight_kg`, `pond_location`, `notes`, `created_by`).
+- [x] Create migration adding `harvests` table (`harvest_date`, `fish_count`, `weight_kg`, `pond_location`, `notes`, `created_by`, `updated_by`), `(harvest_date DESC, created_at DESC, id DESC)` index, and conditional `pg_trgm` `GIN` index on `pond_location`.
 
 #### Backend API
 
-- [ ] `POST /api/v1/admin/harvests` _(Admin)_ — creates a harvest note. **Must not** modify `products` or `inventory_movements`.
-- [ ] `GET /api/v1/admin/harvests` _(Admin)_ — paginated list ordered by `harvest_date DESC, created_at DESC`, with `dateFrom` / `dateTo` and `pondLocation` filters plus period totals (`totalHarvestedWeightKg`, `totalHarvestedFishCount`).
-- [ ] `PUT /api/v1/admin/harvests/:id` & `DELETE /api/v1/admin/harvests/:id` _(Admin)_ — allows fixing typos on harvest notes without any side effect on inventory.
+- [x] `POST /api/v1/admin/harvests` _(Admin via `createAdminRouter`)_ — creates a harvest note with `created_by` and `updated_by`. **Must not** modify `products` or `inventory_movements`.
+- [x] `GET /api/v1/admin/harvests` _(Admin via `createAdminRouter`)_ — single-CTE paginated list ordered by `harvest_date DESC, created_at DESC, id DESC` with clamped `page`, `dateFrom` / `dateTo` and `pondLocation` filters, plus period totals (`totalHarvestedWeightKg`, `totalHarvestedFishCount`).
+- [x] `PUT /api/v1/admin/harvests/:id` & `DELETE /api/v1/admin/harvests/:id` _(Admin via `createAdminRouter`)_ — updates (`updated_by`) or deletes harvest notes without any side effect on inventory (`404 HARVEST_NOT_FOUND` if missing).
 
 #### Frontend Web
 
-- [ ] Build `/dashboard/harvests` (**Catatan Panen Kolam**):
+- [x] Build `/dashboard/harvests` (**Catatan Panen Kolam**):
   - Clear informational banner: _"Catatan panen tidak otomatis menambah stok jual. Gunakan tombol Tambah ke Stok Jual setelah ikan disortir."_
-  - Quick-entry form: `Tanggal Panen` (defaults to today), `Jumlah Ikan (ekor)`, `Total Berat (kg)` (displays calculated `rata-rata ekor/kg` live), optional `Lokasi Kolam` (e.g., `Kolam B2`), and `Catatan Sortir / Kondisi`.
-  - Harvest history list with edit/delete actions and an optional **"Buka Form Stok Jual"** shortcut button on each row that navigates/opens Phase 3's manual Restock dialog with a pre-filled note (`"Hasil sortir panen <tanggal> (<kolam>)"`) so the Admin manually types the actual sellable `kg` and `ekor`.
+  - Quick-entry form: `Tanggal Panen` (defaults to `Asia/Jakarta` today and syncs across midnight), `Jumlah Ikan (ekor)`, `Total Berat (kg)` (displays calculated `rata-rata ekor/kg` live), optional `Lokasi Kolam` (e.g., `Kolam B2`), and `Catatan Panen / Sortir (opsional)`.
+  - Harvest history list (`Riwayat Panen`) with `DateRangePopover` period filter (`Bulan Ini` default), debounced `Lokasi / Kolam` `<search>`, edit/delete `ActionSheet` dialogs, and **"Buka Form Stok Jual"** on each row navigating to Phase 3's manual Restock dialog with a pre-filled note (`"Hasil sortir panen <kolam> — <tanggal>"`) and harvest reference banner—returning to `/dashboard/harvests` when cancelled or closed.
 
 #### Verification
 
-- [ ] API & DB tests proving creating, updating, and deleting harvests leaves `products.available_weight_kg` and `inventory_movements` completely unchanged.
-- [ ] Frontend test verifying harvest creation and the manual Restock pre-fill dialog flow.
+- [x] API & DB tests proving creating, updating, and deleting harvests leaves `products.available_weight_kg` and `inventory_movements` completely unchanged, and verifying `updated_by`, validation bounds, and `page > totalPages` clamping.
+- [x] Frontend tests verifying harvest creation, validation, error recovery, pagination, `?action=create`, and the manual Restock shortcut / return-to-harvests flow.
 
 ---
 

@@ -118,4 +118,4 @@ npm run test:db
 
 - [Documentation hub](../README.md)
 - [Developer onboarding](../onboarding.md)
-- [Front-End UI tech debt](../tech-debt.md)
+- [Technical debt](../tech-debt.md)

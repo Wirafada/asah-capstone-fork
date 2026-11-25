@@ -1,8 +1,8 @@
-# Front-End UI Tech Debt (Wonder Design Coverage Gaps)
+# Technical Debt (UI Coverage Gaps & Backend Backlog)
 
-This document tracks **Front-End UI design debt**: screens, responsive breakpoints, overlays, and component states implemented in `@fullstack/web` (`apps/web/src/`) that **do not have a corresponding artboard or component specification in Wonder Design** (`Capstone Project Front-End UI`).
+This document tracks **Front-End UI design debt** (screens, responsive breakpoints, overlays, and component states implemented in `@fullstack/web` that **do not yet have a corresponding artboard or specification in Wonder Design**, `Capstone Project Front-End UI`) alongside **deferred Backend & infrastructure technical debt** (`apps/api`).
 
-Whenever designers update the Wonder file or developers touch these UI surfaces, consult this list so code-first UI remains aligned with the [Warm Stone + Deep Pond Emerald design system](features/design-system.md) until official artboards are added.
+Whenever designers update the Wonder file or developers touch these surfaces, consult this list so code-first UI remains aligned with the [Warm Stone + Deep Pond Emerald design system](features/design-system.md) and queued backend hardening is not overlooked.
 
 ---
 
@@ -10,18 +10,18 @@ Whenever designers update the Wonder file or developers touch these UI surfaces,
 
 The `Capstone Project Front-End UI` Wonder file currently contains **39 artboards** and **3 reusable library components** (`ButtonPrimary`, `FormUnitField`, `MetricSummary`):
 
-| Canvas group                | Desktop (`1440px`) Terang / Gelap | Mobile (`390px`) Terang / Gelap | Notes                                                               |
-| --------------------------- | --------------------------------- | ------------------------------- | ------------------------------------------------------------------- |
-| `00 Sistem Desain Dan Alur` | Reference sheet (`1440px`)        | —                               | Typography, light/dark swatches, status badges                      |
-| `01 Beranda` & `Stok Habis` | Covered                           | Covered                         | Planned for Phase 6 storefront                                      |
-| `02 Masuk` (`/login`)       | Covered                           | Covered                         | Implemented in `AuthPage mode="login"`                              |
-| `02 Pemulihan` (`/forgot`)  | Covered                           | Covered                         | Implemented in `AuthPage mode="forgot"`                             |
-| `02 Atur Ulang` (`/reset`)  | Covered                           | **Missing**                     | Mobile layout extrapolated in code                                  |
-| `03 Ringkasan`              | Covered (Phase 7 KPI state)       | Covered (Phase 7 KPI state)     | No Phase 2 empty/interim state in Wonder                            |
-| `04 Stok`                   | Covered                           | Covered                         | Implemented in `InventoryPage` (Phase 3); dialogs/alerts code-first |
-| `05 Panen`                  | Covered                           | Covered                         | Planned for Phase 4                                                 |
-| `06 Transaksi`              | Covered                           | Covered                         | Planned for Phase 5                                                 |
-| `07 Produk Toko`            | Covered                           | Covered                         | Implemented in `ProductSettingsPage` (Phase 2)                      |
+| Canvas group                 | Desktop (`1440px`) Terang / Gelap | Mobile (`390px`) Terang / Gelap | Notes                                                                   |
+| ---------------------------- | --------------------------------- | ------------------------------- | ----------------------------------------------------------------------- |
+| `00 Sistem Desain Dan Alur`  | Reference sheet (`1440px`)        | —                               | Typography, light/dark swatches, status badges                          |
+| `01 Beranda` & `Stok Habis`  | Covered                           | Covered                         | Planned for Phase 6 storefront                                          |
+| `02 Masuk` (`/login`)        | Covered                           | Covered                         | Implemented in `AuthPage mode="login"`                                  |
+| `02 Pemulihan` (`/forgot`)   | Covered                           | Covered                         | Implemented in `AuthPage mode="forgot"`                                 |
+| `02 Atur Ulang` (`/reset`)   | Covered                           | **Missing**                     | Mobile layout extrapolated in code                                      |
+| `03 Ringkasan`               | Covered (Phase 7 KPI state)       | Covered (Phase 7 KPI state)     | No Phase 2 empty/interim state in Wonder                                |
+| `04 Stok`                    | Covered                           | Covered                         | Implemented in `InventoryPage` (Phase 3); dialogs/alerts code-first     |
+| `05 Panen` & `Panen Ke Stok` | Covered                           | Covered                         | Implemented in `HarvestsPage` (Phase 4); edit/delete/filters code-first |
+| `06 Transaksi`               | Covered                           | Covered                         | Planned for Phase 5                                                     |
+| `07 Produk Toko`             | Covered                           | Covered                         | Implemented in `ProductSettingsPage` (Phase 2)                          |
 
 ---
 
@@ -45,13 +45,13 @@ The `Capstone Project Front-End UI` Wonder file currently contains **39 artboard
 - **Current implementation:** `AuthPage` with `mode="reset"` (`apps/web/src/pages/auth-page.tsx`) reuses the same responsive mobile top identity bar, back-link row (`ThemeToggle`), and single-column form container established by `02 Masuk Mobile` and `02 Pemulihan Mobile`.
 - **Resolution path:** Add `02 Atur Ulang Mobile Terang` and `02 Atur Ulang Mobile Gelap` artboards in Wonder Design for complete responsive parity.
 
-### 4. Interim Dashboard (`DashboardPage`) & `ComingSoonPage` placeholders
+### 4. Interim Dashboard (`DashboardPage`) & `ComingSoonPage` placeholder
 
-- **Wonder Design gap:** Wonder's `03 Ringkasan` designs the full Phase 7 executive dashboard (period filters, 4 KPI cards, daily cash-inflow chart, `"Unduh CSV"` header button), while `05 Panen` and `06 Transaksi` show completed data tables/forms. There are no interim/empty-module designs while Phases 4–7 are still unbuilt.
+- **Wonder Design gap:** Wonder's `03 Ringkasan` designs the full Phase 7 executive dashboard (period filters, 4 KPI cards, daily cash-inflow chart, `"Unduh CSV"` header button), while `06 Transaksi` shows completed data tables/forms. There are no interim/empty-module designs while Phases 5 and 7 are still unbuilt.
 - **Current implementation:**
   - `/dashboard` (`apps/web/src/pages/dashboard-page.tsx`) renders a clean 2-card summary (_Stok Siap Jual Saat Ini_ + _Pengaturan & Akses Cepat_) and omits the non-functional `"Unduh CSV"` header button until Phase 7.
-  - `/dashboard/harvests` and `/dashboard/transactions` render `ComingSoonPage` (`apps/web/src/pages/coming-soon-page.tsx`) so bottom/sidebar navigation never hits dead links (`/dashboard/inventory` now renders `InventoryPage`).
-- **Resolution path:** Temporary debt—retired progressively as Phases 4, 5, and 7 replace `ComingSoonPage` and `DashboardPage` with the full Wonder artboard layouts.
+  - `/dashboard/transactions` renders `ComingSoonPage` (`apps/web/src/pages/coming-soon-page.tsx`) so bottom/sidebar navigation never hits dead links (`/dashboard/inventory` renders `InventoryPage` and `/dashboard/harvests` renders `HarvestsPage`).
+- **Resolution path:** Temporary debt—retired progressively as Phases 5 and 7 replace `ComingSoonPage` and `DashboardPage` with the full Wonder artboard layouts.
 
 ### 5. System, diagnostic & session-guard screens
 
@@ -82,6 +82,29 @@ The `Capstone Project Front-End UI` Wonder file currently contains **39 artboard
   - Note: `04 Stok` shows `"Unduh CSV"` in the header and ledger toolbar; these buttons remain omitted in code until Phase 7 implements the CSV export endpoints.
 - **Current implementation:** Built in `apps/web/src/components/inventory-dialog.tsx` and `apps/web/src/pages/inventory-page.tsx` using `ActionSheet`, `Alert`, `UnitInput`, and `src/index.css` semantic tokens.
 - **Resolution path:** Add modal/dialog, empty/low-stock state, and filter-popover artboards to `04 Stok` in Wonder Design, then enable `"Unduh CSV"` in Phase 7.
+
+### 8. Phase 4 Harvest edit/delete dialogs & filter/pagination states (`/dashboard/harvests`)
+
+- **Wonder Design gap:** `05 Panen` covers the main desktop/mobile creation form, summary card, and 3-row table/card list, and `05 Panen Ke Stok` covers the pre-filled manual restock card/sheet, but Wonder Design has no artboards for:
+  - The **Edit Catatan Panen** and **Hapus Catatan Panen?** `ActionSheet` confirmation dialogs.
+  - The opened period-filter popover (`Bulan Ini`, `Semua Tanggal`, `Hari Ini`, `7 Hari Terakhir`, `30 Hari Terakhir`, custom date range), `Lokasi / Kolam` search input, empty-state card, and 20-row pagination bar.
+  - Note: `05 Panen` shows `"Unduh CSV"` in the header and `"CSV"` inside the `Riwayat Panen` card; these buttons remain omitted in code until Phase 7 implements `GET /api/v1/admin/exports/harvests.csv`.
+  - Note: `Catatan Panen / Sortir` retains `"(opsional)"` in code for input clarity, and `Buka Form Stok Jual` reuses Phase 3's `InventoryDialog` `ActionSheet` with back-navigation to `/dashboard/harvests` on cancel.
+- **Current implementation:** Built in `apps/web/src/components/harvest-dialogs.tsx`, `apps/web/src/pages/harvests-page.tsx`, and `apps/web/src/components/date-range-popover.tsx` using `ActionSheet`, `Alert`, `UnitInput`, native `popover="auto"`, and `src/index.css` tokens.
+- **Resolution path:** Add edit/delete `ActionSheet` and filter-popover/empty-state artboards to `05 Panen` in Wonder Design, then enable CSV export buttons in Phase 7.
+
+---
+
+## Backend & infrastructure tech debt
+
+### 1. Reverse-proxy `trust proxy` & distributed rate limiting (`apps/api`)
+
+- **Gap:** `createApp` (`apps/api/src/app.ts`) does not configure `app.set('trust proxy', ...)` yet, and admin routers (`createAdminRouter` in `apps/api/src/middleware/admin-router.ts`) use `express-rate-limit` with its default in-memory store keyed by `req.ip` before `requireAdminAuth`.
+- **Impact:**
+  - If deployed behind a reverse proxy / load balancer (Nginx, Caddy, Cloudflare, PaaS) without `trust proxy`, `req.ip` resolves to the proxy address for all clients, causing them to share a single rate-limit bucket.
+  - If deployed directly without a proxy, `trust proxy` must stay disabled (`false`) so clients cannot spoof `X-Forwarded-For`.
+  - Multi-instance deployments do not share in-memory rate-limit counters.
+- **Resolution path:** Introduce a validated `TRUST_PROXY` env var (default `false`; set to `1` or trusted proxy CIDRs when behind a reverse proxy), apply `app.set('trust proxy', config.TRUST_PROXY)` in `createApp`, and adopt a shared store (e.g., Redis/PostgreSQL) plus per-admin user rate limiting once deployment topology is finalized.
 
 ---
 

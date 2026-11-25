@@ -8,12 +8,12 @@ Built as an npm workspaces monorepo (`@fullstack/api` Express 5 + PostgreSQL and
 
 Start at the **[Documentation Hub](docs/README.md)** for the full map and role-based reading order:
 
-| Audience / Goal                     | Start here                                                                                                                                                                                   |
-| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Understand the business & rules** | [Product knowledge](docs/product/product-knowledge.md) → [Development phases](docs/product/development-phases.md)                                                                            |
-| **Onboard as a Developer**          | [Developer onboarding](docs/onboarding.md)                                                                                                                                                   |
-| **Explore implemented features**    | [Auth](docs/features/authentication.md), [Product settings](docs/features/product-settings.md), [Admin shell](docs/features/admin-shell.md), [Design system](docs/features/design-system.md) |
-| **Check Front-End UI design debt**  | [Wonder Design UI tech debt](docs/tech-debt.md)                                                                                                                                              |
+| Audience / Goal                     | Start here                                                                                                                                                                                                                                                                   |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Understand the business & rules** | [Product knowledge](docs/product/product-knowledge.md) → [Development phases](docs/product/development-phases.md)                                                                                                                                                            |
+| **Onboard as a Developer**          | [Developer onboarding](docs/onboarding.md)                                                                                                                                                                                                                                   |
+| **Explore implemented features**    | [Auth](docs/features/authentication.md), [Product settings](docs/features/product-settings.md), [Admin shell](docs/features/admin-shell.md), [Inventory](docs/features/inventory.md), [Harvests](docs/features/harvests.md), [Design system](docs/features/design-system.md) |
+| **Check UI & backend tech debt**    | [Technical debt (UI & Backend)](docs/tech-debt.md)                                                                                                                                                                                                                           |
 
 ## Quickstart
 
@@ -33,7 +33,7 @@ npm run db:seed:product
 npm run dev
 ```
 
-- **Web app**: <http://localhost:5173> (`/login`, `/dashboard`, `/dashboard/product`, and `/` status check)
+- **Web app**: <http://localhost:5173> (`/`, `/login`, `/dashboard`, `/dashboard/product`, `/dashboard/inventory`, and `/dashboard/harvests`)
 - **API health**: <http://localhost:3000/api/v1/health>
 - **Public product endpoint**: <http://localhost:3000/api/v1/product>
 

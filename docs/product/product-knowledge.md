@@ -60,7 +60,7 @@ During harvest time, an admin records a standalone operational harvest note:
 - Weight of fish harvested (`0.01 kg` precision).
 - Optional pond/source location and sorting/condition notes.
 
-Recording, editing, or deleting a harvest does **not** automatically increase or change available product inventory. Admins may open a manual restock form from a harvest record as a convenience, entering only the sorted fish quantity and weight that are actually ready for sale.
+Recording, editing, or deleting a harvest records who logged and last updated the entry, and never automatically increases or changes available product inventory. Admins may open a manual restock form from a harvest record as a convenience—entering only the sorted fish quantity and weight that are actually ready for sale—and cancelling or closing that dialog returns cleanly to Harvests without changing stock.
 
 ## Inventory
 

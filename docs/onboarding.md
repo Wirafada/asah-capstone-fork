@@ -58,7 +58,7 @@ npm run dev
 1. Open <http://localhost:3000/api/v1/health> → returns `{ "data": { "status": "ok" } }`.
 2. Open <http://localhost:3000/api/v1/product> → returns the seeded `Ikan Gurame Segar` payload.
 3. Open <http://localhost:5173> → displays `StatusPage` confirming live API connectivity.
-4. Sign in at <http://localhost:5173/login> with your `ADMIN_EMAIL` / `ADMIN_PASSWORD` → opens `/dashboard` inside `AdminLayout` with the live stock badge (`0,00 kg • 0 ekor`) and navigation to `/dashboard/product`.
+4. Sign in at <http://localhost:5173/login> with your `ADMIN_EMAIL` / `ADMIN_PASSWORD` → opens `/dashboard` inside `AdminLayout` with the live stock badge (`0,00 kg • 0 ekor`) and navigation to `/dashboard/product`, `/dashboard/inventory`, and `/dashboard/harvests`.
 
 ---
 
@@ -71,25 +71,25 @@ apps/
       config/                 Joi environment schemas (env.ts, auth-env.ts)
       controllers/            HTTP request/response handlers
       db/                     pg Pool, migration runner, and versioned SQL/TS migrations
-      middleware/             error-handler, rate-limit, and admin-auth (Bearer + CSRF)
+      middleware/             error-handler, rate-limit, admin-auth (Bearer + CSRF), and admin-router (createAdminRouter)
       repositories/           Parameterized SQL queries and DB-to-domain row mappers
       routes/                 Express routers mounted under /api/v1
       scripts/                Explicit CLI entry points (migrate, seed-admin, seed-product)
       services/               Business rules, Argon2id hashing, JOSE JWTs, SMTP, seeders
-      validation/             Reusable Joi request schemas and field normalizers
+      validation/             Reusable Joi request schemas, field normalizers, and shared validators (common.ts)
       app.ts                  Express app factory without binding a port (used by Supertest)
       server.ts               Env validation, HTTP listener, session cleanup timer, shutdown
     tests/                    HTTP/unit tests (*.test.ts) and real PostgreSQL tests (tests/db/)
   web/                        React 19 + Vite + Tailwind CSS v4 frontend (@fullstack/web)
     src/
-      api/                    Axios clients (apiClient, authTransport), services, error mappers
+      api/                    Axios clients (apiClient, authTransport), shared error.ts, product, inventory, harvest
       assets/                 Bundled fallback & hero images (gurame-fallback.jpg, pond-hero.jpg)
-      components/             AuthGuard, AdminLayout, InventoryDialog, ThemeToggle, and UI primitives (ui/)
+      components/             AuthGuard, AdminLayout, DateRangePopover, HarvestDialogs, InventoryDialog, ThemeToggle, ui/
       hooks/                  Session, health, and AdminProductContext hooks
-      lib/                    Rupiah/kg/decimal/date/WhatsApp formatters, color-scheme store, class merge
-      pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, Inventory, ComingSoon)
+      lib/                    Rupiah/kg/decimal/date/WhatsApp formatters, validators, color-scheme store, class merge
+      pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, Inventory, Harvests, ComingSoon)
       app.tsx                 BrowserRouter route tree, lazy boundaries, and Sonner Toaster
-      index.css               Design tokens, light-dark() palette, typography, dialog rules
+      index.css               Design tokens, light-dark() palette, typography, dialog & anchored-popover rules
     tests/                    Vitest + React Testing Library suites
 tooling/
   function-spacing.js         Custom ESLint rule enforcing blank lines between functions/methods
@@ -108,9 +108,9 @@ tooling/
 ### Adding an API feature (`@fullstack/api`)
 
 1. **Database migration (if needed):** Create a versioned TypeScript migration via `npm run db:migrate:create -- <name>` under `apps/api/src/db/migrations`. Enforce invariants with PostgreSQL `CHECK` constraints (non-negative stock, positive Rupiah `bigint`). Note that `pg` returns `BIGINT` and `NUMERIC` columns as strings—parse them through explicit helpers (`parseSafeRupiah`, `parseNumericKg` in `repositories/product.repository.ts`).
-2. **Validation (`validation/`):** Define Joi schemas and apply `validate({ body, query, params })` only for the request parts used. Joi conversion and defaults are enabled, `abortEarly` is disabled, and unknown object keys are rejected by default.
+2. **Validation (`validation/`):** Define Joi schemas and apply `validate({ body, query, params })` only for the request parts used. Reuse shared domain limits and validators from `validation/common.ts` (`MAX_WEIGHT_KG`, `MAX_FISH_COUNT`, `validateMaxTwoDecimals`, `parseCalendarDate`, `sharedValidationMessages`). Joi conversion and defaults are enabled, `abortEarly` is disabled, and unknown object keys are rejected by default.
 3. **Read validated inputs (`controllers/`):** Read converted inputs from `res.locals.validated` (never mutate Express 5's read-only `req.query` getter). Express 5 forwards rejected async handlers automatically to `errorHandler`; throw `HttpError(status, code, indonesianMessage)` for expected client/conflict errors.
-4. **Protect admin routes (`middleware/admin-auth.ts`):** Apply `express-rate-limit`, `requireCsrf` (requiring `X-CSRF-Protection: 1` and matching `Origin` on `POST`/`PUT`/`PATCH`/`DELETE`), and `requireAdminAuth` (verifying the Bearer JWT and active database session) plus `Cache-Control: no-store` on `/api/v1/admin/*` routers.
+4. **Protect admin routes (`middleware/admin-router.ts`):** Build `/api/v1/admin/*` routers with `createAdminRouter(middleware, rateLimitConfig)`, which configures `Cache-Control: no-store`, `express-rate-limit` (`429 RATE_LIMITED`), `requireCsrf` (`X-CSRF-Protection: 1` + `Origin` validation on mutating verbs), and `requireAdminAuth` (Bearer JWT + active database session).
 5. **Response envelopes:**
    - Success: `{ "data": { ... } }`
    - Error: `{ "error": { "code": "...", "message": "Indonesian user-facing message", "details"?: [{ "path": "body.field", "message": "..." }] } }`
@@ -118,12 +118,13 @@ tooling/
 
 ### Adding a Frontend feature (`@fullstack/web`)
 
-1. **API layer (`src/api/`):** Reuse `apiClient` (`10s` timeout, automatic Bearer token injection, single-flight refresh retry, and automatic `X-CSRF-Protection: 1` on mutating requests via `src/api/auth.ts`). Pass `AbortSignal` for mount-scoped reads. Joi is backend-only—never import Joi in `@fullstack/web`.
+1. **API layer (`src/api/`):** Reuse `apiClient` (`10s` timeout, automatic Bearer token injection, single-flight refresh retry, and automatic `X-CSRF-Protection: 1` on mutating requests via `src/api/auth.ts`), and map Axios/validation failures through `describeApiError` (`src/api/error.ts`) for shared network and field-level error handling (`product.ts` retains `describeProductError`). Pass `AbortSignal` for mount-scoped reads. Joi is backend-only—never import Joi in `@fullstack/web`.
 2. **Hooks & Fast Refresh (`src/hooks/`):** Keep React contexts and custom hooks in `src/hooks/` separate from component files. ESLint enforces `react-refresh/only-export-components` (`allowConstantExport: true`) across `apps/web/src/**/*.{ts,tsx}`.
-3. **Pond-Side UX & styling:**
+3. **Pond-Side UX, browser baseline & accessibility:**
+   - Target **Baseline Widely Available** web platform features by default. Pair newer APIs with explicit fallbacks or conditional polyfills—for example, `ActionSheet` pairs `<dialog closedby="any">` with a bounding-box backdrop click fallback, `src/index.css` wraps `light-dark()` and `position-area` CSS Anchor Positioning in `@supports` blocks, and `DateRangePopover` (`src/components/date-range-popover.tsx`) loads `@oddbird/popover-polyfill` dynamically when native `popover="auto"` is missing.
    - Use semantic CSS variables from `src/index.css` (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `bg-primary`, status tokens `masuk`, `terjual`, `kematian`, `koreksi`)—never hardcode light-only Tailwind grays/whites.
    - Format weights, headcounts, Rupiah amounts, phone numbers, and timestamps in `font-mono` (`JetBrains Mono`) using helpers in `src/lib/format.ts`.
-   - Maintain minimum `48px` (`min-h-12`) primary interactive controls and appropriate mobile keyboards (`inputMode="numeric"` / `inputMode="decimal"`).
+   - Maintain minimum `48px` (`min-h-12`) primary interactive controls (and at least `44px` on compact icon/table actions), appropriate mobile keyboards (`inputMode="numeric"` / `inputMode="decimal"`), semantic landmarks (`<search>`, `<caption>`, `.sr-only` row context), and deterministic focus restoration when closing dialogs or deleting items.
 4. **Tests (`apps/web/tests/`):** Test loading, validation, error recovery, and user interactions with Vitest + React Testing Library, mocking API functions cleanly.
 
 ---
@@ -156,7 +157,7 @@ Before starting or submitting changes in this repository, follow this checklist 
 1. Check [docs/README.md](README.md) to locate the relevant module guide.
 2. Review [Product knowledge](product/product-knowledge.md) and the specific phase in [Development phases](product/development-phases.md) before designing schemas, endpoints, or calculations.
 3. Read the matching feature doc under `docs/features/` before modifying existing auth, product, layout, or theme files.
-4. When modifying frontend UI, check [Front-End UI tech debt](tech-debt.md) and [Design system](features/design-system.md) to see whether the target screen/component has a Wonder Design (`Capstone Project Front-End UI`) artboard or relies on code-defined tokens.
+4. When modifying frontend UI or shared backend guards, check [Technical debt](tech-debt.md) and [Design system](features/design-system.md) to see whether the target screen/component has a Wonder Design (`Capstone Project Front-End UI`) artboard or tracks open technical debt.
 
 ### Step 2 — Respect non-negotiable invariants
 
@@ -182,10 +183,12 @@ npm run format
 npm run check
 ```
 
-If you modified migrations, SQL queries, or transactional repository/service code and `DATABASE_URL` + `TEST_DATABASE_URL` are configured locally, also run:
+If you modified migrations, SQL queries, or transactional repository/service code and `DATABASE_URL` + `TEST_DATABASE_URL` are configured locally (with PostgreSQL reachable from your shell), also run:
 
 ```sh
 npm run test:db
 ```
 
-Update the corresponding file in `docs/features/`, [Development phases](product/development-phases.md), and [Front-End UI tech debt](tech-debt.md) whenever your changes add a feature or close a documented UI design gap.
+If an already-applied migration was updated locally during active phase development (causing a schema mismatch or `500 INTERNAL_ERROR` on an API call), inspect migration state or recreate/rollback the latest step on your local dev database (`npm run db:migrate:down && npm run db:migrate:up`)—never roll back shared production data.
+
+Update the corresponding file in `docs/features/`, [Development phases](product/development-phases.md), and [Technical debt](tech-debt.md) whenever your changes add a feature or close a documented UI or backend debt item.

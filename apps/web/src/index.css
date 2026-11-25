@@ -300,6 +300,36 @@ dialog::backdrop {
   backdrop-filter: blur(2px);
 }
 
+[popover].anchored-popover:is(:popover-open, .\:popover-open),
+[popover].anchored-popover[data-fallback-open='true'] {
+  display: grid;
+}
+
+@supports not selector(:popover-open) {
+  [popover].anchored-popover:not(.\:popover-open) {
+    display: none;
+  }
+}
+
+@supports (position-area: block-end) {
+  [popover].anchored-popover {
+    inset: auto;
+    margin: 0;
+    margin-block-start: 0.5rem;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline;
+  }
+}
+
+@supports not (position-area: block-end) {
+  [popover].anchored-popover {
+    max-inline-size: calc(100vw - 2rem);
+  }
+}
+
 @layer base {
   * {
     border-color: var(--border);

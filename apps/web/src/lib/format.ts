@@ -183,12 +183,23 @@ export function formatMovementTimestamp(isoString: string): string {
   return `${Number(day)} ${monthLabel} ${hour}.${minute}`;
 }
 
+export function getTodayJakartaYmd(now: Date = new Date()): string {
+  const { year, month, day } = getJakartaParts(now);
+  return `${year}-${month}-${day}`;
+}
+
 export function getJakartaDateRangePreset(
-  preset: 'today' | '7d' | '30d',
+  preset: 'month' | 'today' | '7d' | '30d',
   now: Date = new Date(),
 ): { dateFrom: string; dateTo: string } {
   const endParts = getJakartaParts(now);
   const endYmd = `${endParts.year}-${endParts.month}-${endParts.day}`;
+  if (preset === 'month') {
+    return {
+      dateFrom: `${endParts.year}-${endParts.month}-01`,
+      dateTo: endYmd,
+    };
+  }
   if (preset === 'today') {
     return { dateFrom: endYmd, dateTo: endYmd };
   }
@@ -204,6 +215,25 @@ export function getJakartaDateRangePreset(
   return { dateFrom: startYmd, dateTo: endYmd };
 }
 
+export function parsePositiveIntegerInput(raw: string): number {
+  const trimmed = raw.trim();
+  if (!/^\d+$/.test(trimmed)) return Number.NaN;
+  const parsed = Number.parseInt(trimmed, 10);
+  return Number.isSafeInteger(parsed) ? parsed : Number.NaN;
+}
+
+export function isValidYmd(ymd: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return false;
+  const [y, m, d] = ymd.split('-').map(Number);
+  if (!y || !m || !d) return false;
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y &&
+    date.getUTCMonth() + 1 === m &&
+    date.getUTCDate() === d
+  );
+}
+
 function parseYmdParts(ymd: string): {
   year: number;
   monthIndex: number;
@@ -213,6 +243,36 @@ function parseYmdParts(ymd: string): {
   const [y, m, d] = ymd.split('-').map(Number);
   if (!y || !m || !d) return null;
   return { year: y, monthIndex: m - 1, day: d };
+}
+
+export function formatCalendarDate(ymd: string): string {
+  const parts = parseYmdParts(ymd);
+  if (!parts) return ymd || '—';
+  return `${parts.day} ${SHORT_MONTHS_ID[parts.monthIndex] ?? ''} ${parts.year}`;
+}
+
+export function formatHarvestAverage(
+  fishCount: number,
+  weightKg: number,
+): string | null {
+  if (fishCount <= 0 || weightKg <= 0) return null;
+  const fishPerKg = fishCount / weightKg;
+  return `~${fishPerKg.toLocaleString('id-ID', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })} ekor/kg`;
+}
+
+export function buildHarvestRestockNote(harvest: {
+  harvestDate: string;
+  pondLocation: string;
+}): string {
+  const dateLabel = formatCalendarDate(harvest.harvestDate);
+  const pond = harvest.pondLocation.trim();
+  const note = pond
+    ? `Hasil sortir panen ${pond} — ${dateLabel}`
+    : `Hasil sortir panen — ${dateLabel}`;
+  return note.slice(0, 500);
 }
 
 export function formatDateRangeLabel(

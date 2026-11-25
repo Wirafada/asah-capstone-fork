@@ -5,9 +5,11 @@ import { parseEnvironment } from './config/env.js';
 import { createPool } from './db/pool.js';
 import { createAdminAuthMiddleware } from './middleware/admin-auth.js';
 import { createAuthHttp } from './routes/auth.js';
+import { createHarvestHttp } from './routes/harvest.js';
 import { createInventoryHttp } from './routes/inventory.js';
 import { createProductHttp } from './routes/product.js';
 import { createAuthService } from './services/auth.service.js';
+import { createHarvestService } from './services/harvest.service.js';
 import { createInventoryService } from './services/inventory.service.js';
 import { createProductService } from './services/product.service.js';
 import { AuthRepository } from './repositories/auth.repository.js';
@@ -42,11 +44,16 @@ const inventoryRouter = createInventoryHttp(
   createInventoryService(pool),
   adminMiddleware,
 );
+const harvestRouter = createHarvestHttp(
+  createHarvestService(pool),
+  adminMiddleware,
+);
 const server = createApp(
   config,
   auth.router,
   productRouters,
   inventoryRouter,
+  harvestRouter,
 ).listen(config.PORT, () => {
   console.info(`API listening on http://localhost:${config.PORT}`);
 });

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowRight, Fish, KeyRound, Store } from 'lucide-react';
+import { ArrowRight, Fish, KeyRound, Store, Waves } from 'lucide-react';
 import { useAdminProduct } from '@/hooks/use-admin-product';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -91,8 +91,8 @@ export function DashboardPage() {
           <CardHeader>
             <CardTitle>Pengaturan &amp; Akses Cepat</CardTitle>
             <CardDescription>
-              Grafik KPI penjualan, catatan panen, dan ekspor CSV akan aktif
-              setelah Fase 4–7 selesai.
+              Grafik KPI penjualan, transaksi, dan ekspor CSV akan aktif setelah
+              Fase 5–7 selesai.
             </CardDescription>
           </CardHeader>
           <CardContent className="grid gap-3">
@@ -101,6 +101,19 @@ export function DashboardPage() {
                 <span className="flex items-center gap-2">
                   <Fish aria-hidden="true" />
                   Kelola Stok Siap Jual
+                </span>
+                <ArrowRight aria-hidden="true" />
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              asChild
+              className="w-full justify-between"
+            >
+              <Link to="/dashboard/harvests">
+                <span className="flex items-center gap-2">
+                  <Waves aria-hidden="true" />
+                  Catat Panen Kolam
                 </span>
                 <ArrowRight aria-hidden="true" />
               </Link>

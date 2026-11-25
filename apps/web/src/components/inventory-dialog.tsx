@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { Calculator, CircleAlert, LoaderCircle } from 'lucide-react';
+import { Calculator, CircleAlert, Info, LoaderCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import {
   describeInventoryError,
@@ -70,9 +70,16 @@ function parseSignedIntegerInput(raw: string): number {
   return Number.isSafeInteger(parsed) ? parsed : Number.NaN;
 }
 
+export interface HarvestRestockContext {
+  weightKg: number;
+  fishCount: number;
+}
+
 function InventoryDialogForm({
   mode,
   product,
+  initialNotes,
+  harvestContext,
   onClose,
   onSuccess,
   onConflict,
@@ -80,6 +87,8 @@ function InventoryDialogForm({
 }: {
   mode: ManualMovementReason;
   product: AdminProduct;
+  initialNotes?: string | undefined;
+  harvestContext?: HarvestRestockContext | null | undefined;
   onClose: () => void;
   onSuccess: (result: RecordMovementResult) => void;
   onConflict?: (() => void) | undefined;
@@ -93,7 +102,9 @@ function InventoryDialogForm({
   );
   const [correctionMode, setCorrectionMode] =
     useState<CorrectionInputMode>('target');
-  const [notes, setNotes] = useState('');
+  const [notes, setNotes] = useState(
+    mode === 'restock' ? (initialNotes ?? '').slice(0, 500) : '',
+  );
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -667,6 +678,17 @@ function InventoryDialogForm({
         )}
       </div>
 
+      {mode === 'restock' && harvestContext && (
+        <Alert variant="info">
+          <Info className="mt-0.5 size-[18px] shrink-0" aria-hidden="true" />
+          <span>
+            Panen tercatat {harvestContext.fishCount} ekor /{' '}
+            {formatKg(harvestContext.weightKg)} kg. Timbang dan hitung ulang
+            ikan yang layak dijual; angka panen tidak disalin ke stok.
+          </span>
+        </Alert>
+      )}
+
       {preview && (
         <div
           className={`grid gap-1 rounded-[var(--radius-control)] border px-4 py-3 text-[13px] ${
@@ -722,6 +744,8 @@ export function InventoryDialog({
   mode,
   sessionKey,
   product,
+  initialNotes,
+  harvestContext,
   onClose,
   onSuccess,
   onConflict,
@@ -730,6 +754,8 @@ export function InventoryDialog({
   mode: ManualMovementReason | null;
   sessionKey: number;
   product: AdminProduct | null;
+  initialNotes?: string | undefined;
+  harvestContext?: HarvestRestockContext | null | undefined;
   onClose: () => void;
   onSuccess: (result: RecordMovementResult) => void;
   onConflict?: (() => void) | undefined;
@@ -749,9 +775,11 @@ export function InventoryDialog({
     >
       {isOpen && (
         <InventoryDialogForm
-          key={`${mode}-${sessionKey}`}
+          key={`${mode}-${sessionKey}-${initialNotes ?? ''}-${harvestContext?.weightKg ?? ''}-${harvestContext?.fishCount ?? ''}`}
           mode={mode}
           product={product}
+          initialNotes={initialNotes}
+          harvestContext={harvestContext}
           onClose={onClose}
           onSuccess={onSuccess}
           onConflict={onConflict}

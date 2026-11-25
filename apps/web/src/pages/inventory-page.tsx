@@ -6,10 +6,9 @@ import {
   useState,
   type ComponentProps,
 } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
-  CalendarDays,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -28,13 +27,15 @@ import {
   type MovementPagination,
   type RecordMovementResult,
 } from '@/api/inventory';
-import { InventoryDialog } from '@/components/inventory-dialog';
+import { DateRangePopover } from '@/components/date-range-popover';
+import {
+  InventoryDialog,
+  type HarvestRestockContext,
+} from '@/components/inventory-dialog';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useAdminProduct } from '@/hooks/use-admin-product';
 import {
   formatActualAverage,
@@ -43,7 +44,6 @@ import {
   formatMovementTimestamp,
   formatSignedFish,
   formatSignedKg,
-  getJakartaDateRangePreset,
 } from '@/lib/format';
 
 type BadgeVariant = ComponentProps<typeof Badge>['variant'];
@@ -91,17 +91,13 @@ export function InventoryPage() {
     reload: reloadProduct,
     setProduct,
   } = useAdminProduct();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
   const [reasonFilter, setReasonFilter] = useState<'' | InventoryReason>('');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
-  const [draftDateFrom, setDraftDateFrom] = useState<string>('');
-  const [draftDateTo, setDraftDateTo] = useState<string>('');
-  const [datePanelOpen, setDatePanelOpen] = useState(false);
-  const [dateValidationError, setDateValidationError] = useState<string | null>(
-    null,
-  );
   const [page, setPage] = useState(1);
 
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
@@ -119,8 +115,12 @@ export function InventoryPage() {
     useState<ManualMovementReason | null>(null);
   const [dialogSessionKey, setDialogSessionKey] = useState(0);
   const ledgerController = useRef<AbortController | null>(null);
-  const datePopoverRef = useRef<HTMLDivElement>(null);
-  const dateTriggerRef = useRef<HTMLButtonElement>(null);
+
+  const returnTo =
+    (location.state as { returnTo?: unknown } | null)?.returnTo ===
+    '/dashboard/harvests'
+      ? '/dashboard/harvests'
+      : null;
 
   const isOutOfStock =
     !product ||
@@ -134,60 +134,69 @@ export function InventoryPage() {
       : null;
   const activeDialogMode = urlAction ?? localDialogMode;
 
-  useEffect(() => {
-    if (!datePanelOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setDatePanelOpen(false);
-        dateTriggerRef.current?.focus();
-      }
+  const urlInitialNotes =
+    urlAction === 'restock'
+      ? (searchParams.get('notes')?.trim().slice(0, 500) ?? undefined)
+      : undefined;
+  const urlHarvestContext = useMemo<HarvestRestockContext | null>(() => {
+    if (urlAction !== 'restock') return null;
+    const rawWeight = Number(searchParams.get('harvestWeight'));
+    const rawFish = Number(searchParams.get('harvestFish'));
+    if (
+      !Number.isFinite(rawWeight) ||
+      rawWeight <= 0 ||
+      rawWeight > 99999999.99 ||
+      !Number.isInteger(rawFish) ||
+      rawFish <= 0 ||
+      rawFish > 2147483647
+    ) {
+      return null;
+    }
+    return {
+      weightKg: Math.round(rawWeight * 100) / 100,
+      fishCount: rawFish,
     };
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        datePopoverRef.current &&
-        !datePopoverRef.current.contains(target)
-      ) {
-        setDatePanelOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [datePanelOpen]);
+  }, [searchParams, urlAction]);
 
   const openActionDialog = useCallback((mode: ManualMovementReason) => {
     setLocalDialogMode(mode);
     setDialogSessionKey((key) => key + 1);
   }, []);
 
-  const closeActionDialog = useCallback(() => {
-    setLocalDialogMode(null);
-    if (searchParams.has('action')) {
+  const clearActionSearchParams = useCallback(() => {
+    if (
+      searchParams.has('action') ||
+      searchParams.has('notes') ||
+      searchParams.has('harvestWeight') ||
+      searchParams.has('harvestFish')
+    ) {
       const next = new URLSearchParams(searchParams);
       next.delete('action');
+      next.delete('notes');
+      next.delete('harvestWeight');
+      next.delete('harvestFish');
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
+
+  const closeActionDialog = useCallback(() => {
+    setLocalDialogMode(null);
+    if (returnTo) {
+      navigate(returnTo, { replace: true });
+      return;
+    }
+    clearActionSearchParams();
+  }, [clearActionSearchParams, navigate, returnTo]);
 
   const handleMovementSuccess = useCallback(
     (result: RecordMovementResult) => {
       setProduct(result.product);
       setLocalDialogMode(null);
-      if (searchParams.has('action')) {
-        const next = new URLSearchParams(searchParams);
-        next.delete('action');
-        setSearchParams(next, { replace: true });
-      }
+      clearActionSearchParams();
       setPage(1);
       setRefreshTick((tick) => tick + 1);
     },
-    [searchParams, setProduct, setSearchParams],
+    [clearActionSearchParams, setProduct],
   );
 
   const productId = product?.id ?? '';
@@ -251,38 +260,6 @@ export function InventoryPage() {
       product.availableFishCount,
     );
   }, [product]);
-
-  function applyPreset(preset: 'all' | 'today' | '7d' | '30d') {
-    setDateValidationError(null);
-    if (preset === 'all') {
-      setDateFrom('');
-      setDateTo('');
-      setDraftDateFrom('');
-      setDraftDateTo('');
-    } else {
-      const range = getJakartaDateRangePreset(preset);
-      setDateFrom(range.dateFrom);
-      setDateTo(range.dateTo);
-      setDraftDateFrom(range.dateFrom);
-      setDraftDateTo(range.dateTo);
-    }
-    setPage(1);
-    setDatePanelOpen(false);
-  }
-
-  function applyCustomDateRange() {
-    if (draftDateFrom && draftDateTo && draftDateFrom > draftDateTo) {
-      setDateValidationError(
-        'Tanggal mulai tidak boleh melebihi tanggal akhir.',
-      );
-      return;
-    }
-    setDateValidationError(null);
-    setDateFrom(draftDateFrom);
-    setDateTo(draftDateTo);
-    setPage(1);
-    setDatePanelOpen(false);
-  }
 
   if (productLoading && !product) {
     return (
@@ -466,120 +443,23 @@ export function InventoryPage() {
             />
           </div>
 
-          <div ref={datePopoverRef} className="relative">
-            <Button
-              ref={dateTriggerRef}
-              type="button"
-              variant="outline"
-              aria-expanded={datePanelOpen}
-              aria-controls="date-range-popover"
-              className="w-full justify-center"
-              onClick={() => {
-                setDraftDateFrom(dateFrom);
-                setDraftDateTo(dateTo);
-                setDateValidationError(null);
-                setDatePanelOpen((open) => !open);
-              }}
-            >
-              <CalendarDays aria-hidden="true" />
-              <span>{dateRangeLabel}</span>
-            </Button>
-
-            {datePanelOpen && (
-              <div
-                id="date-range-popover"
-                aria-label="Pilih rentang tanggal mutasi"
-                className="absolute right-0 z-10 mt-2 grid w-full gap-3 rounded-[var(--radius-card)] border border-border bg-card p-4 shadow-lg"
-              >
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => applyPreset('all')}
-                  >
-                    Semua Tanggal
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => applyPreset('today')}
-                  >
-                    Hari Ini
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => applyPreset('7d')}
-                  >
-                    7 Hari Terakhir
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => applyPreset('30d')}
-                  >
-                    30 Hari Terakhir
-                  </Button>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="filter-date-from">Dari Tanggal</Label>
-                    <Input
-                      id="filter-date-from"
-                      type="date"
-                      value={draftDateFrom}
-                      onChange={(e) => {
-                        setDraftDateFrom(e.target.value);
-                        setDateValidationError(null);
-                      }}
-                    />
-                  </div>
-                  <div className="grid gap-1.5">
-                    <Label htmlFor="filter-date-to">Sampai Tanggal</Label>
-                    <Input
-                      id="filter-date-to"
-                      type="date"
-                      value={draftDateTo}
-                      onChange={(e) => {
-                        setDraftDateTo(e.target.value);
-                        setDateValidationError(null);
-                      }}
-                    />
-                  </div>
-                </div>
-
-                {dateValidationError && (
-                  <p className="text-[13px] text-destructive">
-                    {dateValidationError}
-                  </p>
-                )}
-
-                <div className="flex justify-end gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setDatePanelOpen(false)}
-                  >
-                    Tutup
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="default"
-                    size="sm"
-                    onClick={applyCustomDateRange}
-                  >
-                    Terapkan
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
+          <DateRangePopover
+            id="date-range-popover"
+            triggerLabel={dateRangeLabel}
+            ariaLabel="Pilih rentang tanggal mutasi"
+            dateFrom={dateFrom}
+            dateTo={dateTo}
+            onApplyPreset={(_preset, range) => {
+              setDateFrom(range.dateFrom);
+              setDateTo(range.dateTo);
+              setPage(1);
+            }}
+            onApplyCustomRange={(range) => {
+              setDateFrom(range.dateFrom);
+              setDateTo(range.dateTo);
+              setPage(1);
+            }}
+          />
         </div>
 
         {ledgerLoading ? (
@@ -769,6 +649,8 @@ export function InventoryPage() {
         mode={activeDialogMode}
         sessionKey={dialogSessionKey}
         product={product}
+        initialNotes={urlInitialNotes}
+        harvestContext={urlHarvestContext}
         onClose={closeActionDialog}
         onSuccess={handleMovementSuccess}
         onConflict={() => {

@@ -150,7 +150,7 @@ describe('InventoryPage', () => {
       screen.getByRole('button', { name: 'Catat Ikan Mati' }),
     ).toBeDisabled();
     expect(
-      screen.getByText('Belum ada riwayat mutasi stok'),
+      await screen.findByText('Belum ada riwayat mutasi stok'),
     ).toBeInTheDocument();
   });
 
@@ -421,5 +421,23 @@ describe('InventoryPage', () => {
         expect.any(AbortSignal),
       ),
     );
+  });
+
+  it('pre-fills restock notes and shows harvest reference alert when opened from harvest shortcut', async () => {
+    openInventoryPage(
+      '?action=restock&notes=Hasil+sortir+panen+Kolam+A1+%E2%80%94+24+Nov+2026&harvestWeight=36.50&harvestFish=100',
+    );
+
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByLabelText('Berat Masuk')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Jumlah Ikan')).toHaveValue('');
+    expect(within(dialog).getByLabelText(/Catatan \/ Referensi/)).toHaveValue(
+      'Hasil sortir panen Kolam A1 — 24 Nov 2026',
+    );
+    expect(
+      within(dialog).getByText(
+        /Panen tercatat 100 ekor \/ 36,50 kg\. Timbang dan hitung ulang ikan yang layak dijual/,
+      ),
+    ).toBeInTheDocument();
   });
 });

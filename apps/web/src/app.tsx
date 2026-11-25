@@ -19,6 +19,11 @@ const InventoryPage = lazy(() =>
     default: m.InventoryPage,
   })),
 );
+const HarvestsPage = lazy(() =>
+  import('./pages/harvests-page').then((m) => ({
+    default: m.HarvestsPage,
+  })),
+);
 const ComingSoonPage = lazy(() =>
   import('./pages/coming-soon-page').then((m) => ({
     default: m.ComingSoonPage,
@@ -84,11 +89,7 @@ export default function App() {
               path="/dashboard/harvests"
               element={
                 <Suspense fallback={<RouteFallback />}>
-                  <ComingSoonPage
-                    title="Catatan Panen Kolam"
-                    phase="Fase 4"
-                    description="Log panen kolam dan pintasan tambah stok sortir akan tersedia di Fase 4."
-                  />
+                  <HarvestsPage />
                 </Suspense>
               }
             />

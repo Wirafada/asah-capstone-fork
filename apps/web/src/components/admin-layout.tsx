@@ -398,6 +398,17 @@ export function AdminLayout() {
           className="w-full justify-start"
           onClick={() => setSheetOpen(false)}
         >
+          <Link to="/dashboard/harvests?action=create">
+            <Waves aria-hidden="true" />
+            Catat Panen Kolam
+          </Link>
+        </Button>
+        <Button
+          variant="outline"
+          asChild
+          className="w-full justify-start"
+          onClick={() => setSheetOpen(false)}
+        >
           <Link to="/dashboard/product">
             <Store aria-hidden="true" />
             Pengaturan Produk &amp; Toko
@@ -431,17 +442,6 @@ export function AdminLayout() {
           <p className="text-xs font-medium text-muted-foreground">
             Segera hadir di fase berikutnya
           </p>
-          <Button
-            variant="ghost"
-            asChild
-            className="w-full justify-between"
-            onClick={() => setSheetOpen(false)}
-          >
-            <Link to="/dashboard/harvests">
-              <span>+ Catat Panen Kolam</span>
-              <Badge variant="neutral">Fase 4</Badge>
-            </Link>
-          </Button>
           <Button
             variant="ghost"
             asChild

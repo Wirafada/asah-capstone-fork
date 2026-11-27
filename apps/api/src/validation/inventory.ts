@@ -4,6 +4,7 @@ import {
   MAX_WEIGHT_KG,
   parseCalendarDate,
   sharedValidationMessages,
+  validateDateRange,
   validateMaxTwoDecimals,
 } from './common.js';
 
@@ -170,10 +171,5 @@ export const listMovementsQuerySchema = Joi.object<ListMovementsQuery>({
   limit: Joi.number().integer().min(1).max(100).default(20).label('Batas data'),
 })
   .unknown(false)
-  .custom((value: ListMovementsQuery, helpers) => {
-    if (value.dateFrom && value.dateTo && value.dateFrom > value.dateTo) {
-      return helpers.error('date.range');
-    }
-    return value;
-  })
+  .custom(validateDateRange)
   .messages(messages);

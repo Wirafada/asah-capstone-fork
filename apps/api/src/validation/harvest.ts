@@ -5,9 +5,11 @@ import {
   MAX_WEIGHT_KG,
   parseCalendarDate,
   sharedValidationMessages,
+  validateDateRange,
   validateMaxTwoDecimals,
   validatePastOrTodayJakartaDate,
 } from './common.js';
+import { MAX_POND_LOCATION_LENGTH } from './harvest.constants.js';
 
 export { getTodayJakartaYmd };
 
@@ -52,7 +54,7 @@ export const harvestPayloadSchema = Joi.object<SaveHarvestInput>({
   pondLocation: Joi.string()
     .trim()
     .allow('')
-    .max(120)
+    .max(MAX_POND_LOCATION_LENGTH)
     .default('')
     .label('Lokasi kolam'),
   notes: Joi.string()
@@ -87,17 +89,12 @@ export const listHarvestsQuerySchema = Joi.object<ListHarvestsQuery>({
   pondLocation: Joi.string()
     .trim()
     .allow('')
-    .max(120)
+    .max(MAX_POND_LOCATION_LENGTH)
     .optional()
     .label('Lokasi kolam'),
   page: Joi.number().integer().min(1).max(100000).default(1).label('Halaman'),
   limit: Joi.number().integer().min(1).max(100).default(20).label('Batas data'),
 })
   .unknown(false)
-  .custom((value: ListHarvestsQuery, helpers) => {
-    if (value.dateFrom && value.dateTo && value.dateFrom > value.dateTo) {
-      return helpers.error('date.range');
-    }
-    return value;
-  })
+  .custom(validateDateRange)
   .messages(sharedValidationMessages);

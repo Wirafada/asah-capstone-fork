@@ -1,4 +1,4 @@
-import { Pool, type PoolClient } from 'pg';
+import { Pool, type PoolClient, type QueryResultRow } from 'pg';
 
 export function createPool(connectionString: string) {
   const pool = new Pool({
@@ -26,5 +26,66 @@ export async function transaction<T>(
     throw error;
   } finally {
     client.release();
+  }
+}
+
+function isPool(db: Pool | PoolClient): db is Pool {
+  return 'connect' in db && typeof db.connect === 'function';
+}
+
+/**
+ * Stream PostgreSQL query results in bounded batches via a read-only server cursor.
+ */
+export async function* streamPgCursor<Row extends QueryResultRow>(
+  db: Pool | PoolClient,
+  sql: string,
+  values: unknown[],
+  batchSize = 500,
+): AsyncGenerator<Row[], void, void> {
+  const safeBatchSize = Math.max(1, Math.trunc(batchSize));
+  const ownClient = isPool(db);
+  const client = ownClient ? await db.connect() : db;
+  let inTx = false;
+  let cursorOpened = false;
+
+  try {
+    if (ownClient) {
+      await client.query('BEGIN READ ONLY');
+      inTx = true;
+    }
+    await client.query(
+      `DECLARE csv_export_cursor NO SCROLL CURSOR FOR ${sql}`,
+      values,
+    );
+    cursorOpened = true;
+
+    while (true) {
+      const batch = await client.query<Row>(
+        `FETCH ${safeBatchSize} FROM csv_export_cursor`,
+      );
+      if (batch.rows.length === 0) break;
+      yield batch.rows;
+    }
+
+    await client.query('CLOSE csv_export_cursor');
+    cursorOpened = false;
+    if (ownClient) {
+      await client.query('COMMIT');
+      inTx = false;
+    }
+  } finally {
+    try {
+      if (cursorOpened) {
+        await client.query('CLOSE csv_export_cursor');
+      }
+      if (ownClient && inTx) {
+        await client.query('ROLLBACK');
+      }
+    } catch {
+      // Connection cleanup error will be handled when releasing the client.
+    }
+    if (ownClient) {
+      client.release();
+    }
   }
 }

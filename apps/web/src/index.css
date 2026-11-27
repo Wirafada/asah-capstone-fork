@@ -24,6 +24,8 @@
   --raw-accent-fg-dark: #6ee7b7;
   --raw-destructive-light: #dc2626;
   --raw-destructive-dark: #f87171;
+  --raw-destructive-fg-light: #fafaf9;
+  --raw-destructive-fg-dark: #0c0a09;
   --raw-border-light: #e7e5e4;
   --raw-border-dark: #292524;
   --raw-input-light: #d6d3d1;
@@ -42,6 +44,7 @@
   --accent: var(--raw-accent-light);
   --accent-foreground: var(--raw-accent-fg-light);
   --destructive: var(--raw-destructive-light);
+  --destructive-foreground: var(--raw-destructive-fg-light);
   --border: var(--raw-border-light);
   --input: var(--raw-input-light);
   --ring: var(--raw-ring-light);
@@ -126,6 +129,10 @@
       var(--raw-destructive-light),
       var(--raw-destructive-dark)
     );
+    --destructive-foreground: light-dark(
+      var(--raw-destructive-fg-light),
+      var(--raw-destructive-fg-dark)
+    );
     --border: light-dark(var(--raw-border-light), var(--raw-border-dark));
     --input: light-dark(var(--raw-input-light), var(--raw-input-dark));
     --ring: light-dark(var(--raw-ring-light), var(--raw-ring-dark));
@@ -195,6 +202,7 @@
       --accent: var(--raw-accent-dark);
       --accent-foreground: var(--raw-accent-fg-dark);
       --destructive: var(--raw-destructive-dark);
+      --destructive-foreground: var(--raw-destructive-fg-dark);
       --border: var(--raw-border-dark);
       --input: var(--raw-input-dark);
       --ring: var(--raw-ring-dark);
@@ -225,6 +233,7 @@
     --accent: var(--raw-accent-dark);
     --accent-foreground: var(--raw-accent-fg-dark);
     --destructive: var(--raw-destructive-dark);
+    --destructive-foreground: var(--raw-destructive-fg-dark);
     --border: var(--raw-border-dark);
     --input: var(--raw-input-dark);
     --ring: var(--raw-ring-dark);
@@ -255,6 +264,7 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);

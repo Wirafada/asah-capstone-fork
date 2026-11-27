@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { CalendarDays } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePopover } from '@/hooks/use-popover';
 import { getJakartaDateRangePreset } from '@/lib/format';
 
 export type DateRangePresetKey = 'month' | 'all' | 'today' | '7d' | '30d';
@@ -18,21 +19,6 @@ const DEFAULT_PRESETS: DateRangePresetOption[] = [
   { key: '7d', label: '7 Hari Terakhir' },
   { key: '30d', label: '30 Hari Terakhir' },
 ];
-
-function hasNativeOrPolyfilledPopover(): boolean {
-  return (
-    typeof HTMLElement !== 'undefined' &&
-    Object.hasOwn(HTMLElement.prototype, 'popover') &&
-    typeof HTMLElement.prototype.showPopover === 'function'
-  );
-}
-
-function isPolyfilledPopover(): boolean {
-  return (
-    hasNativeOrPolyfilledPopover() &&
-    !/native code/i.test(HTMLElement.prototype.showPopover.toString())
-  );
-}
 
 export function DateRangePopover({
   id,
@@ -67,44 +53,9 @@ export function DateRangePopover({
   const fromInputId = `${generatedId}-from`;
   const toInputId = `${generatedId}-to`;
 
-  const [popoverReady, setPopoverReady] = useState(
-    hasNativeOrPolyfilledPopover,
-  );
-  const [open, setOpen] = useState(false);
   const [draftDateFrom, setDraftDateFrom] = useState(dateFrom);
   const [draftDateTo, setDraftDateTo] = useState(dateTo);
   const [validationError, setValidationError] = useState<string | null>(null);
-
-  const openRef = useRef(open);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const popoverRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    openRef.current = open;
-  }, [open]);
-
-  useEffect(() => {
-    if (hasNativeOrPolyfilledPopover()) {
-      return;
-    }
-    let cancelled = false;
-    void import('@oddbird/popover-polyfill').then(() => {
-      if (cancelled) return;
-      const ready = hasNativeOrPolyfilledPopover();
-      setPopoverReady(ready);
-      if (ready && openRef.current && popoverRef.current) {
-        try {
-          popoverRef.current.showPopover();
-        } catch {
-          // Ignore if already open or detached.
-        }
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   const resetDraftFromCommitted = useCallback(() => {
     setDraftDateFrom(dateFrom);
@@ -112,78 +63,16 @@ export function DateRangePopover({
     setValidationError(null);
   }, [dateFrom, dateTo]);
 
-  useEffect(() => {
-    const popoverEl = popoverRef.current;
-    if (!popoverEl) return;
-
-    const onToggle = (event: Event) => {
-      const nextOpen =
-        (event as Event & { newState?: string }).newState === 'open';
-      if (nextOpen) {
-        resetDraftFromCommitted();
-      }
-      setOpen(nextOpen);
-    };
-
-    popoverEl.addEventListener('toggle', onToggle);
-    return () => {
-      popoverEl.removeEventListener('toggle', onToggle);
-    };
-  }, [resetDraftFromCommitted]);
-
-  useEffect(() => {
-    if (!open || popoverReady) return;
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpen(false);
-        triggerRef.current?.focus();
-      }
-    };
-
-    const onPointerDown = (event: PointerEvent) => {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        containerRef.current &&
-        !containerRef.current.contains(target)
-      ) {
-        setOpen(false);
-      }
-    };
-
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('pointerdown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('pointerdown', onPointerDown);
-    };
-  }, [open, popoverReady]);
-
-  function closePopover(restoreFocus: boolean) {
-    const popoverEl = popoverRef.current;
-    if (popoverEl && typeof popoverEl.hidePopover === 'function') {
-      try {
-        popoverEl.hidePopover();
-      } catch {
-        // Popover may already be closed.
-      }
-    }
-    setOpen(false);
-    if (restoreFocus) {
-      triggerRef.current?.focus();
-    }
-  }
-
-  function handleTriggerClick() {
-    if (popoverReady) {
-      return;
-    }
-    if (!open) {
-      resetDraftFromCommitted();
-    }
-    setOpen((prev) => !prev);
-  }
+  const {
+    popoverReady,
+    open,
+    containerRef,
+    triggerRef,
+    popoverRef,
+    closePopover,
+    handleTriggerClick,
+    polyfilledOpenStyle,
+  } = usePopover({ onBeforeOpen: resetDraftFromCommitted });
 
   function handlePresetClick(preset: DateRangePresetKey) {
     setValidationError(null);
@@ -237,7 +126,7 @@ export function DateRangePopover({
         aria-label={ariaLabel}
         hidden={!popoverReady && !open ? true : undefined}
         data-fallback-open={!popoverReady && open ? 'true' : undefined}
-        style={open && isPolyfilledPopover() ? { display: 'grid' } : undefined}
+        style={polyfilledOpenStyle}
         {...({ popover: 'auto' } as Record<string, string>)}
         className="anchored-popover z-20 w-full min-w-[280px] gap-3 rounded-[var(--radius-card)] border border-border bg-card p-4 text-card-foreground shadow-lg sm:w-[340px]"
       >

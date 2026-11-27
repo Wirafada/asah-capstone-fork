@@ -1,11 +1,15 @@
 import Joi from 'joi';
 import {
+  getTodayJakartaYmd,
   MAX_FISH_COUNT,
   MAX_WEIGHT_KG,
   parseCalendarDate,
   sharedValidationMessages,
   validateMaxTwoDecimals,
+  validatePastOrTodayJakartaDate,
 } from './common.js';
+
+export { getTodayJakartaYmd };
 
 export interface SaveHarvestInput {
   harvestDate: string;
@@ -27,40 +31,10 @@ export interface ListHarvestsQuery {
   limit: number;
 }
 
-const JAKARTA_YMD_FORMATTER = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Jakarta',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-
-export function getTodayJakartaYmd(now: Date = new Date()): string {
-  return JAKARTA_YMD_FORMATTER.format(now);
-}
-
-const messages = {
-  ...sharedValidationMessages,
-  'date.future': '{{#label}} tidak boleh melebihi hari ini.',
-};
-
-function validateHarvestDate(
-  value: string,
-  helpers: Joi.CustomHelpers,
-): unknown {
-  const parsed = parseCalendarDate(value, helpers);
-  if (parsed !== value) {
-    return parsed;
-  }
-  if (value > getTodayJakartaYmd()) {
-    return helpers.error('date.future');
-  }
-  return value;
-}
-
 export const harvestPayloadSchema = Joi.object<SaveHarvestInput>({
   harvestDate: Joi.string()
     .trim()
-    .custom(validateHarvestDate)
+    .custom(validatePastOrTodayJakartaDate)
     .required()
     .label('Tanggal panen'),
   fishCount: Joi.number()
@@ -90,14 +64,14 @@ export const harvestPayloadSchema = Joi.object<SaveHarvestInput>({
 })
   .required()
   .unknown(false)
-  .messages(messages);
+  .messages(sharedValidationMessages);
 
 export const harvestIdParamsSchema = Joi.object<HarvestIdParams>({
   id: Joi.string().uuid().required().label('ID catatan panen'),
 })
   .required()
   .unknown(false)
-  .messages(messages);
+  .messages(sharedValidationMessages);
 
 export const listHarvestsQuerySchema = Joi.object<ListHarvestsQuery>({
   dateFrom: Joi.string()
@@ -126,4 +100,4 @@ export const listHarvestsQuerySchema = Joi.object<ListHarvestsQuery>({
     }
     return value;
   })
-  .messages(messages);
+  .messages(sharedValidationMessages);

@@ -3,6 +3,17 @@ import Joi from 'joi';
 export const MAX_WEIGHT_KG = 99999999.99;
 export const MAX_FISH_COUNT = 2147483647;
 
+const JAKARTA_YMD_FORMATTER = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
+
+export function getTodayJakartaYmd(now: Date = new Date()): string {
+  return JAKARTA_YMD_FORMATTER.format(now);
+}
+
 export const sharedValidationMessages = {
   'any.required': '{{#label}} wajib diisi.',
   'any.only': '{{#label}} tidak valid.',
@@ -20,6 +31,7 @@ export const sharedValidationMessages = {
   'number.precision': '{{#label}} maksimal 2 angka di belakang koma.',
   'date.invalid':
     '{{#label}} harus menggunakan format tanggal YYYY-MM-DD yang valid.',
+  'date.future': '{{#label}} tidak boleh melebihi hari ini.',
   'date.range': 'Tanggal mulai tidak boleh melebihi tanggal akhir.',
 };
 
@@ -51,6 +63,20 @@ export function parseCalendarDate(
     date.getUTCDate() !== day
   ) {
     return helpers.error('date.invalid');
+  }
+  return value;
+}
+
+export function validatePastOrTodayJakartaDate(
+  value: string,
+  helpers: Joi.CustomHelpers,
+): unknown {
+  const parsed = parseCalendarDate(value, helpers);
+  if (parsed !== value) {
+    return parsed;
+  }
+  if (value > getTodayJakartaYmd()) {
+    return helpers.error('date.future');
   }
   return value;
 }

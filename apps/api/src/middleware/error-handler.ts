@@ -13,6 +13,7 @@ export class HttpError extends Error {
     public readonly code: string,
     message: string,
     public readonly details?: ErrorDetail[],
+    public readonly meta?: Record<string, unknown>,
   ) {
     super(message);
     this.name = 'HttpError';
@@ -109,6 +110,7 @@ export function errorHandler(
         code: failure.code,
         message: failure.message,
         ...(failure.details?.length ? { details: failure.details } : {}),
+        ...(failure.meta ? { meta: failure.meta } : {}),
       },
     });
   };

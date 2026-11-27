@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionSnapshot } from '../src/api/auth';
+import { downloadCsvExport } from '../src/api/exports';
 import {
   fetchInventoryMovements,
   recordInventoryMovement,
@@ -79,6 +80,10 @@ vi.mock('../src/hooks/use-auth', () => ({ useAuth: () => session }));
 vi.mock('../src/api/product', async (original) => ({
   ...(await original<typeof import('../src/api/product')>()),
   fetchAdminProduct: vi.fn(),
+}));
+vi.mock('../src/api/exports', async (original) => ({
+  ...(await original<typeof import('../src/api/exports')>()),
+  downloadCsvExport: vi.fn(),
 }));
 vi.mock('../src/api/inventory', async (original) => ({
   ...(await original<typeof import('../src/api/inventory')>()),
@@ -439,5 +444,30 @@ describe('InventoryPage', () => {
         /Panen tercatat 100 ekor \/ 36,50 kg\. Timbang dan hitung ulang ikan yang layak dijual/,
       ),
     ).toBeInTheDocument();
+  });
+
+  it('exports filtered inventory movements CSV', async () => {
+    vi.mocked(downloadCsvExport).mockResolvedValue('mutasi-stok.csv');
+    openInventoryPage();
+    const user = userEvent.setup();
+
+    await screen.findByText('Sortir Kolam A1');
+    await user.selectOptions(
+      screen.getByLabelText('Filter alasan mutasi'),
+      'restock',
+    );
+    await waitFor(() =>
+      expect(fetchInventoryMovements).toHaveBeenLastCalledWith(
+        expect.objectContaining({ reason: 'restock' }),
+        expect.any(AbortSignal),
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Unduh CSV' }));
+    await waitFor(() =>
+      expect(downloadCsvExport).toHaveBeenCalledWith('inventory-movements', {
+        reason: 'restock',
+      }),
+    );
   });
 });

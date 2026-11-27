@@ -7,9 +7,11 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import {
+  Download,
   Fish,
   KeyRound,
   LayoutDashboard,
+  LoaderCircle,
   LogOut,
   PanelLeft,
   Plus,
@@ -20,17 +22,23 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { describeAuthError, signOut } from '@/api/auth';
+import type { ExportDataset } from '@/api/exports';
 import {
   describeProductError,
   fetchAdminProduct,
   type AdminProduct,
 } from '@/api/product';
+import { CsvExportMenu } from '@/components/csv-export-menu';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { ActionSheet } from '@/components/ui/action-sheet';
 import { Alert } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AdminProductContext } from '@/hooks/use-admin-product';
+import {
+  AdminProductContext,
+  type DashboardPeriodFilter,
+} from '@/hooks/use-admin-product';
+import { useCsvExport } from '@/hooks/use-csv-export';
 import { formatKg } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -93,6 +101,9 @@ export function AdminLayout() {
   const [product, setProduct] = useState<AdminProduct | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [dashboardPeriod, setDashboardPeriod] =
+    useState<DashboardPeriodFilter | null>(null);
+  const { downloading: exportingCsv, exportCsv } = useCsvExport();
   const fetchController = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -157,6 +168,8 @@ export function AdminLayout() {
   const stockLabel = product
     ? `${formatKg(product.availableWeightKg)} kg • ${product.availableFishCount} ekor`
     : '— kg • — ekor';
+  const isDashboardRoute =
+    location.pathname === '/dashboard' || location.pathname === '/dashboard/';
   const contextValue = useMemo(
     () => ({
       product,
@@ -164,8 +177,10 @@ export function AdminLayout() {
       error,
       reload,
       setProduct,
+      dashboardPeriod,
+      setDashboardPeriod,
     }),
-    [error, loading, product, reload],
+    [dashboardPeriod, error, loading, product, reload],
   );
 
   return (
@@ -273,6 +288,18 @@ export function AdminLayout() {
                 <span>{stockLabel}</span>
               </Badge>
               <ThemeToggle />
+              {isDashboardRoute && (
+                <CsvExportMenu
+                  id="header-csv-export"
+                  align="end"
+                  {...(dashboardPeriod?.dateFrom
+                    ? { dateFrom: dashboardPeriod.dateFrom }
+                    : {})}
+                  {...(dashboardPeriod?.dateTo
+                    ? { dateTo: dashboardPeriod.dateTo }
+                    : {})}
+                />
+              )}
             </div>
           </header>
 
@@ -448,6 +475,47 @@ export function AdminLayout() {
           <LogOut aria-hidden="true" />
           {logoutPending ? 'Memproses…' : 'Keluar'}
         </Button>
+
+        <div className="mt-2 grid gap-2 border-t border-border pt-3">
+          <h2 className="text-sm font-semibold text-foreground">Unduh CSV</h2>
+          {(
+            [
+              { dataset: 'transactions', label: 'Transaksi.csv' },
+              { dataset: 'harvests', label: 'Panen.csv' },
+              { dataset: 'inventory-movements', label: 'Mutasi-Stok.csv' },
+            ] satisfies { dataset: ExportDataset; label: string }[]
+          ).map((item) => (
+            <Button
+              key={item.dataset}
+              type="button"
+              variant="outline"
+              disabled={exportingCsv !== null}
+              onClick={() => {
+                void exportCsv(
+                  item.dataset,
+                  isDashboardRoute && dashboardPeriod ? dashboardPeriod : {},
+                ).then((ok) => {
+                  if (ok) {
+                    setSheetOpen(false);
+                  }
+                });
+              }}
+              className="w-full justify-start"
+            >
+              {exportingCsv === item.dataset ? (
+                <LoaderCircle className="animate-spin" aria-hidden="true" />
+              ) : (
+                <Download aria-hidden="true" />
+              )}
+              {item.label}
+            </Button>
+          ))}
+          <p className="text-xs text-muted-foreground">
+            {isDashboardRoute && dashboardPeriod
+              ? 'Laporan mengikuti filter periode yang dipilih.'
+              : 'Mengunduh seluruh catatan terbaru dalam format CSV.'}
+          </p>
+        </div>
       </ActionSheet>
     </AdminProductContext.Provider>
   );

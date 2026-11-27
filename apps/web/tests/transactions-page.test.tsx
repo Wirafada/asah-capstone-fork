@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionSnapshot } from '../src/api/auth';
+import { downloadCsvExport } from '../src/api/exports';
 import { recordInventoryMovement } from '../src/api/inventory';
 import { fetchAdminProduct, type AdminProduct } from '../src/api/product';
 import {
@@ -102,6 +103,10 @@ vi.mock('../src/api/transaction', async (original) => ({
 vi.mock('../src/api/inventory', async (original) => ({
   ...(await original<typeof import('../src/api/inventory')>()),
   recordInventoryMovement: vi.fn(),
+}));
+vi.mock('../src/api/exports', async (original) => ({
+  ...(await original<typeof import('../src/api/exports')>()),
+  downloadCsvExport: vi.fn(),
 }));
 
 function setupUserWithClipboard() {
@@ -548,5 +553,16 @@ describe('TransactionsPage', () => {
         expect.any(AbortSignal),
       );
     });
+
+    vi.mocked(downloadCsvExport).mockResolvedValue('transaksi.csv');
+    await user.click(screen.getByRole('button', { name: 'Unduh CSV' }));
+    await waitFor(() =>
+      expect(downloadCsvExport).toHaveBeenCalledWith('transactions', {
+        dateFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        pickupMethod: 'cod',
+        status: 'completed',
+      }),
+    );
   });
 });

@@ -1,12 +1,19 @@
 import { createContext, useContext } from 'react';
 import type { AdminProduct } from '@/api/product';
 
+export interface DashboardPeriodFilter {
+  dateFrom: string;
+  dateTo: string;
+}
+
 export interface AdminProductContextValue {
   product: AdminProduct | null;
   loading: boolean;
   error: string | null;
   reload: () => Promise<void>;
   setProduct: (product: AdminProduct) => void;
+  dashboardPeriod: DashboardPeriodFilter | null;
+  setDashboardPeriod: (period: DashboardPeriodFilter | null) => void;
 }
 
 export const AdminProductContext =

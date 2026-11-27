@@ -352,6 +352,17 @@ export function AdminLayout() {
           className="w-full justify-start"
           onClick={() => setSheetOpen(false)}
         >
+          <Link to="/dashboard/transactions?action=create">
+            <Receipt aria-hidden="true" />
+            Catat Transaksi
+          </Link>
+        </Button>
+        <Button
+          variant="outline"
+          asChild
+          className="w-full justify-start"
+          onClick={() => setSheetOpen(false)}
+        >
           <Link to="/dashboard/inventory?action=restock">
             <Plus aria-hidden="true" />
             Tambah Stok Jual
@@ -437,23 +448,6 @@ export function AdminLayout() {
           <LogOut aria-hidden="true" />
           {logoutPending ? 'Memproses…' : 'Keluar'}
         </Button>
-
-        <div className="mt-2 grid gap-2 border-t border-border pt-3">
-          <p className="text-xs font-medium text-muted-foreground">
-            Segera hadir di fase berikutnya
-          </p>
-          <Button
-            variant="ghost"
-            asChild
-            className="w-full justify-between"
-            onClick={() => setSheetOpen(false)}
-          >
-            <Link to="/dashboard/transactions">
-              <span>+ Catat Transaksi</span>
-              <Badge variant="neutral">Fase 5</Badge>
-            </Link>
-          </Button>
-        </div>
       </ActionSheet>
     </AdminProductContext.Provider>
   );

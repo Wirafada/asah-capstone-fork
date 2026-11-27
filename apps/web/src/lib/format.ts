@@ -302,3 +302,83 @@ export function formatDateRangeLabel(
   }
   return `${formatSingle(start)}–${formatSingle(end)}`;
 }
+
+export type TransactionPickupMethod = 'pickup_at_store' | 'cod' | 'deliver';
+
+export const PICKUP_METHOD_LABELS: Record<TransactionPickupMethod, string> = {
+  pickup_at_store: 'Ambil di Toko',
+  cod: 'COD',
+  deliver: 'Diantar',
+};
+
+export const PICKUP_METHOD_OPTIONS: {
+  value: TransactionPickupMethod;
+  label: string;
+}[] = [
+  { value: 'pickup_at_store', label: 'Ambil di Toko' },
+  { value: 'cod', label: 'COD' },
+  { value: 'deliver', label: 'Diantar' },
+];
+
+export function calculateCashInflowIdr(
+  weightHundredths: number,
+  pricePerKgIdr: number,
+): number | null {
+  if (
+    !Number.isSafeInteger(weightHundredths) ||
+    weightHundredths <= 0 ||
+    !Number.isSafeInteger(pricePerKgIdr) ||
+    pricePerKgIdr <= 0
+  ) {
+    return null;
+  }
+  const rounded =
+    (BigInt(weightHundredths) * BigInt(pricePerKgIdr) + 50n) / 100n;
+  if (rounded > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return null;
+  }
+  return Number(rounded);
+}
+
+export function formatJakartaTimeWib(isoString: string): string {
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return '—';
+  const { hour, minute } = getJakartaParts(date);
+  return `${hour}.${minute} WIB`;
+}
+
+export function buildWhatsappTransactionReceipt(tx: {
+  transactionDate: string;
+  createdAt: string;
+  buyerName: string;
+  fishCount: number;
+  weightKg: number;
+  pricePerKgIdr: number;
+  pickupMethod: TransactionPickupMethod;
+  cashInflowIdr: number;
+}): string {
+  const dateLabel = formatCalendarDate(tx.transactionDate);
+  const createdDate = new Date(tx.createdAt);
+  const sameJakartaDate =
+    !Number.isNaN(createdDate.getTime()) &&
+    getTodayJakartaYmd(createdDate) === tx.transactionDate;
+  const timeLabel = sameJakartaDate ? formatJakartaTimeWib(tx.createdAt) : '—';
+  const headerDate =
+    timeLabel !== '—' ? `${dateLabel} • ${timeLabel}` : dateLabel;
+  const buyer = tx.buyerName.trim();
+
+  return [
+    '*STRUK PEMBELIAN — USAHA GURAME*',
+    '',
+    headerDate,
+    ...(buyer ? [`Pembeli: ${buyer}`] : []),
+    `Jumlah: ${tx.fishCount.toLocaleString('id-ID')} ekor`,
+    `Berat: ${formatKg(tx.weightKg)} kg`,
+    `Harga: ${formatRupiah(tx.pricePerKgIdr)}/kg`,
+    `Pengambilan: ${PICKUP_METHOD_LABELS[tx.pickupMethod]}`,
+    '',
+    `*Total Bayar: ${formatRupiah(tx.cashInflowIdr)}*`,
+    '',
+    'Terima kasih atas pembelian Anda.',
+  ].join('\n');
+}

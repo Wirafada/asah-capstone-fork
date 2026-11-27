@@ -24,9 +24,9 @@ const HarvestsPage = lazy(() =>
     default: m.HarvestsPage,
   })),
 );
-const ComingSoonPage = lazy(() =>
-  import('./pages/coming-soon-page').then((m) => ({
-    default: m.ComingSoonPage,
+const TransactionsPage = lazy(() =>
+  import('./pages/transactions-page').then((m) => ({
+    default: m.TransactionsPage,
   })),
 );
 
@@ -97,11 +97,7 @@ export default function App() {
               path="/dashboard/transactions"
               element={
                 <Suspense fallback={<RouteFallback />}>
-                  <ComingSoonPage
-                    title="Transaksi Penjualan"
-                    phase="Fase 5"
-                    description="Pencatatan transaksi penjualan, pemotongan stok atomik, pembatalan, dan struk WhatsApp akan tersedia di Fase 5."
-                  />
+                  <TransactionsPage />
                 </Suspense>
               }
             />

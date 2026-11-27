@@ -10,6 +10,7 @@ export function createApp(
   productRouters?: { publicRouter: Router; adminRouter: Router },
   inventoryRouter?: Router,
   harvestRouter?: Router,
+  transactionRouter?: Router,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -25,6 +26,9 @@ export function createApp(
   }
   if (harvestRouter) {
     app.use('/api/v1/admin/harvests', harvestRouter);
+  }
+  if (transactionRouter) {
+    app.use('/api/v1/admin/transactions', transactionRouter);
   }
   app.use('/api/v1', apiRouter);
   app.use(notFound);

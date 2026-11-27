@@ -135,6 +135,18 @@ export class ProductRepository {
     return row ? mapAdminProduct(row) : undefined;
   }
 
+  async findByIdForUpdate(id: string): Promise<AdminProduct | undefined> {
+    const result = await this.db.query<DbProductRow>(
+      `SELECT ${PRODUCT_ADMIN_COLUMNS}
+       FROM products
+       WHERE id = $1
+       FOR UPDATE`,
+      [id],
+    );
+    const row = result.rows[0];
+    return row ? mapAdminProduct(row) : undefined;
+  }
+
   async updatePrimary(
     input: UpdateProductInput,
   ): Promise<AdminProduct | undefined> {

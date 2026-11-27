@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { streamPgCursor } from '../db/pool.js';
 import type {
   InventoryReason,
   ListMovementsQuery,
@@ -63,6 +64,42 @@ function mapMovement(row: DbMovementRow): InventoryMovement {
     createdBy: row.created_by,
     createdByName: row.created_by_name,
     createdAt: row.created_at.toISOString(),
+  };
+}
+
+function buildMovementWhereClause(
+  productId: string,
+  query: {
+    reason?: InventoryReason;
+    dateFrom?: string;
+    dateTo?: string;
+  },
+): { whereClause: string; values: unknown[] } {
+  const conditions: string[] = ['m.product_id = $1'];
+  const values: unknown[] = [productId];
+
+  if (query.reason) {
+    values.push(query.reason);
+    conditions.push(`m.reason = $${values.length}`);
+  }
+
+  if (query.dateFrom) {
+    values.push(query.dateFrom);
+    conditions.push(
+      `m.created_at >= ($${values.length}::date AT TIME ZONE 'Asia/Jakarta')`,
+    );
+  }
+
+  if (query.dateTo) {
+    values.push(query.dateTo);
+    conditions.push(
+      `m.created_at < (($${values.length}::date + 1) AT TIME ZONE 'Asia/Jakarta')`,
+    );
+  }
+
+  return {
+    whereClause: conditions.join(' AND '),
+    values,
   };
 }
 
@@ -148,6 +185,33 @@ export class InventoryRepository {
     };
   }
 
+  async *streamForExport(
+    productId: string,
+    query: {
+      reason?: InventoryReason;
+      dateFrom?: string;
+      dateTo?: string;
+    },
+    batchSize = 500,
+  ): AsyncGenerator<InventoryMovement[], void, void> {
+    const { whereClause, values } = buildMovementWhereClause(productId, query);
+    const sql = `SELECT m.id, m.product_id, m.transaction_id, m.reason, m.delta_weight_kg,
+                        m.delta_fish_count, m.balance_weight_kg, m.balance_fish_count,
+                        m.notes, m.created_by, u.name AS created_by_name, m.created_at
+                 FROM inventory_movements m
+                 JOIN users u ON u.id = m.created_by
+                 WHERE ${whereClause}
+                 ORDER BY m.created_at DESC, m.id DESC`;
+    for await (const batch of streamPgCursor<DbMovementRow>(
+      this.db,
+      sql,
+      values,
+      batchSize,
+    )) {
+      yield batch.map(mapMovement);
+    }
+  }
+
   async listByProduct(
     productId: string,
     query: ListMovementsQuery,
@@ -155,29 +219,7 @@ export class InventoryRepository {
     movements: InventoryMovement[];
     pagination: MovementPagination;
   }> {
-    const conditions: string[] = ['m.product_id = $1'];
-    const values: unknown[] = [productId];
-
-    if (query.reason) {
-      values.push(query.reason);
-      conditions.push(`m.reason = $${values.length}`);
-    }
-
-    if (query.dateFrom) {
-      values.push(query.dateFrom);
-      conditions.push(
-        `m.created_at >= ($${values.length}::date AT TIME ZONE 'Asia/Jakarta')`,
-      );
-    }
-
-    if (query.dateTo) {
-      values.push(query.dateTo);
-      conditions.push(
-        `m.created_at < (($${values.length}::date + 1) AT TIME ZONE 'Asia/Jakarta')`,
-      );
-    }
-
-    const whereClause = conditions.join(' AND ');
+    const { whereClause, values } = buildMovementWhereClause(productId, query);
     const countResult = await this.db.query<{ total: string }>(
       `SELECT COUNT(*)::text AS total
        FROM inventory_movements m

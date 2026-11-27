@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { streamPgCursor } from '../db/pool.js';
 import type {
   ListHarvestsQuery,
   SaveHarvestInput,
@@ -105,6 +106,37 @@ const HARVEST_SELECT_COLUMNS = `
   h.updated_at
 `;
 
+function buildHarvestWhereClause(query: {
+  dateFrom?: string;
+  dateTo?: string;
+  pondLocation?: string;
+}): { whereClause: string; values: unknown[] } {
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+
+  if (query.dateFrom) {
+    values.push(query.dateFrom);
+    conditions.push(`h.harvest_date >= $${values.length}::date`);
+  }
+
+  if (query.dateTo) {
+    values.push(query.dateTo);
+    conditions.push(`h.harvest_date <= $${values.length}::date`);
+  }
+
+  const pondFilter = query.pondLocation?.trim();
+  if (pondFilter) {
+    values.push(`%${escapeIlikePattern(pondFilter)}%`);
+    conditions.push(`h.pond_location ILIKE $${values.length} ESCAPE '\\'`);
+  }
+
+  return {
+    whereClause:
+      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    values,
+  };
+}
+
 export class HarvestRepository {
   constructor(private readonly db: Pool | PoolClient) {}
 
@@ -199,32 +231,37 @@ export class HarvestRepository {
     return (result.rowCount ?? 0) > 0;
   }
 
+  async *streamForExport(
+    query: {
+      dateFrom?: string;
+      dateTo?: string;
+      pondLocation?: string;
+    },
+    batchSize = 500,
+  ): AsyncGenerator<HarvestRecord[], void, void> {
+    const { whereClause, values } = buildHarvestWhereClause(query);
+    const sql = `SELECT ${HARVEST_SELECT_COLUMNS}
+                 FROM harvests h
+                 JOIN users cu ON cu.id = h.created_by
+                 JOIN users uu ON uu.id = h.updated_by
+                 ${whereClause}
+                 ORDER BY h.harvest_date DESC, h.created_at DESC, h.id DESC`;
+    for await (const batch of streamPgCursor<DbHarvestRow>(
+      this.db,
+      sql,
+      values,
+      batchSize,
+    )) {
+      yield batch.map(mapHarvest);
+    }
+  }
+
   async list(query: ListHarvestsQuery): Promise<{
     harvests: HarvestRecord[];
     summary: HarvestSummary;
     pagination: HarvestPagination;
   }> {
-    const conditions: string[] = [];
-    const values: unknown[] = [];
-
-    if (query.dateFrom) {
-      values.push(query.dateFrom);
-      conditions.push(`h.harvest_date >= $${values.length}::date`);
-    }
-
-    if (query.dateTo) {
-      values.push(query.dateTo);
-      conditions.push(`h.harvest_date <= $${values.length}::date`);
-    }
-
-    const pondFilter = query.pondLocation?.trim();
-    if (pondFilter) {
-      values.push(`%${escapeIlikePattern(pondFilter)}%`);
-      conditions.push(`h.pond_location ILIKE $${values.length} ESCAPE '\\'`);
-    }
-
-    const whereClause =
-      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const { whereClause, values } = buildHarvestWhereClause(query);
     const limitParam = values.length + 1;
     const pageParam = values.length + 2;
 

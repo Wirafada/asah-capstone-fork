@@ -5,11 +5,15 @@ import { parseEnvironment } from './config/env.js';
 import { createPool } from './db/pool.js';
 import { createAdminAuthMiddleware } from './middleware/admin-auth.js';
 import { createAuthHttp } from './routes/auth.js';
+import { createDashboardHttp } from './routes/dashboard.js';
+import { createExportHttp } from './routes/export.js';
 import { createHarvestHttp } from './routes/harvest.js';
 import { createInventoryHttp } from './routes/inventory.js';
 import { createProductHttp } from './routes/product.js';
 import { createTransactionHttp } from './routes/transaction.js';
 import { createAuthService } from './services/auth.service.js';
+import { createDashboardService } from './services/dashboard.service.js';
+import { createExportService } from './services/export.service.js';
 import { createHarvestService } from './services/harvest.service.js';
 import { createInventoryService } from './services/inventory.service.js';
 import { createProductService } from './services/product.service.js';
@@ -54,6 +58,14 @@ const transactionRouter = createTransactionHttp(
   createTransactionService(pool),
   adminMiddleware,
 );
+const dashboardRouter = createDashboardHttp(
+  createDashboardService(pool),
+  adminMiddleware,
+);
+const exportRouter = createExportHttp(
+  createExportService(pool),
+  adminMiddleware,
+);
 const server = createApp(
   config,
   auth.router,
@@ -61,6 +73,8 @@ const server = createApp(
   inventoryRouter,
   harvestRouter,
   transactionRouter,
+  dashboardRouter,
+  exportRouter,
 ).listen(config.PORT, () => {
   console.info(`API listening on http://localhost:${config.PORT}`);
 });

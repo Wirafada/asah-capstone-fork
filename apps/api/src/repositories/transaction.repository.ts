@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
+import { streamPgCursor } from '../db/pool.js';
 import type {
   CreateTransactionInput,
   ListTransactionsQuery,
@@ -144,6 +145,42 @@ const TRANSACTION_SELECT_COLUMNS = `
   t.created_at
 `;
 
+function buildTransactionWhereClause(query: {
+  dateFrom?: string;
+  dateTo?: string;
+  pickupMethod?: PickupMethod;
+  status?: TransactionStatus;
+}): { whereClause: string; values: unknown[] } {
+  const conditions: string[] = [];
+  const values: unknown[] = [];
+
+  if (query.dateFrom) {
+    values.push(query.dateFrom);
+    conditions.push(`t.transaction_date >= $${values.length}::date`);
+  }
+
+  if (query.dateTo) {
+    values.push(query.dateTo);
+    conditions.push(`t.transaction_date <= $${values.length}::date`);
+  }
+
+  if (query.pickupMethod) {
+    values.push(query.pickupMethod);
+    conditions.push(`t.pickup_method = $${values.length}`);
+  }
+
+  if (query.status) {
+    values.push(query.status);
+    conditions.push(`t.status = $${values.length}`);
+  }
+
+  return {
+    whereClause:
+      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '',
+    values,
+  };
+}
+
 export class TransactionRepository {
   constructor(private readonly db: Pool | PoolClient) {}
 
@@ -256,36 +293,38 @@ export class TransactionRepository {
     return row ? mapTransaction(row) : null;
   }
 
+  async *streamForExport(
+    query: {
+      dateFrom?: string;
+      dateTo?: string;
+      pickupMethod?: PickupMethod;
+      status?: TransactionStatus;
+    },
+    batchSize = 500,
+  ): AsyncGenerator<TransactionRecord[], void, void> {
+    const { whereClause, values } = buildTransactionWhereClause(query);
+    const sql = `SELECT ${TRANSACTION_SELECT_COLUMNS}
+                 FROM transactions t
+                 JOIN users cu ON cu.id = t.created_by
+                 LEFT JOIN users vu ON vu.id = t.voided_by
+                 ${whereClause}
+                 ORDER BY t.transaction_date DESC, t.created_at DESC, t.id DESC`;
+    for await (const batch of streamPgCursor<DbTransactionRow>(
+      this.db,
+      sql,
+      values,
+      batchSize,
+    )) {
+      yield batch.map(mapTransaction);
+    }
+  }
+
   async list(query: ListTransactionsQuery): Promise<{
     transactions: TransactionRecord[];
     summary: TransactionSummary;
     pagination: TransactionPagination;
   }> {
-    const conditions: string[] = [];
-    const values: unknown[] = [];
-
-    if (query.dateFrom) {
-      values.push(query.dateFrom);
-      conditions.push(`t.transaction_date >= $${values.length}::date`);
-    }
-
-    if (query.dateTo) {
-      values.push(query.dateTo);
-      conditions.push(`t.transaction_date <= $${values.length}::date`);
-    }
-
-    if (query.pickupMethod) {
-      values.push(query.pickupMethod);
-      conditions.push(`t.pickup_method = $${values.length}`);
-    }
-
-    if (query.status) {
-      values.push(query.status);
-      conditions.push(`t.status = $${values.length}`);
-    }
-
-    const whereClause =
-      conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+    const { whereClause, values } = buildTransactionWhereClause(query);
     const limitParam = values.length + 1;
     const pageParam = values.length + 2;
 

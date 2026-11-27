@@ -4,11 +4,11 @@ Sellable inventory lets Admins explicitly control ready-to-sell Gurame stock (`a
 
 ## Key files
 
-| Workspace        | Files                                                                                                                                                                                                                                                                                                        |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@fullstack/api` | `src/db/migrations/1795132800003_inventory_movements.ts`, `src/validation/inventory.ts`, `src/validation/common.ts`, `src/middleware/admin-router.ts`, `src/repositories/inventory.repository.ts`, `src/services/inventory.service.ts`, `src/controllers/inventory.controller.ts`, `src/routes/inventory.ts` |
-| `@fullstack/web` | `src/api/inventory.ts`, `src/api/error.ts`, `src/components/date-range-popover.tsx`, `src/components/inventory-dialog.tsx`, `src/pages/inventory-page.tsx`, `src/lib/format.ts`, `src/components/admin-layout.tsx`, `src/pages/dashboard-page.tsx`                                                           |
-| Tests            | `apps/api/tests/inventory-http.test.ts`, `apps/api/tests/db/inventory.test.ts`, `apps/web/tests/inventory-page.test.tsx`                                                                                                                                                                                     |
+| Workspace        | Files                                                                                                                                                                                                                                                                                                                               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fullstack/api` | `src/db/migrations/1795132800003_inventory_movements.ts`, `src/db/pool.ts`, `src/validation/inventory.ts`, `src/validation/common.ts`, `src/middleware/admin-router.ts`, `src/repositories/inventory.repository.ts`, `src/services/inventory.service.ts`, `src/controllers/inventory.controller.ts`, `src/routes/inventory.ts`      |
+| `@fullstack/web` | `src/api/inventory.ts`, `src/api/exports.ts`, `src/api/error.ts`, `src/hooks/use-csv-export.ts`, `src/hooks/use-popover.ts`, `src/components/date-range-popover.tsx`, `src/components/inventory-dialog.tsx`, `src/pages/inventory-page.tsx`, `src/lib/format.ts`, `src/components/admin-layout.tsx`, `src/pages/dashboard-page.tsx` |
+| Tests            | `apps/api/tests/inventory-http.test.ts`, `apps/api/tests/db/inventory.test.ts`, `apps/web/tests/inventory-page.test.tsx`                                                                                                                                                                                                            |
 
 ---
 
@@ -35,6 +35,7 @@ Indexes on `(product_id, created_at DESC, id DESC)` and `(product_id, reason, cr
 ### Cross-module reuse
 
 - `InventoryRepository.insertMovementAndUpdateStock` and `InventoryService.recordMovement` share transactional balance updates across manual ledger actions and [Sales transactions](transactions.md).
+- `InventoryRepository.streamForExport` shares `buildMovementWhereClause` with `listByProduct` so [KPI dashboard & CSV exports](dashboard.md) (`inventory-movements.csv`) matches on-screen ledger filters.
 - `InventoryDialog` (`apps/web/src/components/inventory-dialog.tsx`) is reused inline by `TransactionsPage` when a sale entry triggers an insufficient-stock adjustment (**Tambah Stok** / **Koreksi Stok**).
 
 ---
@@ -75,7 +76,7 @@ Query parameters: `reason?`, `dateFrom?` (`YYYY-MM-DD`), `dateTo?` (`YYYY-MM-DD`
 - **Summary cards & alerts:** Displays **Berat Siap Jual**, **Jumlah Ikan Hidup**, and **Rata-rata Aktual** (`— kg/ekor` with product reference when `0`), plus a low-stock warning `Alert` whenever `availableWeightKg <= lowStockThresholdKg`. **Catat Ikan Mati** (and `?action=mortality`) is disabled whenever `availableWeightKg <= 0 || availableFishCount <= 0`.
 - **Responsive action dialogs (`InventoryDialog`):** Native `<dialog>` modals/sheets (`ActionSheet`) for **Tambah Stok Jual**, **Catat Ikan Mati** (with a one-tap `avgFishPerKg` weight estimator), and **Koreksi Stok** (with `aria-pressed` segmented mode controls for **Target Stok Aktual** and **Penyesuaian (+/-)** plus mandatory reconciliation notes). Dialogs focus the primary input via `autoFocus`, prevent dismissal (`dismissible={!submitting}`) while saving, normalize `.` to `,` on blur and submit (`normalizeDecimalDisplay`), guard live previews against invalid signs, call `reload()` on `409 INSUFFICIENT_INVENTORY` so stale stock snapshots refresh, display an optional harvest reference banner when opened from `/dashboard/harvests`, and return to `location.state.returnTo` (`/dashboard/harvests`) when closed or cancelled without saving.
 - **Live shell sync & quick actions:** Successful mutations call `setProduct(result.product)` on `useAdminProduct()` so the header stock pill updates instantaneously. Mobile `"Aksi Cepat"` shortcuts link directly via `/dashboard/inventory?action=restock|mortality|correction`.
-- **Ledger:** Filterable by reason and a shared `Asia/Jakarta` `DateRangePopover` (`popover="auto"`, conditional `@oddbird/popover-polyfill`, and `@supports` CSS Anchor Positioning fallback) with presets and custom range validation. Renders a keyboard-scrollable 7-column table (`tabIndex={0}`, `role="region"`, `scope="col"`, `[overflow-wrap:anywhere]` on notes) at `lg:` and stacked record cards below `lg:` with 20-row pagination. (`Unduh CSV` buttons are deferred to Phase 7.)
+- **Ledger & CSV export:** Filterable by reason and a shared `Asia/Jakarta` `DateRangePopover` (`usePopover`, `popover="auto"`, conditional `@oddbird/popover-polyfill`, and `@supports` CSS Anchor Positioning fallback) with presets and custom range validation, paired with a contextual **Unduh CSV** toolbar button calling `GET /api/v1/admin/exports/inventory-movements.csv` with the active filters. Renders a keyboard-scrollable 7-column table (`tabIndex={0}`, `role="region"`, `scope="col"`, `[overflow-wrap:anywhere]` on notes) at `lg:` and stacked record cards below `lg:` with 20-row pagination.
 
 ---
 
@@ -86,3 +87,10 @@ npm run format
 npm run check
 npm run test:db
 ```
+
+---
+
+- [Documentation hub](../README.md)
+- [KPI dashboard & CSV exports](dashboard.md)
+- [Sales transactions](transactions.md)
+- [Technical debt](../tech-debt.md)

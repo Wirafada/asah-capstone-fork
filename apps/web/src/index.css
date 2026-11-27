@@ -315,8 +315,22 @@ dialog::backdrop {
   display: grid;
 }
 
+[popover].anchored-popover[data-fallback-open='true'] {
+  position: absolute;
+  inset-block-start: calc(100% + 0.5rem);
+  inset-inline-start: 0;
+  margin: 0;
+}
+
+[popover].anchored-popover[data-fallback-open='true'][data-align='end'] {
+  inset-inline-start: auto;
+  inset-inline-end: 0;
+}
+
 @supports not selector(:popover-open) {
-  [popover].anchored-popover:not(.\:popover-open) {
+  [popover].anchored-popover:not(.\:popover-open):not(
+      [data-fallback-open='true']
+    ) {
     display: none;
   }
 }
@@ -331,6 +345,10 @@ dialog::backdrop {
       flip-block,
       flip-inline,
       flip-block flip-inline;
+  }
+
+  [popover].anchored-popover[data-align='end'] {
+    position-area: block-end span-inline-start;
   }
 }
 

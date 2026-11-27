@@ -2,6 +2,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SessionSnapshot } from '../src/api/auth';
+import { downloadCsvExport } from '../src/api/exports';
 import {
   createHarvest,
   deleteHarvest,
@@ -79,6 +80,10 @@ vi.mock('../src/api/harvest', async (original) => ({
 vi.mock('../src/api/inventory', async (original) => ({
   ...(await original<typeof import('../src/api/inventory')>()),
   fetchInventoryMovements: vi.fn(),
+}));
+vi.mock('../src/api/exports', async (original) => ({
+  ...(await original<typeof import('../src/api/exports')>()),
+  downloadCsvExport: vi.fn(),
 }));
 
 function openHarvestsPage(search = '') {
@@ -332,6 +337,16 @@ describe('HarvestsPage', () => {
         expect.objectContaining({ pondLocation: 'A1', page: 1 }),
         expect.any(AbortSignal),
       ),
+    );
+
+    vi.mocked(downloadCsvExport).mockResolvedValue('panen.csv');
+    await user.click(
+      screen.getByRole('button', { name: 'Unduh CSV riwayat panen' }),
+    );
+    await waitFor(() =>
+      expect(downloadCsvExport).toHaveBeenCalledWith('harvests', {
+        pondLocation: 'A1',
+      }),
     );
   });
 });

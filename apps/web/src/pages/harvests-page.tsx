@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
+  Download,
   Info,
   LoaderCircle,
   Search,
@@ -29,6 +30,7 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { useCsvExport } from '@/hooks/use-csv-export';
 import {
   buildHarvestRestockNote,
   formatCalendarDate,
@@ -119,6 +121,7 @@ export function HarvestsPage() {
   const [deletingHarvest, setDeletingHarvest] = useState<HarvestRecord | null>(
     null,
   );
+  const { downloading: exportingCsv, exportCsv } = useCsvExport();
 
   const createDateInputRef = useRef<HTMLInputElement>(null);
   const historyHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -281,71 +284,92 @@ export function HarvestsPage() {
               </p>
             </div>
 
-            <div
-              role="search"
-              className="grid grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)]"
-            >
-              <DateRangePopover
-                id="harvest-date-range-popover"
-                triggerLabel={triggerLabel}
-                ariaLabel="Pilih rentang tanggal panen"
-                dateFrom={dateFrom}
-                dateTo={dateTo}
-                activePresetKey={activePreset}
-                presets={HARVEST_PRESETS}
-                maxDate={getTodayJakartaYmd()}
-                triggerClassName="w-full justify-center sm:w-auto"
-                onApplyPreset={(preset, range) => {
-                  setDateFrom(range.dateFrom);
-                  setDateTo(range.dateTo);
-                  setActivePreset(preset);
-                  setPage(1);
-                }}
-                onApplyCustomRange={(range) => {
-                  setDateFrom(range.dateFrom);
-                  setDateTo(range.dateTo);
-                  setActivePreset(
-                    !range.dateFrom && !range.dateTo ? 'all' : 'custom',
-                  );
-                  setPage(1);
-                }}
-              />
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+              <search className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+                <DateRangePopover
+                  id="harvest-date-range-popover"
+                  triggerLabel={triggerLabel}
+                  ariaLabel="Pilih rentang tanggal panen"
+                  dateFrom={dateFrom}
+                  dateTo={dateTo}
+                  activePresetKey={activePreset}
+                  presets={HARVEST_PRESETS}
+                  maxDate={getTodayJakartaYmd()}
+                  triggerClassName="w-full justify-center sm:w-auto"
+                  onApplyPreset={(preset, range) => {
+                    setDateFrom(range.dateFrom);
+                    setDateTo(range.dateTo);
+                    setActivePreset(preset);
+                    setPage(1);
+                  }}
+                  onApplyCustomRange={(range) => {
+                    setDateFrom(range.dateFrom);
+                    setDateTo(range.dateTo);
+                    setActivePreset(
+                      !range.dateFrom && !range.dateTo ? 'all' : 'custom',
+                    );
+                    setPage(1);
+                  }}
+                />
 
-              <div className="relative flex items-center">
-                <Search
-                  className="pointer-events-none absolute left-3 size-[18px] text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <label htmlFor="harvest-pond-filter" className="sr-only">
-                  Filter lokasi kolam
-                </label>
-                <Input
-                  id="harvest-pond-filter"
-                  type="text"
-                  value={pondInput}
-                  maxLength={120}
-                  autoCorrect="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder="Cari lokasi kolam…"
-                  className="pr-12 pl-9"
-                  onChange={(e) => setPondInput(e.target.value)}
-                />
-                {pondInput && (
-                  <button
-                    type="button"
-                    aria-label="Hapus filter kolam"
-                    onClick={() => {
-                      setPondInput('');
-                      setPondFilter('');
-                      setPage(1);
-                    }}
-                    className="absolute right-1 inline-flex size-11 cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
-                  >
-                    <X className="size-4" aria-hidden="true" />
-                  </button>
+                <div className="relative flex items-center">
+                  <Search
+                    className="pointer-events-none absolute left-3 size-[18px] text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <label htmlFor="harvest-pond-filter" className="sr-only">
+                    Filter lokasi kolam
+                  </label>
+                  <Input
+                    id="harvest-pond-filter"
+                    type="text"
+                    value={pondInput}
+                    maxLength={120}
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    placeholder="Cari lokasi kolam…"
+                    className="pr-12 pl-9"
+                    onChange={(e) => setPondInput(e.target.value)}
+                  />
+                  {pondInput && (
+                    <button
+                      type="button"
+                      aria-label="Hapus filter kolam"
+                      onClick={() => {
+                        setPondInput('');
+                        setPondFilter('');
+                        setPage(1);
+                      }}
+                      className="absolute right-1 inline-flex size-11 cursor-pointer items-center justify-center rounded-[var(--radius-control)] text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      <X className="size-4" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+              </search>
+
+              <Button
+                type="button"
+                variant="outline"
+                disabled={exportingCsv !== null}
+                aria-label="Unduh CSV riwayat panen"
+                onClick={() => {
+                  void exportCsv('harvests', {
+                    ...(dateFrom ? { dateFrom } : {}),
+                    ...(dateTo ? { dateTo } : {}),
+                    ...(pondFilter ? { pondLocation: pondFilter } : {}),
+                  });
+                }}
+                className="w-full justify-center sm:w-auto"
+              >
+                {exportingCsv === 'harvests' ? (
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Download aria-hidden="true" />
                 )}
-              </div>
+                CSV
+              </Button>
             </div>
           </Card>
 

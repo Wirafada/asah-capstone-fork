@@ -8,48 +8,45 @@ Whenever designers update the Wonder file or developers touch these surfaces, co
 
 ## Baseline: What Wonder Design currently covers
 
-The `Capstone Project Front-End UI` Wonder file currently contains **39 artboards** and **3 reusable library components** (`ButtonPrimary`, `FormUnitField`, `MetricSummary`):
+The `Capstone Project Front-End UI` Wonder file currently contains artboards across `00`–`07` (plus overlay/state artboards such as `03 Aksi Cepat`, `04 Tindakan Stok`, `05 Panen Ke Stok`, `06 Struk Dan Pembatalan`, `06 Status Transaksi`, and `07 Ubah Sandi`) alongside reusable library components:
 
-| Canvas group                 | Desktop (`1440px`) Terang / Gelap | Mobile (`390px`) Terang / Gelap | Notes                                                                                   |
-| ---------------------------- | --------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------- |
-| `00 Sistem Desain Dan Alur`  | Reference sheet (`1440px`)        | —                               | Typography, light/dark swatches, status badges                                          |
-| `01 Beranda` & `Stok Habis`  | Covered                           | Covered                         | Planned for Phase 6 storefront                                                          |
-| `02 Masuk` (`/login`)        | Covered                           | Covered                         | Implemented in `AuthPage mode="login"`                                                  |
-| `02 Pemulihan` (`/forgot`)   | Covered                           | Covered                         | Implemented in `AuthPage mode="forgot"`                                                 |
-| `02 Atur Ulang` (`/reset`)   | Covered                           | **Missing**                     | Mobile layout extrapolated in code                                                      |
-| `03 Ringkasan`               | Covered (Phase 7 KPI state)       | Covered (Phase 7 KPI state)     | No Phase 2 empty/interim state in Wonder                                                |
-| `04 Stok`                    | Covered                           | Covered                         | Implemented in `InventoryPage` (Phase 3); dialogs/alerts code-first                     |
-| `05 Panen` & `Panen Ke Stok` | Covered                           | Covered                         | Implemented in `HarvestsPage` (Phase 4); edit/delete/filters code-first                 |
-| `06 Transaksi` & `Struk`     | Covered                           | Covered                         | Implemented in `TransactionsPage` (Phase 5); inline stock alert & void flows code-first |
-| `07 Produk Toko`             | Covered                           | Covered                         | Implemented in `ProductSettingsPage` (Phase 2)                                          |
+| Canvas group                    | Desktop (`1440px`) Terang / Gelap | Mobile (`390px`) Terang / Gelap | Notes                                                                                                  |
+| ------------------------------- | --------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| `00 Sistem Desain Dan Alur`     | Reference sheet (`1440px`)        | —                               | Typography, light/dark swatches, status badges                                                         |
+| `01 Beranda` & `Stok Habis`     | Covered                           | Covered                         | Planned for Phase 6 storefront                                                                         |
+| `02 Masuk` (`/login`)           | Covered                           | Covered                         | Implemented in `AuthPage mode="login"`                                                                 |
+| `02 Pemulihan` (`/forgot`)      | Covered                           | Covered                         | Implemented in `AuthPage mode="forgot"`                                                                |
+| `02 Atur Ulang` (`/reset`)      | Covered                           | Covered                         | Implemented in `AuthPage mode="reset"`                                                                 |
+| `03 Ringkasan` & `Aksi Cepat`   | Covered                           | Covered                         | Implemented in `DashboardPage` + `AdminLayout` `ActionSheet` (Phase 7); custom/table states code-first |
+| `04 Stok` & `Tindakan Stok`     | Covered                           | Covered                         | Implemented in `InventoryPage` (Phase 3 + Phase 7 CSV); header CSV omitted on sub-page                 |
+| `05 Panen` & `Panen Ke Stok`    | Covered                           | Covered                         | Implemented in `HarvestsPage` (Phase 4 + Phase 7 CSV); header CSV omitted on sub-page                  |
+| `06 Transaksi` & `Struk`        | Covered                           | Covered                         | Implemented in `TransactionsPage` (Phase 5 + Phase 7 CSV); header CSV omitted on sub-page              |
+| `07 Produk Toko` & `Ubah Sandi` | Covered                           | Covered                         | Implemented in `ProductSettingsPage` (Phase 2) & `AuthPage mode="change"` (Phase 1)                    |
 
 ---
 
 ## Tracked UI design debt
 
-### 1. Change Password screen (`/settings/password`)
+### 1. Change Password screen (`/settings/password`) _(Wonder artboards added; layout alignment pending)_
 
-- **Wonder Design gap:** Desktop admin sidebars (`03`–`07 Desktop`) include an `"Ubah Kata Sandi"` action button under `PENGELOLA TOKO`, but no artboards exist for the `/settings/password` screen in Desktop or Mobile (Light or Dark).
-- **Current implementation:** `AuthPage` with `mode="change"` (`apps/web/src/pages/auth-page.tsx`) renders a `max-w-xl` `Card` inside `AdminLayout` containing current/new/confirm password inputs, the Unicode length hint, password visibility toggle, and a `"Kembali ke ringkasan"` link.
-- **Resolution path:** Add `02 Ubah Kata Sandi` Desktop & Mobile (Terang/Gelap) artboards inside the `AdminLayout` workspace frame in Wonder Design, then reconcile spacing/copy if the design differs.
+- **Status:** Wonder Design now includes `07 Ubah Sandi` Desktop & Mobile (Terang/Gelap) artboards, while `AuthPage` with `mode="change"` (`apps/web/src/pages/auth-page.tsx`) renders the Phase 1 `max-w-xl` `Card` inside `AdminLayout`.
+- **Resolution path:** Reconcile spacing/copy against `07 Ubah Sandi` when touching `/settings/password`.
 
-### 2. Mobile `"Aksi Cepat"` ActionSheet & mobile account actions (`Ubah Kata Sandi` / `Keluar`)
+### 2. Mobile `"Aksi Cepat"` `ActionSheet` & mobile account/CSV actions _(Partially resolved in Phase 7)_
 
-- **Wonder Design gap:** Mobile admin artboards (`03`–`07 Mobile`) draw a sticky `"Aksi Cepat"` primary button above the 5-tab bottom bar and hide the desktop sidebar—leaving **no artboard for the opened `"Aksi Cepat"` sheet/drawer** and **no mobile UI placement for `"Ubah Kata Sandi"` or `"Keluar"`**.
-- **Current implementation:** `ActionSheet` (`apps/web/src/components/ui/action-sheet.tsx`) uses a native `<dialog closedby="any">` bottom sheet triggered from `AdminLayout` (`apps/web/src/components/admin-layout.tsx`). To prevent mobile admins from being locked out of account controls, the sheet houses **Pengaturan Produk & Toko**, **Ubah Kata Sandi**, **Keluar**, and upcoming Phase 3–5 quick actions.
-- **Resolution path:** Design the opened `"Aksi Cepat"` mobile bottom sheet artboard (and confirm whether `Ubah Kata Sandi` and `Keluar` belong inside that sheet or in a dedicated mobile header account menu), then update `ActionSheet` when Phase 3–5 quick-entry dialogs ship.
+- **Resolved in Phase 7:** Wonder `03 Aksi Cepat` Desktop & Mobile artboards were added and the `<h2>Unduh CSV</h2>` section (`Transaksi.csv`, `Panen.csv`, `Mutasi-Stok.csv`, closing on download and using `dashboardPeriod` when on `/dashboard`) is now implemented inside `ActionSheet` (`apps/web/src/components/admin-layout.tsx`).
+- **Remaining Wonder Design divergence:**
+  - `ActionSheet` includes mobile account/settings controls (**Koreksi Stok**, **Pengaturan Produk & Toko**, **Ubah Kata Sandi**, **Keluar**) above `Unduh CSV` so mobile admins are never locked out of those actions, whereas `03 Aksi Cepat` lists only the 4 quick operational actions + `Tutup` and puts `Stok siap jual menipis` in a separate card (rendered inline on `DashboardPage` and `InventoryPage` instead).
+  - On operational sub-pages (`/dashboard/transactions`, `/dashboard/inventory`, `/dashboard/harvests`), `ActionSheet`'s `Unduh CSV` downloads unfiltered records (`{}`), whereas each sub-page's own toolbar CSV button applies that page's active filters.
+- **Resolution path:** Decide during final UI polish whether `ActionSheet` should also surface an inline low-stock alert card or move account actions to a dedicated mobile header menu.
 
-### 3. Mobile Reset Password artboards (`02 Atur Ulang` Mobile)
+### 3. Mobile Reset Password artboards (`02 Atur Ulang` Mobile) _(Retired)_
 
-- **Wonder Design gap:** `02 Atur Ulang` (`/reset-password`) only has `Desktop Terang` and `Desktop Gelap` artboards; `390px` `Mobile Terang` and `Mobile Gelap` artboards are absent.
-- **Current implementation:** `AuthPage` with `mode="reset"` (`apps/web/src/pages/auth-page.tsx`) reuses the same responsive mobile top identity bar, back-link row (`ThemeToggle`), and single-column form container established by `02 Masuk Mobile` and `02 Pemulihan Mobile`.
-- **Resolution path:** Add `02 Atur Ulang Mobile Terang` and `02 Atur Ulang Mobile Gelap` artboards in Wonder Design for complete responsive parity.
+- **Status:** Retired — Wonder Design now includes `02 Atur Ulang Mobile Terang` and `02 Atur Ulang Mobile Gelap`, matching `AuthPage` `mode="reset"`.
 
-### 4. Interim Dashboard (`DashboardPage`) placeholder
+### 4. Interim Dashboard (`DashboardPage`) placeholder _(Retired in Phase 7)_
 
-- **Wonder Design gap:** Wonder's `03 Ringkasan` designs the full Phase 7 executive dashboard (period filters, 4 KPI cards, daily cash-inflow chart, `"Unduh CSV"` header button). There is no interim summary state while Phase 7 is still unbuilt.
-- **Current implementation:** `/dashboard` (`apps/web/src/pages/dashboard-page.tsx`) renders a clean 2-card summary (_Stok Siap Jual Saat Ini_ + _Pengaturan & Akses Cepat_) and omits the non-functional `"Unduh CSV"` header button until Phase 7. (`ComingSoonPage` was retired in Phase 5 when `/dashboard/transactions` shipped `TransactionsPage`.)
-- **Resolution path:** Temporary debt—retired when Phase 7 replaces `DashboardPage` with the full Wonder artboard layout.
+- **Status:** Retired. `DashboardPage` (`apps/web/src/pages/dashboard-page.tsx`) now implements the full Wonder `03 Ringkasan` KPI dashboard, auto-bucketed cash-inflow trends, pickup-method breakdown, harvest-vs-restock comparison, and `"Unduh CSV"` controls (`CsvExportMenu` + mobile `ActionSheet`).
 
 ### 5. System, diagnostic & session-guard screens
 
@@ -77,29 +74,38 @@ The `Capstone Project Front-End UI` Wonder file currently contains **39 artboard
   - The opened action dialogs/sheets (**Tambah Stok Jual**, **Catat Ikan Mati** with `avgFishPerKg` estimator, and **Koreksi Stok** with `Target Stok Aktual` vs `Penyesuaian (+/-)` mode toggle and mandatory reconciliation notes) or `409 INSUFFICIENT_INVENTORY` form alerts.
   - Low-stock warning `Alert` banner (`availableWeightKg <= lowStockThresholdKg`) and zero-stock `Rata-rata Aktual` fallback (`— kg/ekor`).
   - Opened reason/date-range filter controls, empty ledger state, and pagination bar.
-  - Note: `04 Stok` shows `"Unduh CSV"` in the header and ledger toolbar; these buttons remain omitted in code until Phase 7 implements the CSV export endpoints.
+  - Note: `"Unduh CSV"` in `04 Stok` is now active in Phase 7 via `GET /api/v1/admin/exports/inventory-movements.csv`.
 - **Current implementation:** Built in `apps/web/src/components/inventory-dialog.tsx` and `apps/web/src/pages/inventory-page.tsx` using `ActionSheet`, `Alert`, `UnitInput`, and `src/index.css` semantic tokens.
-- **Resolution path:** Add modal/dialog, empty/low-stock state, and filter-popover artboards to `04 Stok` in Wonder Design, then enable `"Unduh CSV"` in Phase 7.
+- **Resolution path:** Add modal/dialog, empty/low-stock state, and filter-popover artboards to `04 Stok` in Wonder Design.
 
 ### 8. Phase 4 Harvest edit/delete dialogs & filter/pagination states (`/dashboard/harvests`)
 
 - **Wonder Design gap:** `05 Panen` covers the main desktop/mobile creation form, summary card, and 3-row table/card list, and `05 Panen Ke Stok` covers the pre-filled manual restock card/sheet, but Wonder Design has no artboards for:
   - The **Edit Catatan Panen** and **Hapus Catatan Panen?** `ActionSheet` confirmation dialogs.
   - The opened period-filter popover (`Bulan Ini`, `Semua Tanggal`, `Hari Ini`, `7 Hari Terakhir`, `30 Hari Terakhir`, custom date range), `Lokasi / Kolam` search input, empty-state card, and 20-row pagination bar.
-  - Note: `05 Panen` shows `"Unduh CSV"` in the header and `"CSV"` inside the `Riwayat Panen` card; these buttons remain omitted in code until Phase 7 implements `GET /api/v1/admin/exports/harvests.csv`.
+  - Note: `"CSV"` in `05 Panen` is now active in Phase 7 via `GET /api/v1/admin/exports/harvests.csv`.
   - Note: `Catatan Panen / Sortir` retains `"(opsional)"` in code for input clarity, and `Buka Form Stok Jual` reuses Phase 3's `InventoryDialog` `ActionSheet` with back-navigation to `/dashboard/harvests` on cancel.
 - **Current implementation:** Built in `apps/web/src/components/harvest-dialogs.tsx`, `apps/web/src/pages/harvests-page.tsx`, and `apps/web/src/components/date-range-popover.tsx` using `ActionSheet`, `Alert`, `UnitInput`, native `popover="auto"`, and `src/index.css` tokens.
-- **Resolution path:** Add edit/delete `ActionSheet` and filter-popover/empty-state artboards to `05 Panen` in Wonder Design, then enable CSV export buttons in Phase 7.
+- **Resolution path:** Add edit/delete `ActionSheet` and filter-popover/empty-state artboards to `05 Panen` in Wonder Design.
 
 ### 9. Phase 5 Transactions UI differences, inline stock alert & conflict flows (`/dashboard/transactions`)
 
 - **Wonder Design gap & intentional divergences:** `06 Transaksi` and `06 Struk Dan Pembatalan` cover the main creation form, table/cards, WA receipt preview, and void confirmation sheet, with the following differences and code-only states:
   - **Intentional divergence — voided rows hide `"Salin Struk WA"`:** `06 Transaksi` draws a `"Salin Struk"` action button on voided rows, whereas `TransactionsPage` intentionally hides `"Salin Struk WA"` once `status === 'voided'` (showing `"Stok dipulihkan"` and `voidReason` instead) to prevent copying invalidated receipts.
   - **Added summary card:** `TransactionsPage` keeps a `Total Kas Masuk Selesai` period summary card (`ekor • kg`, `completedCount`) above filters, following `05 Panen`'s pattern (not drawn separately on `06 Transaksi`).
-  - **Deferred CSV exports:** `"Unduh CSV"` / `"CSV"` buttons in `06 Transaksi` remain omitted in code until Phase 7 implements `GET /api/v1/admin/exports/transactions.csv`.
+  - **Enabled CSV exports:** `"Unduh CSV"` in `06 Transaksi` is now active in Phase 7 via `GET /api/v1/admin/exports/transactions.csv`.
   - **Code-first error & edge states:** Inline stock-exceeded `Alert` with one-tap **Tambah Stok** and **Koreksi Stok** opening Phase 3's `InventoryDialog` modal without clearing entered fields, `VoidTransactionDialog` `409 ALREADY_VOIDED` conflict refresh state, `WhatsappReceiptDialog` manual-copy fallback warning (plus omitting `createdAt` WIB time when `transactionDate` differs from `createdAt`'s Jakarta calendar date), `<fieldset>`/`<legend>` pickup radios, filter/empty states, and pagination.
 - **Current implementation:** Built in `apps/web/src/components/transaction-form.tsx`, `apps/web/src/components/transaction-dialogs.tsx`, and `apps/web/src/pages/transactions-page.tsx`.
-- **Resolution path:** Reconcile `06 Transaksi` (hide `"Salin Struk"` on voided rows, add summary card and inline insufficient-stock/void-conflict states), then enable CSV exports in Phase 7.
+- **Resolution path:** Reconcile `06 Transaksi` (hide `"Salin Struk"` on voided rows, add summary card and inline insufficient-stock/void-conflict states).
+
+### 10. Phase 7 Dashboard custom range, interactive chart states & sub-page header CSV placement (`/dashboard`, `AdminLayout`)
+
+- **Intentional divergence — desktop header `"Unduh CSV"` scoped to `/dashboard`:** Wonder `04 Stok`, `05 Panen`, and `06 Transaksi` desktop artboards draw an `"Unduh CSV"` button in the top-right header alongside the module toolbar button. By product decision, `AdminLayout` renders `CsvExportMenu` in the top-right desktop header **only on `/dashboard`**, while `/dashboard/inventory`, `/dashboard/harvests`, and `/dashboard/transactions` expose contextual CSV download buttons in their filter toolbars (passing active page filters), and mobile `/dashboard` omits a duplicate header/title CSV button (keeping it in `"Aksi Cepat"` `ActionSheet` per Wonder `03`).
+- **Code-first Dashboard states (`DashboardPage` & `CashInflowTrendCard`):** Wonder `03 Ringkasan` depicts the steady 7-day state and does not specify:
+  - The opened `Kustom` date-range picker `Card` (`Dari Tanggal` / `Sampai Tanggal` + validation error).
+  - The loading spinner card, fetch-error retry `Alert`, or low-stock warning `Alert` banner on `/dashboard`.
+  - Interactive focusable `<button>` bar selection, `aria-live="polite"` bucket readout (for `> 7` bars or keyboard/touch inspection), and the `sr-only` semantic `<table>` inside `CashInflowTrendCard` (`apps/web/src/components/dashboard-charts.tsx`).
+- **Resolution path:** Update `04`–`06` desktop Wonder artboards to remove the duplicate top-right header `"Unduh CSV"` button (or document the `Kustom` date card and chart empty/error states in `03 Ringkasan`).
 
 ---
 
@@ -119,6 +125,12 @@ The `Capstone Project Front-End UI` Wonder file currently contains **39 artboard
 - **Gap:** Migration `1795132800005_transactions.ts` adds `inventory_movements_transaction_id_fkey` with `NOT VALID` so pre-existing unlinked `sale`/`void_reversal` rows in local development databases remain preserved without blocking migration `up`/`down`, while all new inserts and updates are still validated against `transactions(id)`.
 - **Impact:** Pre-existing orphaned rows (created before Phase 5's `transactions` table and `down()` guard existed) remain unvalidated against `transactions`, so `pg_constraint.convalidated` stays `false` until those legacy rows are reconciled.
 - **Resolution path:** On fresh staging/production databases (or after backfilling/cleaning legacy dev ledger rows), run `ALTER TABLE inventory_movements VALIDATE CONSTRAINT inventory_movements_transaction_id_fkey;` as a follow-up operational step.
+
+### 3. Dedicated export pool & idle timeout for long-lived CSV cursor streams (`apps/api`)
+
+- **Gap:** `streamPgCursor` (`apps/api/src/db/pool.ts`) checks out a client from the shared application `Pool` (`max: 10`) inside a `BEGIN READ ONLY` transaction for the full duration of a streamed CSV download (`/api/v1/admin/exports/*.csv`).
+- **Impact:** While normal `drain` backpressure and `req.on('close')` / `res.on('close')` cleanup release connections promptly when clients finish or disconnect, many concurrent slow-network downloads on large datasets could saturate the shared 10-connection pool and delay interactive API queries.
+- **Resolution path:** Add a per-transaction `SET LOCAL statement_timeout` / idle-in-transaction timeout or isolate CSV export streams onto a dedicated read-only pool (or read replica) as dataset sizes and concurrency grow.
 
 ---
 

@@ -2,6 +2,8 @@ import Joi from 'joi';
 
 export const MAX_WEIGHT_KG = 99999999.99;
 export const MAX_FISH_COUNT = 2147483647;
+export const MIN_DASHBOARD_DATE = '1970-01-01';
+export const MAX_DASHBOARD_SPAN_DAYS = 1827;
 
 const JAKARTA_YMD_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',
@@ -33,6 +35,8 @@ export const sharedValidationMessages = {
     '{{#label}} harus menggunakan format tanggal YYYY-MM-DD yang valid.',
   'date.future': '{{#label}} tidak boleh melebihi hari ini.',
   'date.range': 'Tanggal mulai tidak boleh melebihi tanggal akhir.',
+  'date.tooEarly': `{{#label}} tidak boleh sebelum ${MIN_DASHBOARD_DATE}.`,
+  'date.maxSpan': `Rentang tanggal dasbor maksimal ${MAX_DASHBOARD_SPAN_DAYS} hari (5 tahun).`,
 };
 
 export function validateMaxTwoDecimals(
@@ -79,4 +83,28 @@ export function validatePastOrTodayJakartaDate(
     return helpers.error('date.future');
   }
   return value;
+}
+
+export function validateDateRange<
+  T extends { dateFrom?: string; dateTo?: string },
+>(value: T, helpers: Joi.CustomHelpers): T | Joi.ErrorReport {
+  if (value.dateFrom && value.dateTo && value.dateFrom > value.dateTo) {
+    return helpers.error('date.range');
+  }
+  return value;
+}
+
+export function diffCalendarDaysInclusive(
+  dateFrom: string,
+  dateTo: string,
+): number {
+  const [fy, fm, fd] = dateFrom.split('-').map(Number);
+  const [ty, tm, td] = dateTo.split('-').map(Number);
+  const fromDt = new Date(0);
+  fromDt.setUTCFullYear(fy!, fm! - 1, fd!);
+  fromDt.setUTCHours(0, 0, 0, 0);
+  const toDt = new Date(0);
+  toDt.setUTCFullYear(ty!, tm! - 1, td!);
+  toDt.setUTCHours(0, 0, 0, 0);
+  return Math.round((toDt.getTime() - fromDt.getTime()) / 86_400_000) + 1;
 }

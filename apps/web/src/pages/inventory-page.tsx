@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Download,
   Fish,
   Info,
   LoaderCircle,
@@ -37,6 +38,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAdminProduct } from '@/hooks/use-admin-product';
+import { useCsvExport } from '@/hooks/use-csv-export';
 import {
   formatActualAverage,
   formatDateRangeLabel,
@@ -114,6 +116,7 @@ export function InventoryPage() {
   const [localDialogMode, setLocalDialogMode] =
     useState<ManualMovementReason | null>(null);
   const [dialogSessionKey, setDialogSessionKey] = useState(0);
+  const { downloading: exportingCsv, exportCsv } = useCsvExport();
   const ledgerController = useRef<AbortController | null>(null);
 
   const returnTo =
@@ -417,7 +420,7 @@ export function InventoryPage() {
           Riwayat Mutasi Stok
         </h2>
 
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="relative">
             <label htmlFor="filter-reason" className="sr-only">
               Filter alasan mutasi
@@ -460,6 +463,27 @@ export function InventoryPage() {
               setPage(1);
             }}
           />
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exportingCsv !== null}
+            onClick={() => {
+              void exportCsv('inventory-movements', {
+                ...(reasonFilter ? { reason: reasonFilter } : {}),
+                ...(dateFrom ? { dateFrom } : {}),
+                ...(dateTo ? { dateTo } : {}),
+              });
+            }}
+            className="w-full justify-center"
+          >
+            {exportingCsv === 'inventory-movements' ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Download aria-hidden="true" />
+            )}
+            Unduh CSV
+          </Button>
         </div>
 
         {ledgerLoading ? (

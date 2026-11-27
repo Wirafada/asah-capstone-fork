@@ -1,6 +1,10 @@
-export function formatRupiah(amount: number): string {
+export function formatRupiahDigits(amount: number): string {
   const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
-  return `Rp ${safe.toLocaleString('id-ID')}`;
+  return safe.toLocaleString('id-ID');
+}
+
+export function formatRupiah(amount: number): string {
+  return `Rp ${formatRupiahDigits(amount)}`;
 }
 
 export function formatKg(weightKg: number): string {

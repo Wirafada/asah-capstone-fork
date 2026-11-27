@@ -5,6 +5,7 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleAlert,
+  Download,
   Info,
   LoaderCircle,
   Plus,
@@ -43,6 +44,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAdminProduct } from '@/hooks/use-admin-product';
+import { useCsvExport } from '@/hooks/use-csv-export';
 import {
   buildWhatsappTransactionReceipt,
   formatCalendarDate,
@@ -216,6 +218,7 @@ export function TransactionsPage() {
   const [stockDialogMode, setStockDialogMode] =
     useState<ManualMovementReason | null>(null);
   const [stockDialogKey, setStockDialogKey] = useState(0);
+  const { downloading: exportingCsv, exportCsv } = useCsvExport();
 
   const dateInputRef = useRef<HTMLInputElement>(null);
   const formHandleRef = useRef<TransactionFormHandle>(null);
@@ -435,7 +438,7 @@ export function TransactionsPage() {
           </p>
         </Card>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <DateRangePopover
             id="transaction-date-range-popover"
             triggerLabel={triggerLabel}
@@ -511,6 +514,28 @@ export function TransactionsPage() {
               aria-hidden="true"
             />
           </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            disabled={exportingCsv !== null}
+            onClick={() => {
+              void exportCsv('transactions', {
+                ...(dateFrom ? { dateFrom } : {}),
+                ...(dateTo ? { dateTo } : {}),
+                ...(pickupFilter ? { pickupMethod: pickupFilter } : {}),
+                ...(statusFilter ? { status: statusFilter } : {}),
+              });
+            }}
+            className="w-full justify-center"
+          >
+            {exportingCsv === 'transactions' ? (
+              <LoaderCircle className="animate-spin" aria-hidden="true" />
+            ) : (
+              <Download aria-hidden="true" />
+            )}
+            Unduh CSV
+          </Button>
         </div>
 
         {listLoading ? (

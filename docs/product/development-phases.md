@@ -15,7 +15,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 | Phase 4 | Pond harvest operational notes & manual restock shortcut    | Completed | Phase 3    | Phase 5, Phase 6         |
 | Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Completed | Phase 3    | Phase 4, Phase 6         |
 | Phase 6 | Public customer storefront & WhatsApp order builder         | Planned   | Phase 3    | Phase 4, Phase 5         |
-| Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Planned   | Phases 4–6 | —                        |
+| Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Completed | Phases 4–5 | Phase 6 (independent)    |
 
 ```mermaid
 flowchart LR
@@ -342,36 +342,36 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 ---
 
-### Phase 7 — Aquaculture & business KPI dashboard, CSV exports & launch polish
+### Phase 7 — Aquaculture & business KPI dashboard, CSV exports & launch polish _(Completed)_
 
 **Goal:** Transform `/dashboard` from a blank landing shell into an executive decision center for the farm owner, add one-click CSV bookkeeping exports for Excel/Google Sheets, and run full launch verification.
 
 #### Backend API
 
-- [ ] `GET /api/v1/admin/dashboard/summary?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` _(Admin)_ — returns aggregated metrics in one fast query set:
+- [x] `GET /api/v1/admin/dashboard/summary?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` _(Admin)_ — validates `>= 1970-01-01`, `<= today` (`Asia/Jakarta`), `dateFrom <= dateTo`, and max span `1827` days (5 years); returns aggregated metrics in 3 single-scan queries:
   - **Current Stock Snapshot**: `availableWeightKg`, `availableFishCount`, `lowStockThresholdKg`, `isLowStock`.
-  - **Sales KPIs** (`status = 'completed'` in range): `totalCashInflowIdr`, `totalSoldWeightKg`, `totalSoldFishCount`, `transactionCount`, `avgRealizedPricePerKgIdr`, breakdown by `pickupMethod`, and daily sales series for charting.
+  - **Sales KPIs** (`status = 'completed'` in range): `totalCashInflowIdr`, `totalSoldWeightKg`, `totalSoldFishCount`, `completedCount`, `avgRealizedPricePerKgIdr`, breakdown by `pickupMethod`, and auto-bucketed (`day`/`week`/`month`) `cashInflowSeries` (`transactionCount` per bucket) for charting.
   - **Aquaculture Mortality Insight** (`reason = 'mortality'` in range): `mortalityFishCount`, `mortalityWeightKg`, and `estimatedMortalityLossIdr` (`mortalityWeightKg × current pricePerKgIdr`).
   - **Pond Harvest vs. Restock Summary** (in range): `harvestedWeightKg`, `harvestedFishCount` vs. `restockedWeightKg`, `restockedFishCount`.
-- [ ] CSV Export endpoints (or streamed `text/csv; charset=utf-8` with UTF-8 BOM `\uFEFF` so Microsoft Excel opens Indonesian columns cleanly):
-  - `GET /api/v1/admin/exports/transactions.csv?dateFrom=...&dateTo=...`
-  - `GET /api/v1/admin/exports/harvests.csv?dateFrom=...&dateTo=...`
-  - `GET /api/v1/admin/exports/inventory-movements.csv?dateFrom=...&dateTo=...`
+- [x] CSV Export endpoints (streamed `text/csv; charset=utf-8` via PostgreSQL `NO SCROLL CURSOR` batches + UTF-8 BOM `\uFEFF` + `X-Content-Type-Options: nosniff` so Microsoft Excel opens Indonesian columns cleanly):
+  - `GET /api/v1/admin/exports/transactions.csv?dateFrom=...&dateTo=...&pickupMethod=...&status=...`
+  - `GET /api/v1/admin/exports/harvests.csv?dateFrom=...&dateTo=...&pondLocation=...`
+  - `GET /api/v1/admin/exports/inventory-movements.csv?reason=...&dateFrom=...&dateTo=...`
 
 #### Frontend Web
 
-- [ ] Upgrade `/dashboard` (**Ringkasan Bisnis & Kolam**):
-  - Date range selector (`Hari Ini`, `7 Hari Terakhir`, `30 Hari Terakhir`, `Bulan Ini`, `Kustom`).
-  - Top **Pond-Side Quick Action Bar**: `+ Catat Transaksi`, `+ Tambah Stok`, `+ Catat Panen`, `+ Catat Kematian`.
-  - KPI Cards: **Total Kas Masuk (`Rp`)**, **Ikan Terjual (`kg` & `ekor`)**, **Stok Siap Jual Saat Ini**, **Kematian Ikan & Estimasi Kerugian (`Rp`)**, and **Total Panen Kolam (`kg`)**.
-  - Clean lightweight SVG/CSS bar trend of daily cash inflow & pickup method distribution (avoiding bloated chart bundles unless needed).
-  - **Unduh Laporan CSV** dropdown on Dashboard and on each module table.
+- [x] Upgrade `/dashboard` (**Ringkasan usaha**):
+  - Date range selector (`Hari Ini`, `7 Hari`, `30 Hari`, `Bulan Ini`, `Kustom`).
+  - **Pond-Side Quick Action Bar**: `+ Catat Transaksi`, `+ Tambah Stok Jual`, `Catat Panen`, `Catat Ikan Mati`.
+  - KPI Cards: **Total Kas Masuk (`Rp`)**, **Ikan Terjual (`kg` & `ekor`)**, **Stok Siap Jual Saat Ini**, **Kematian Ikan (Kerugian)**, and **Panen vs Stok Masuk (`kg`)**.
+  - Accessible interactive `<button>` bar trend of cash inflow (with `aria-live="polite"` readout + `sr-only` data table) & pickup method distribution.
+  - **Unduh CSV** popover on the desktop `/dashboard` header (`CsvExportMenu` using shared `usePopover` with focus restoration) and inside the mobile `Aksi Cepat` sheet (`AdminLayout`), plus contextual CSV buttons on `/dashboard/transactions`, `/dashboard/inventory`, and `/dashboard/harvests`.
 
 #### Verification
 
-- [ ] API & DB tests verifying KPI math accuracy (confirming `voided` transactions are excluded from revenue and mortality loss matches movement logs).
-- [ ] CSV export tests verifying headers, UTF-8 BOM, CSV formula-injection escaping (prefixing leading `=`, `+`, `-`, `@` in free-text notes with `'`), and date filtering.
-- [ ] Full suite pass: `npm run check` and `npm run test:db`, plus mobile viewport (`375px`) walkthrough.
+- [x] API & DB tests verifying KPI math accuracy (confirming `voided` transactions are excluded from revenue, mortality loss matches movement logs, and future/oversized ranges are rejected cleanly).
+- [x] CSV export tests verifying cursor streaming across batches, headers (`X-Content-Type-Options: nosniff`), UTF-8 BOM, CSV formula-injection escaping (prefixing leading `=`, `+`, `-`, `@`, `\t`, `\r`, including after `\n`, in free-text cells with `'`), and filter parity.
+- [x] Full suite pass: `npm run check` and `npm run test:db`.
 
 ---
 
@@ -462,5 +462,6 @@ Terima kasih atas pembelian Anda.
 - [Sellable inventory ledger](../features/inventory.md) — Phase 3 ledger schema, concurrency locking, and stock adjustment UI
 - [Pond harvest operational notes](../features/harvests.md) — Phase 4 standalone harvest logs and restock shortcut
 - [Sales transactions](../features/transactions.md) — Phase 5 atomic sales, void reversal, and WhatsApp receipt UI
+- [KPI dashboard & CSV exports](../features/dashboard.md) — Phase 7 executive KPI summary, streamed CSV exports, and module relations
 - [Front-End UI tech debt](../tech-debt.md) — UI surfaces not yet covered by Wonder Design
 - [Documentation hub](../README.md) — Entry point for all project docs

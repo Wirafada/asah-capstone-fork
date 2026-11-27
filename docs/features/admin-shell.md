@@ -4,14 +4,15 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 
 ## Key files
 
-| File                                          | Responsibility                                                                                                                         |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/src/app.tsx`                        | Route hierarchy, `AuthGuard` nesting, `React.lazy` code splitting, and `RouteFallback`                                                 |
-| `apps/web/src/components/admin-layout.tsx`    | Desktop sidebar/header, mobile header/bottom nav, live stock badge, logout, and `ActionSheet`                                          |
-| `apps/web/src/hooks/use-admin-product.ts`     | `AdminProductContext` and `useAdminProduct()` hook shared across admin screens                                                         |
-| `apps/web/src/components/ui/action-sheet.tsx` | Accessible native `<dialog>` bottom sheet / modal for mobile `"Aksi Cepat"`                                                            |
-| `apps/web/src/pages/dashboard-page.tsx`       | Interim `/dashboard` overview with live sellable stock snapshot and quick links (Inventory, Harvests, Transactions, Product, Password) |
-| `apps/web/src/pages/transactions-page.tsx`    | Phase 5 `/dashboard/transactions` page replacing the temporary `ComingSoonPage` placeholder                                            |
+| File                                          | Responsibility                                                                                                                  |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/src/app.tsx`                        | Route hierarchy, `AuthGuard` nesting, `React.lazy` code splitting, and `RouteFallback`                                          |
+| `apps/web/src/components/admin-layout.tsx`    | Desktop sidebar/header (`CsvExportMenu` on `/dashboard`), mobile header/bottom nav, live stock badge, logout, and `ActionSheet` |
+| `apps/web/src/components/csv-export-menu.tsx` | Right-aligned `Unduh CSV` popover on desktop `/dashboard` using `usePopover` and `useCsvExport`                                 |
+| `apps/web/src/hooks/use-admin-product.ts`     | `AdminProductContext` (`product` + `dashboardPeriod`) and `useAdminProduct()` hook shared across admin screens                  |
+| `apps/web/src/components/ui/action-sheet.tsx` | Accessible native `<dialog>` bottom sheet / modal for mobile `"Aksi Cepat"`                                                     |
+| `apps/web/src/pages/dashboard-page.tsx`       | Phase 7 `/dashboard` KPI hub (`Ringkasan usaha`) with period filters, charts, and quick actions                                 |
+| `apps/web/src/pages/transactions-page.tsx`    | Phase 5 `/dashboard/transactions` page replacing the temporary `ComingSoonPage` placeholder                                     |
 
 ---
 
@@ -37,10 +38,11 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 
 ## Shared product & stock context (`AdminProductContext`)
 
-`AdminLayout` fetches `GET /api/v1/admin/product` once on mount (with `AbortController` cleanup) and exposes a memoized `{ product, loading, error, reload, setProduct }` context value via `useAdminProduct()`:
+`AdminLayout` fetches `GET /api/v1/admin/product` once on mount (with `AbortController` cleanup) and exposes a memoized `{ product, loading, error, reload, setProduct, dashboardPeriod, setDashboardPeriod }` context value via `useAdminProduct()`:
 
 - **Header live stock pill:** Both desktop (`h-20` top bar) and mobile sticky headers render `● X,XX kg • Y ekor` in `JetBrains Mono`, switching badge styling between `masuk` (emerald when `availableWeightKg > 0`) and `neutral` (`0,00 kg` or loading).
 - **Zero stale reads after edits:** When [ProductSettingsPage](product-settings.md) updates settings—or when [InventoryPage](inventory.md) and [TransactionsPage](transactions.md) mutate stock—calling `setProduct(updated)` or `reload()` updates the shell header and child pages simultaneously.
+- **Dashboard period export sync:** [DashboardPage](dashboard.md) publishes its active `{ dateFrom, dateTo }` range into `dashboardPeriod` so both the desktop header `CsvExportMenu` (rendered on `/dashboard`) and the mobile `ActionSheet` export section filter downloads by the active dashboard period.
 
 ---
 
@@ -49,7 +51,7 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 ### Desktop (`md:` and up)
 
 - **Collapsible `260px` sidebar:** Contains brand identity (`Usaha Gurame • Area Admin`), 5 primary `NavLink` items (`min-h-12`), and bottom account actions (`Ubah Kata Sandi`, `Keluar`). Toggled via the header's `PanelLeft` icon button (`aria-expanded`).
-- **Sticky top header:** Displays the active route title, live stock badge, and [ThemeToggle](design-system.md).
+- **Sticky top header:** Displays the active route title, live stock badge, [ThemeToggle](design-system.md), and on `/dashboard` the right-aligned `CsvExportMenu` (`Unduh CSV`).
 
 ### Mobile (`< md`, 390px Pond-Side view)
 
@@ -68,13 +70,14 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 - Opens as a true top-layer modal via `dialog.showModal()`, providing native Escape-key dismissal, focus trapping, and inert background behavior.
 - Uses HTML `<dialog closedby="any">` for native backdrop light-dismiss, paired with a `pointerdown` + `pointerup` bounding-box fallback for browsers where `HTMLDialogElement.prototype.closedBy` is not yet supported. Passing `dismissible={false}` switches to `closedby="none"`, prevents `cancel` events, and disables the close button while async form submissions are in flight.
 - Prevents background page scroll chaining via `dialog:modal { overscroll-behavior: contain; }` in `src/index.css`.
-- Houses direct Phase 3–5 quick actions (**Catat Transaksi** linking to `/dashboard/transactions?action=create`, **Tambah Stok Jual**, **Catat Ikan Mati** — disabled whenever `availableWeightKg <= 0 || availableFishCount <= 0` — **Koreksi Stok** linking to `/dashboard/inventory?action=...`, and **Catat Panen Kolam** linking to `/dashboard/harvests?action=create`), navigation to **Pengaturan Produk & Toko**, and mobile account controls (**Ubah Kata Sandi** and **Keluar**, which are hidden when the desktop sidebar collapses on mobile).
+- Houses direct Phase 3–5 quick actions (**Catat Transaksi** linking to `/dashboard/transactions?action=create`, **Tambah Stok Jual**, **Catat Ikan Mati** — disabled whenever `availableWeightKg <= 0 || availableFishCount <= 0` — **Koreksi Stok** linking to `/dashboard/inventory?action=...`, and **Catat Panen Kolam** linking to `/dashboard/harvests?action=create`), navigation to **Pengaturan Produk & Toko**, mobile account controls (**Ubah Kata Sandi** and **Keluar**, which are hidden when the desktop sidebar collapses on mobile), and the Phase 7 `<h2>Unduh CSV</h2>` section (`Transaksi.csv`, `Panen.csv`, `Mutasi-Stok.csv`, closing the sheet upon successful download).
 
-> **Design note:** Several views in this shell (`ActionSheet`, Phase 2 `DashboardPage`, and `/settings/password`) were built in code without dedicated Wonder Design artboards. See [Technical debt](../tech-debt.md) for details.
+> **Design note:** Several views and states in this shell (`ActionSheet`, `/settings/password`, and header CSV placement across sub-pages) diverge from or extend Wonder Design artboards. See [Technical debt](../tech-debt.md) for details.
 
 ---
 
 - [Documentation hub](../README.md)
+- [KPI dashboard & CSV exports](dashboard.md)
 - [Product & store settings](product-settings.md)
 - [Sales transactions](transactions.md)
 - [Design system & theming](design-system.md)

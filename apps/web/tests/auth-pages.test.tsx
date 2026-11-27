@@ -46,6 +46,66 @@ vi.mock('../src/api/product', async (original) => ({
     updatedAt: '2026-11-24T12:00:00.000Z',
   }),
 }));
+vi.mock('../src/api/dashboard', async (original) => ({
+  ...(await original<typeof import('../src/api/dashboard')>()),
+  fetchDashboardSummary: vi.fn().mockResolvedValue({
+    period: {
+      dateFrom: '2026-11-18',
+      dateTo: '2026-11-24',
+      seriesGranularity: 'day',
+    },
+    stockSnapshot: {
+      availableWeightKg: 26.9,
+      availableFishCount: 73,
+      lowStockThresholdKg: 10,
+      isLowStock: false,
+      currentPricePerKgIdr: 45000,
+    },
+    sales: {
+      completedCount: 0,
+      totalCashInflowIdr: 0,
+      totalSoldWeightKg: 0,
+      totalSoldFishCount: 0,
+      avgRealizedPricePerKgIdr: 0,
+      pickupBreakdown: [
+        {
+          pickupMethod: 'pickup_at_store',
+          count: 0,
+          percentage: 0,
+          weightKg: 0,
+          cashInflowIdr: 0,
+        },
+        {
+          pickupMethod: 'cod',
+          count: 0,
+          percentage: 0,
+          weightKg: 0,
+          cashInflowIdr: 0,
+        },
+        {
+          pickupMethod: 'deliver',
+          count: 0,
+          percentage: 0,
+          weightKg: 0,
+          cashInflowIdr: 0,
+        },
+      ],
+      cashInflowSeries: [],
+    },
+    mortality: {
+      eventCount: 0,
+      mortalityWeightKg: 0,
+      mortalityFishCount: 0,
+      estimatedMortalityLossIdr: 0,
+    },
+    harvestVsRestock: {
+      harvestedWeightKg: 0,
+      harvestedFishCount: 0,
+      restockedWeightKg: 0,
+      restockedFishCount: 0,
+    },
+  }),
+}));
 const admin = {
   id: 'admin',
   name: 'Admin',
@@ -98,7 +158,7 @@ describe('authentication routes and forms', () => {
     session.user = admin;
     open('/login');
     expect(
-      await screen.findByRole('heading', { name: 'Ringkasan' }),
+      await screen.findByRole('heading', { name: 'Ringkasan usaha' }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('link', { name: 'Ubah Kata Sandi' }),
@@ -130,7 +190,7 @@ describe('authentication routes and forms', () => {
     );
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
     expect(
-      await screen.findByRole('heading', { name: 'Ringkasan' }),
+      await screen.findByRole('heading', { name: 'Ringkasan usaha' }),
     ).toBeInTheDocument();
     expect(signIn).toHaveBeenCalledWith(admin.email, 'a long test password');
   });

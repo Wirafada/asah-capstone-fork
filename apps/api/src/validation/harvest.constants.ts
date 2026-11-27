@@ -1,0 +1,1 @@
+export const MAX_POND_LOCATION_LENGTH = 120;

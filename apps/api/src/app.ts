@@ -11,10 +11,22 @@ export function createApp(
   inventoryRouter?: Router,
   harvestRouter?: Router,
   transactionRouter?: Router,
+  dashboardRouter?: Router,
+  exportRouter?: Router,
 ) {
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors({ origin: config.CLIENT_ORIGIN, credentials: true }));
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    next();
+  });
+  app.use(
+    cors({
+      origin: config.CLIENT_ORIGIN,
+      credentials: true,
+      exposedHeaders: ['Content-Disposition'],
+    }),
+  );
   app.use(express.json({ limit: '1mb' }));
   if (authRouter) app.use('/api/v1/auth', authRouter);
   if (productRouters) {
@@ -29,6 +41,12 @@ export function createApp(
   }
   if (transactionRouter) {
     app.use('/api/v1/admin/transactions', transactionRouter);
+  }
+  if (dashboardRouter) {
+    app.use('/api/v1/admin/dashboard', dashboardRouter);
+  }
+  if (exportRouter) {
+    app.use('/api/v1/admin/exports', exportRouter);
   }
   app.use('/api/v1', apiRouter);
   app.use(notFound);

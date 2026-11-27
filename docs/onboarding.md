@@ -69,23 +69,23 @@ apps/
   api/                        Express 5 + PostgreSQL backend (@fullstack/api)
     src/
       config/                 Joi environment schemas (env.ts, auth-env.ts)
-      controllers/            HTTP request/response handlers
-      db/                     pg Pool, migration runner, and versioned SQL/TS migrations
+      controllers/            HTTP request/response handlers (auth, product, inventory, harvest, transaction, dashboard, export, health)
+      db/                     pg Pool, transaction/streamPgCursor helpers, migration runner, and versioned SQL/TS migrations
       middleware/             error-handler, rate-limit, admin-auth (Bearer + CSRF), and admin-router (createAdminRouter)
-      repositories/           Parameterized SQL queries and DB-to-domain row mappers
+      repositories/           Parameterized SQL queries, cursor export streams, and DB-to-domain row mappers
       routes/                 Express routers mounted under /api/v1
       scripts/                Explicit CLI entry points (migrate, seed-admin, seed-product)
-      services/               Business rules, Argon2id hashing, JOSE JWTs, SMTP, seeders
-      validation/             Reusable Joi request schemas, field normalizers, and shared validators (common.ts)
-      app.ts                  Express app factory without binding a port (used by Supertest)
+      services/               Business rules, Argon2id hashing, JOSE JWTs, SMTP, CSV escaping/streaming, seeders
+      validation/             Reusable Joi request schemas, field normalizers, domain constants, and shared validators (common.ts)
+      app.ts                  Express app factory without binding a port (CORS + X-Content-Type-Options: nosniff; used by Supertest)
       server.ts               Env validation, HTTP listener, session cleanup timer, shutdown
     tests/                    HTTP/unit tests (*.test.ts) and real PostgreSQL tests (tests/db/)
   web/                        React 19 + Vite + Tailwind CSS v4 frontend (@fullstack/web)
     src/
-      api/                    Axios clients (apiClient, authTransport), shared error.ts, product, inventory, harvest, transaction
+      api/                    Axios clients (apiClient, authTransport), shared error.ts, product, inventory, harvest, transaction, dashboard, exports
       assets/                 Bundled fallback & hero images (gurame-fallback.jpg, pond-hero.jpg)
-      components/             AuthGuard, AdminLayout, DateRangePopover, HarvestDialogs, InventoryDialog, TransactionForm, TransactionDialogs, ThemeToggle, ui/
-      hooks/                  Session, health, and AdminProductContext hooks
+      components/             AuthGuard, AdminLayout, CsvExportMenu, DashboardCharts, DateRangePopover, HarvestDialogs, InventoryDialog, TransactionForm, TransactionDialogs, ThemeToggle, ui/
+      hooks/                  Session, health, AdminProductContext, useCsvExport, and usePopover hooks
       lib/                    Rupiah/kg/decimal/date/WhatsApp formatters, validators, color-scheme store, class merge
       pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, Inventory, Harvests, Transactions)
       app.tsx                 BrowserRouter route tree, lazy boundaries, and Sonner Toaster
@@ -107,9 +107,9 @@ tooling/
 
 ### Adding an API feature (`@fullstack/api`)
 
-1. **Database migration (if needed):** Create a versioned TypeScript migration via `npm run db:migrate:create -- <name>` under `apps/api/src/db/migrations`. Enforce invariants with PostgreSQL `CHECK` constraints (non-negative stock, positive Rupiah `bigint`). Note that `pg` returns `BIGINT` and `NUMERIC` columns as strings—parse them through explicit helpers (`parseSafeRupiah`, `parseNumericKg` in `repositories/product.repository.ts`).
-2. **Validation (`validation/`):** Define Joi schemas and apply `validate({ body, query, params })` only for the request parts used. Reuse shared domain limits and validators from `validation/common.ts` (`MAX_WEIGHT_KG`, `MAX_FISH_COUNT`, `validateMaxTwoDecimals`, `parseCalendarDate`, `getTodayJakartaYmd`, `validatePastOrTodayJakartaDate`, `sharedValidationMessages`). Joi conversion and defaults are enabled, `abortEarly` is disabled, and unknown object keys are rejected by default.
-3. **Read validated inputs (`controllers/`):** Read converted inputs from `res.locals.validated` (never mutate Express 5's read-only `req.query` getter). Express 5 forwards rejected async handlers automatically to `errorHandler`; throw `HttpError(status, code, indonesianMessage, details?, meta?)` for expected client/conflict errors.
+1. **Database migration (if needed):** Create a versioned TypeScript migration via `npm run db:migrate:create -- <name>` under `apps/api/src/db/migrations`. Enforce invariants with PostgreSQL `CHECK` constraints (non-negative stock, positive Rupiah `bigint`). Note that `pg` returns `BIGINT` and `NUMERIC` columns as strings—parse them through explicit helpers (`parseSafeRupiah`, `parseNumericKg` in `repositories/product.repository.ts`). For large/export queries, use `streamPgCursor` (`src/db/pool.ts`) to stream batches via a `BEGIN READ ONLY` PostgreSQL cursor instead of buffering full tables in memory.
+2. **Validation (`validation/`):** Define Joi schemas and apply `validate({ body, query, params })` only for the request parts used. Reuse shared domain limits and validators from `validation/common.ts` (`MAX_WEIGHT_KG`, `MAX_FISH_COUNT`, `MIN_DASHBOARD_DATE`, `MAX_DASHBOARD_SPAN_DAYS`, `validateMaxTwoDecimals`, `parseCalendarDate`, `getTodayJakartaYmd`, `validatePastOrTodayJakartaDate`, `validateDateRange`, `diffCalendarDaysInclusive`, `sharedValidationMessages`) and domain constants such as `MAX_POND_LOCATION_LENGTH` (`validation/harvest.constants.ts`). Joi conversion and defaults are enabled, `abortEarly` is disabled, and unknown object keys are rejected by default.
+3. **Read validated inputs (`controllers/`):** Read converted inputs from `res.locals.validated` (never mutate Express 5's read-only `req.query` getter). Express 5 forwards rejected async handlers automatically to `errorHandler`; throw `HttpError(status, code, indonesianMessage, details?, meta?)` for expected client/conflict errors. File/CSV downloads set `X-Content-Type-Options: nosniff` (applied globally in `app.ts` and explicitly on export streams), sanitize `Content-Disposition` filenames, and handle `drain` backpressure plus early client close.
 4. **Protect admin routes (`middleware/admin-router.ts`):** Build `/api/v1/admin/*` routers with `createAdminRouter(middleware, rateLimitConfig)`, which configures `Cache-Control: no-store`, `express-rate-limit` (`429 RATE_LIMITED`), `requireCsrf` (`X-CSRF-Protection: 1` + `Origin` validation on mutating verbs), and `requireAdminAuth` (Bearer JWT + active database session).
 5. **Response envelopes:**
    - Success: `{ "data": { ... } }`
@@ -118,13 +118,13 @@ tooling/
 
 ### Adding a Frontend feature (`@fullstack/web`)
 
-1. **API layer (`src/api/`):** Reuse `apiClient` (`10s` timeout, automatic Bearer token injection, single-flight refresh retry, and automatic `X-CSRF-Protection: 1` on mutating requests via `src/api/auth.ts`), and map Axios/validation failures through `describeApiError` (`src/api/error.ts`) for shared network and field-level error handling (`product.ts` retains `describeProductError`, and `transaction.ts` extends it via `describeTransactionError` for `meta` stock snapshots). Pass `AbortSignal` for mount-scoped reads. Joi is backend-only—never import Joi in `@fullstack/web`.
-2. **Hooks & Fast Refresh (`src/hooks/`):** Keep React contexts and custom hooks in `src/hooks/` separate from component files. ESLint enforces `react-refresh/only-export-components` (`allowConstantExport: true`) across `apps/web/src/**/*.{ts,tsx}`.
+1. **API layer (`src/api/`):** Reuse `apiClient` (`10s` default timeout, automatic Bearer token injection, single-flight refresh retry, and automatic `X-CSRF-Protection: 1` on mutating requests via `src/api/auth.ts`), and map Axios/validation failures through `describeApiError` (`src/api/error.ts`) for shared network and field-level error handling (`product.ts` retains `describeProductError`, `transaction.ts` extends it via `describeTransactionError` for `meta` stock snapshots, and `exports.ts` adds `describeExportError` to parse JSON errors returned as `Blob`s and overrides `timeout: 60_000` + deferred `URL.revokeObjectURL` for streamed downloads). Pass `AbortSignal` for mount-scoped reads. Joi is backend-only—never import Joi in `@fullstack/web`.
+2. **Hooks & Fast Refresh (`src/hooks/`):** Keep React contexts and custom hooks (`useAdminProduct`, `useCsvExport`, `usePopover`) in `src/hooks/` separate from component files. ESLint enforces `react-refresh/only-export-components` (`allowConstantExport: true`) across `apps/web/src/**/*.{ts,tsx}`.
 3. **Pond-Side UX, browser baseline & accessibility:**
-   - Target **Baseline Widely Available** web platform features by default. Pair newer APIs with explicit fallbacks or conditional polyfills—for example, `ActionSheet` pairs `<dialog closedby="any">` with a bounding-box backdrop click fallback, `src/index.css` wraps `light-dark()` and `position-area` CSS Anchor Positioning in `@supports` blocks, and `DateRangePopover` (`src/components/date-range-popover.tsx`) loads `@oddbird/popover-polyfill` dynamically when native `popover="auto"` is missing.
+   - Target **Baseline Widely Available** web platform features by default. Pair newer APIs with explicit fallbacks or conditional polyfills—for example, `ActionSheet` pairs `<dialog closedby="any">` with a bounding-box backdrop click fallback, `src/index.css` wraps `light-dark()` and `position-area` CSS Anchor Positioning (`block-end span-inline-end` / `data-align="end"` `span-inline-start`) in `@supports` blocks plus pre-polyfill `data-fallback-open` positioning, and `usePopover` (`src/hooks/use-popover.ts`, shared by `DateRangePopover` and `CsvExportMenu`) loads `@oddbird/popover-polyfill` dynamically when native `popover="auto"` is missing while restoring trigger focus on close.
    - Use semantic CSS variables from `src/index.css` (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `bg-primary`, status tokens `masuk`, `terjual`, `kematian`, `koreksi`)—never hardcode light-only Tailwind grays/whites.
-   - Format weights, headcounts, Rupiah amounts, phone numbers, and timestamps in `font-mono` (`JetBrains Mono`) using helpers in `src/lib/format.ts`.
-   - Maintain minimum `48px` (`min-h-12`) primary interactive controls (and at least `44px` on compact icon/table actions), appropriate mobile keyboards (`inputMode="numeric"` / `inputMode="decimal"`), semantic landmarks (`<search>`, `<caption>`, `.sr-only` row context), and deterministic focus restoration when closing dialogs or deleting items.
+   - Format weights, headcounts, Rupiah amounts, phone numbers, and timestamps in `font-mono` (`JetBrains Mono`) using helpers in `src/lib/format.ts` (`formatRupiah`, `formatRupiahDigits`, `formatKg`, etc.).
+   - Maintain minimum `48px` (`min-h-12`) primary interactive controls (and at least `44px` on compact icon/table/chart actions), appropriate mobile keyboards (`inputMode="numeric"` / `inputMode="decimal"`), semantic landmarks (`<search>` for filter controls only, `<caption>`, `.sr-only` row context and chart data `<table>` alternatives), and deterministic focus restoration when closing dialogs, popovers, or deleting items.
 4. **Tests (`apps/web/tests/`):** Test loading, validation, error recovery, and user interactions with Vitest + React Testing Library, mocking API functions cleanly.
 
 ---
@@ -164,6 +164,7 @@ Before starting or submitting changes in this repository, follow this checklist 
 - **Harvests ≠ Sellable Inventory:** Recording, editing, or deleting pond harvests (`harvests`) must **never** automatically change `products.available_weight_kg`, `products.available_fish_count`, or `inventory_movements`.
 - **Dual-unit non-negative stock:** Sellable inventory tracks both `available_weight_kg` (`numeric(10,2)`) and `available_fish_count` (`integer`), strictly `>= 0` under `SELECT ... FOR UPDATE` transactions. Product settings (`PUT /api/v1/admin/product`) never overwrite stock columns.
 - **Whole-Rupiah arithmetic:** Store and compute money (`price_per_kg_idr`, `cash_inflow_idr`) as whole Indonesian Rupiah integers (`bigint` in PostgreSQL, safe integers in TypeScript, `Math.round(weightKg * pricePerKgIdr)` on the server).
+- **CSV injection & date-bound safety:** Always sanitize free-text CSV cells via `sanitizeCsvText` (`src/services/csv.ts`) and keep dashboard queries bounded to `Asia/Jakarta` past/today dates (`>= 1970-01-01`, span `<= 1827` days).
 - **Language convention:** Keep code identifiers and documentation prose in **English**; write all user-facing UI copy, form labels, validation errors, and API error messages in natural **Bahasa Indonesia**.
 
 ### Step 3 — Watch codebase-specific lint & test rules

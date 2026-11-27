@@ -58,7 +58,7 @@ npm run dev
 1. Open <http://localhost:3000/api/v1/health> → returns `{ "data": { "status": "ok" } }`.
 2. Open <http://localhost:3000/api/v1/product> → returns the seeded `Ikan Gurame Segar` payload.
 3. Open <http://localhost:5173> → displays `StatusPage` confirming live API connectivity.
-4. Sign in at <http://localhost:5173/login> with your `ADMIN_EMAIL` / `ADMIN_PASSWORD` → opens `/dashboard` inside `AdminLayout` with the live stock badge (`0,00 kg • 0 ekor`) and navigation to `/dashboard/product`, `/dashboard/inventory`, and `/dashboard/harvests`.
+4. Sign in at <http://localhost:5173/login> with your `ADMIN_EMAIL` / `ADMIN_PASSWORD` → opens `/dashboard` inside `AdminLayout` with the live stock badge (`0,00 kg • 0 ekor`) and navigation to `/dashboard/product`, `/dashboard/inventory`, `/dashboard/harvests`, and `/dashboard/transactions`.
 
 ---
 
@@ -82,12 +82,12 @@ apps/
     tests/                    HTTP/unit tests (*.test.ts) and real PostgreSQL tests (tests/db/)
   web/                        React 19 + Vite + Tailwind CSS v4 frontend (@fullstack/web)
     src/
-      api/                    Axios clients (apiClient, authTransport), shared error.ts, product, inventory, harvest
+      api/                    Axios clients (apiClient, authTransport), shared error.ts, product, inventory, harvest, transaction
       assets/                 Bundled fallback & hero images (gurame-fallback.jpg, pond-hero.jpg)
-      components/             AuthGuard, AdminLayout, DateRangePopover, HarvestDialogs, InventoryDialog, ThemeToggle, ui/
+      components/             AuthGuard, AdminLayout, DateRangePopover, HarvestDialogs, InventoryDialog, TransactionForm, TransactionDialogs, ThemeToggle, ui/
       hooks/                  Session, health, and AdminProductContext hooks
       lib/                    Rupiah/kg/decimal/date/WhatsApp formatters, validators, color-scheme store, class merge
-      pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, Inventory, Harvests, ComingSoon)
+      pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, Inventory, Harvests, Transactions)
       app.tsx                 BrowserRouter route tree, lazy boundaries, and Sonner Toaster
       index.css               Design tokens, light-dark() palette, typography, dialog & anchored-popover rules
     tests/                    Vitest + React Testing Library suites
@@ -108,17 +108,17 @@ tooling/
 ### Adding an API feature (`@fullstack/api`)
 
 1. **Database migration (if needed):** Create a versioned TypeScript migration via `npm run db:migrate:create -- <name>` under `apps/api/src/db/migrations`. Enforce invariants with PostgreSQL `CHECK` constraints (non-negative stock, positive Rupiah `bigint`). Note that `pg` returns `BIGINT` and `NUMERIC` columns as strings—parse them through explicit helpers (`parseSafeRupiah`, `parseNumericKg` in `repositories/product.repository.ts`).
-2. **Validation (`validation/`):** Define Joi schemas and apply `validate({ body, query, params })` only for the request parts used. Reuse shared domain limits and validators from `validation/common.ts` (`MAX_WEIGHT_KG`, `MAX_FISH_COUNT`, `validateMaxTwoDecimals`, `parseCalendarDate`, `sharedValidationMessages`). Joi conversion and defaults are enabled, `abortEarly` is disabled, and unknown object keys are rejected by default.
-3. **Read validated inputs (`controllers/`):** Read converted inputs from `res.locals.validated` (never mutate Express 5's read-only `req.query` getter). Express 5 forwards rejected async handlers automatically to `errorHandler`; throw `HttpError(status, code, indonesianMessage)` for expected client/conflict errors.
+2. **Validation (`validation/`):** Define Joi schemas and apply `validate({ body, query, params })` only for the request parts used. Reuse shared domain limits and validators from `validation/common.ts` (`MAX_WEIGHT_KG`, `MAX_FISH_COUNT`, `validateMaxTwoDecimals`, `parseCalendarDate`, `getTodayJakartaYmd`, `validatePastOrTodayJakartaDate`, `sharedValidationMessages`). Joi conversion and defaults are enabled, `abortEarly` is disabled, and unknown object keys are rejected by default.
+3. **Read validated inputs (`controllers/`):** Read converted inputs from `res.locals.validated` (never mutate Express 5's read-only `req.query` getter). Express 5 forwards rejected async handlers automatically to `errorHandler`; throw `HttpError(status, code, indonesianMessage, details?, meta?)` for expected client/conflict errors.
 4. **Protect admin routes (`middleware/admin-router.ts`):** Build `/api/v1/admin/*` routers with `createAdminRouter(middleware, rateLimitConfig)`, which configures `Cache-Control: no-store`, `express-rate-limit` (`429 RATE_LIMITED`), `requireCsrf` (`X-CSRF-Protection: 1` + `Origin` validation on mutating verbs), and `requireAdminAuth` (Bearer JWT + active database session).
 5. **Response envelopes:**
    - Success: `{ "data": { ... } }`
-   - Error: `{ "error": { "code": "...", "message": "Indonesian user-facing message", "details"?: [{ "path": "body.field", "message": "..." }] } }`
+   - Error: `{ "error": { "code": "...", "message": "Indonesian user-facing message", "details"?: [{ "path": "body.field", "message": "..." }], "meta"?: { ... } } }`
 6. **Tests:** Cover HTTP contracts with Supertest via `createApp(...)` in `apps/api/tests/*.test.ts`, and cover SQL constraints/transactions in `apps/api/tests/db/*.test.ts`.
 
 ### Adding a Frontend feature (`@fullstack/web`)
 
-1. **API layer (`src/api/`):** Reuse `apiClient` (`10s` timeout, automatic Bearer token injection, single-flight refresh retry, and automatic `X-CSRF-Protection: 1` on mutating requests via `src/api/auth.ts`), and map Axios/validation failures through `describeApiError` (`src/api/error.ts`) for shared network and field-level error handling (`product.ts` retains `describeProductError`). Pass `AbortSignal` for mount-scoped reads. Joi is backend-only—never import Joi in `@fullstack/web`.
+1. **API layer (`src/api/`):** Reuse `apiClient` (`10s` timeout, automatic Bearer token injection, single-flight refresh retry, and automatic `X-CSRF-Protection: 1` on mutating requests via `src/api/auth.ts`), and map Axios/validation failures through `describeApiError` (`src/api/error.ts`) for shared network and field-level error handling (`product.ts` retains `describeProductError`, and `transaction.ts` extends it via `describeTransactionError` for `meta` stock snapshots). Pass `AbortSignal` for mount-scoped reads. Joi is backend-only—never import Joi in `@fullstack/web`.
 2. **Hooks & Fast Refresh (`src/hooks/`):** Keep React contexts and custom hooks in `src/hooks/` separate from component files. ESLint enforces `react-refresh/only-export-components` (`allowConstantExport: true`) across `apps/web/src/**/*.{ts,tsx}`.
 3. **Pond-Side UX, browser baseline & accessibility:**
    - Target **Baseline Widely Available** web platform features by default. Pair newer APIs with explicit fallbacks or conditional polyfills—for example, `ActionSheet` pairs `<dialog closedby="any">` with a bounding-box backdrop click fallback, `src/index.css` wraps `light-dark()` and `position-area` CSS Anchor Positioning in `@supports` blocks, and `DateRangePopover` (`src/components/date-range-popover.tsx`) loads `@oddbird/popover-polyfill` dynamically when native `popover="auto"` is missing.

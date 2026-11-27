@@ -10,13 +10,14 @@ Follow the reading order that matches your goal:
 
 1. **[Product knowledge](product/product-knowledge.md)** — Understand the business model, customer WhatsApp flow, and why harvests, sellable inventory, and transactions are strictly separated.
 2. **[Developer onboarding](onboarding.md)** — Configure PostgreSQL and `.env` files, run migrations and seeders (`db:seed:admin` and `db:seed:product`), learn layer conventions, and run `npm run check`.
-3. **[Development phases](product/development-phases.md)** — See what is already completed (Phases 0–4) and how upcoming vertical phases (Phases 5–7) fit together.
+3. **[Development phases](product/development-phases.md)** — See what is already completed (Phases 0–5) and how upcoming vertical phases (Phases 6–7) fit together.
 4. **Feature docs (`features/`)** — Read the contract and implementation details for the module you are working on:
    - [Admin authentication](features/authentication.md)
    - [Product & store settings](features/product-settings.md)
    - [Pond-side admin shell & dashboard](features/admin-shell.md)
    - [Sellable inventory ledger](features/inventory.md)
    - [Pond harvest operational notes](features/harvests.md)
+   - [Sales transactions & WA receipts](features/transactions.md)
    - [Design system & dark/light theming](features/design-system.md)
 5. **[Technical debt](tech-debt.md)** — Check which frontend screens, dialogs, and states diverge from Wonder Design and which backend/infrastructure hardening items remain queued before modifying code.
 
@@ -44,6 +45,7 @@ docs/
     admin-shell.md                   Pond-side AdminLayout, live stock context, mobile ActionSheet, and dashboard
     inventory.md                     Sellable inventory ledger, concurrency locking, and /dashboard/inventory UI
     harvests.md                      Pond harvest operational notes, period filters, and manual restock shortcut
+    transactions.md                  Sales transactions, atomic stock deduction, void recovery, and WA receipts
     design-system.md                 Warm Stone + Deep Pond Emerald tokens, light-dark() theme, and UI primitives
 ```
 

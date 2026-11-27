@@ -13,7 +13,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 | Phase 2 | Product & store settings + mobile-first Admin shell         | Completed | Phase 1    | —                        |
 | Phase 3 | Sellable inventory ledger & manual stock adjustments        | Completed | Phase 2    | —                        |
 | Phase 4 | Pond harvest operational notes & manual restock shortcut    | Completed | Phase 3    | Phase 5, Phase 6         |
-| Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Planned   | Phase 3    | Phase 4, Phase 6         |
+| Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Completed | Phase 3    | Phase 4, Phase 6         |
 | Phase 6 | Public customer storefront & WhatsApp order builder         | Planned   | Phase 3    | Phase 4, Phase 5         |
 | Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Planned   | Phases 4–6 | —                        |
 
@@ -22,8 +22,8 @@ flowchart LR
   P0["Phase 0: Monorepo & Tooling (Done)"] --> P1["Phase 1: Admin Auth (Done)"]
   P1 --> P2["Phase 2: Product Settings & Admin Shell (Done)"]
   P2 --> P3["Phase 3: Inventory Ledger & Adjustments (Done)"]
-  P3 --> P4["Phase 4: Harvest Notes"]
-  P3 --> P5["Phase 5: Transactions & WA Receipt"]
+  P3 --> P4["Phase 4: Harvest Notes (Done)"]
+  P3 --> P5["Phase 5: Transactions & WA Receipt (Done)"]
   P3 --> P6["Phase 6: Customer Storefront & WA Order"]
   P4 --> P7["Phase 7: KPI Dashboard & CSV Exports"]
   P5 --> P7
@@ -263,50 +263,50 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 ---
 
-### Phase 5 — Sales transactions, atomic stock deduction, void recovery & 1-click WA receipt
+### Phase 5 — Sales transactions, atomic stock deduction, void recovery & 1-click WA receipt _(Completed)_
 
 **Goal:** Let Admins record completed sales, enforce `cash_inflow = weight_kg × price_per_kg`, atomically deduct sellable stock, safely recover from entry mistakes via **Void**, and copy a formatted WhatsApp receipt in one tap.
 
 #### Database
 
-- [ ] Create migration adding `transactions` table and linking `inventory_movements.transaction_id` (`REFERENCES transactions(id)`).
+- [x] Create migration adding `transactions` table and linking `inventory_movements.transaction_id` (`REFERENCES transactions(id) ON DELETE RESTRICT NOT VALID`), `inventory_movements_transaction_reason_chk`, partial unique index `inventory_movements_transaction_reason_uidx`, and a `down()` guard preventing rollback when `transactions` has rows.
 
 #### Backend API
 
-- [ ] `POST /api/v1/admin/transactions` _(Admin)_ — runs inside a single PostgreSQL transaction:
-  1. Locks `products` row (`FOR UPDATE`).
-  2. Checks `available_weight_kg >= weight_kg` and `available_fish_count >= fish_count`; otherwise throws `409 INSUFFICIENT_INVENTORY` (returning current `availableWeightKg` and `availableFishCount` in error metadata/message so the UI can offer a quick restock/correction link).
-  3. Computes `cash_inflow_idr = Math.round(weight_kg * price_per_kg_idr)`.
+- [x] `POST /api/v1/admin/transactions` _(Admin via `createAdminRouter`)_ — runs inside a single PostgreSQL transaction:
+  1. Computes `BigInt`-safe `cash_inflow_idr = (BigInt(weightHundredths) * BigInt(pricePerKgIdr) + 50n) / 100n`.
+  2. Locks primary `products` row (`FOR UPDATE`).
+  3. Checks `available_weight_kg >= weight_kg` and `available_fish_count >= fish_count`; otherwise throws `409 INSUFFICIENT_INVENTORY` (returning current `availableWeightKg` and `availableFishCount` in `error.meta` and field-level `details` so the UI can offer a quick restock/correction modal).
   4. Inserts `transactions` row (`status = 'completed'`).
   5. Updates `products` stock and inserts `inventory_movements` row (`reason = 'sale'`, `transaction_id`, negative deltas).
-- [ ] `GET /api/v1/admin/transactions` _(Admin)_ — paginated list with filters (`dateFrom`, `dateTo`, `pickupMethod`, `status`) and summary totals for matching `completed` transactions.
-- [ ] `POST /api/v1/admin/transactions/:id/void` _(Admin)_ — requires `{ voidReason }`:
-  1. Locks transaction and product rows (`FOR UPDATE`).
-  2. Rejects with `409 ALREADY_VOIDED` if already voided.
-  3. Marks transaction `status = 'voided'`, `void_reason`, `voided_at = now()`, `voided_by`.
-  4. Restores `weight_kg` and `fish_count` to `products` and inserts `inventory_movements` (`reason = 'void_reversal'`, `transaction_id`).
+- [x] `GET /api/v1/admin/transactions` _(Admin via `createAdminRouter`)_ — single-CTE paginated list with filters (`dateFrom`, `dateTo`, `pickupMethod`, `status`), clamped `page`, and summary totals computed solely from matching `completed` transactions.
+- [x] `POST /api/v1/admin/transactions/:id/void` _(Admin via `createAdminRouter`)_ — requires non-blank `{ voidReason }`:
+  1. Locks transaction (`404 TRANSACTION_NOT_FOUND` if missing, `409 ALREADY_VOIDED` if already voided) and product rows (`FOR UPDATE`).
+  2. Marks transaction `status = 'voided'`, trimmed `void_reason`, `voided_at = now()`, `voided_by`.
+  3. Restores `weight_kg` and `fish_count` to `products` and inserts `inventory_movements` (`reason = 'void_reversal'`, `transaction_id`).
 
 #### Frontend Web
 
-- [ ] Build `/dashboard/transactions` (**Transaksi Penjualan**):
-  - Fast Pond-Side **Catat Transaksi** form:
-    - `Tanggal Transaksi` (default today)
-    - `Berat Terjual (kg)` (step `0.01`) & `Jumlah Ikan (ekor)` (shows remaining stock inline!)
-    - `Harga per Kg (Rp)` (pre-filled from product's current `pricePerKgIdr`, editable for wholesale/negotiated deals)
-    - Read-only live **Total Kas Masuk (`Rp`)** (`weight × pricePerKg`)
-    - `Metode Pengambilan` radio pills: `Ambil di Toko`, `COD`, `Diantar (Deliver)`
+- [x] Build `/dashboard/transactions` (**Transaksi Penjualan**):
+  - Fast Pond-Side **Catat Transaksi** form (`TransactionForm`):
+    - `Tanggal Transaksi` (defaults to `Asia/Jakarta` today, syncs across midnight, focuses on `?action=create`)
+    - `Berat Terjual (kg)` & `Jumlah Ikan (ekor)` with inline remaining stock badges (`availableWeightKg`, `availableFishCount`)
+    - `Harga per Kg (Rp)` (pre-filled from `product.pricePerKgIdr`, editable with `"Reset ke harga produk"`)
+    - Read-only live **Total Kas Masuk (`Rp`)** (`calculateCashInflowIdr`)
+    - Native `<fieldset>`/`<legend>` `Metode Pengambilan` radio pills: `Ambil di Toko`, `COD`, `Diantar`
     - Optional `Nama Pembeli` & `Catatan`
-  - **Insufficient Stock helper**: if Admin enters more kg/fish than available, show inline warning + quick button to open **Tambah / Koreksi Stok** without losing form state.
-  - **Post-save success modal / toast with 1-Click `"Salin Struk WhatsApp"`** button (also available on every completed row in the table).
-  - **Batalkan (Void) dialog** requiring a short reason and confirming stock restoration.
+  - **Insufficient Stock helper**: if Admin enters more kg/fish than available or receives `409 INSUFFICIENT_INVENTORY`, `aria-describedby` links inputs to an inline warning `Alert` with one-tap **Tambah Stok** and **Koreksi Stok** buttons opening `InventoryDialog` without losing form state.
+  - **Summary, filters & post-save receipt**: `Total Kas Masuk Selesai` summary card above filters, default `7 Hari Terakhir` `DateRangePopover`, `WhatsappReceiptDialog` opening automatically after save (and per-row `"Salin Struk WA"` hidden on `voided` rows; `"Unduh CSV"` deferred to Phase 7).
+  - **Batalkan (`VoidTransactionDialog`)**: requires `voidReason`, shows stock restoration notice, refreshes list/product on `409 ALREADY_VOIDED`, and restores focus to `#transactions-list-heading`.
 
 #### Verification
 
-- [ ] DB transactional tests (`test:db`):
-  - Recording a sale decreases stock and logs a `sale` movement atomically.
+- [x] DB transactional tests (`test:db`):
+  - Recording a sale decreases stock and logs a `sale` movement atomically (`BigInt` precision covered).
   - Insufficient weight or fish count rolls back completely with zero partial writes.
-  - Voiding restores exact weight and fish count, logs `void_reversal`, and prevents double-voiding.
-- [ ] Frontend tests covering auto-calculated `cashInflow`, insufficient stock alert, void confirmation, and clipboard receipt copy.
+  - Pre-existing orphaned `inventory_movements` rows (`NOT VALID` FK) do not block `up`/`down`/`up` when `transactions` is empty, while existing `transactions` rows block rollback.
+  - Voiding restores exact weight and fish count, logs `void_reversal`, prevents double-voiding, and returns `404 TRANSACTION_NOT_FOUND` on unknown IDs.
+- [x] API HTTP tests and Frontend RTL tests covering auto-calculated `cashInflow`, insufficient stock alerts/stock dialog recovery, void confirmation + focus restoration, and clipboard/backdated receipt formatting.
 
 ---
 
@@ -396,22 +396,24 @@ Mohon info ketersediaan dan total akhirnya setelah ditimbang ya. Terima kasih!
 Halo Admin, saya melihat stok *Ikan Gurame Segar* di website sedang habis. Kapan stok siap jual tersedia kembali untuk pesanan sekitar 3.00 kg? Terima kasih!
 ```
 
-### Admin 1-click WhatsApp receipt (`Salin Struk WhatsApp`)
+### Admin 1-click WhatsApp receipt (`Salin Teks Struk` / `Salin Struk WA`)
 
 ```text
-*STRUK PEMBELIAN — IKAN GURAME SEGAR*
-Tanggal: 24 Nov 2026
-Pembeli: Budi
---------------------------------
-Jumlah Ikan : 7 ekor
-Berat Aktual: 3,10 kg
-Harga / kg  : Rp 45.000
-Metode      : COD
---------------------------------
+*STRUK PEMBELIAN — USAHA GURAME*
+
+24 Nov 2026 • 14.30 WIB
+Pembeli: Budi Santoso
+Jumlah: 7 ekor
+Berat: 3,10 kg
+Harga: Rp 45.000/kg
+Pengambilan: COD
+
 *Total Bayar: Rp 139.500*
 
-Terima kasih sudah berbelanja! Ikan segar langsung dari kolam kami.
+Terima kasih atas pembelian Anda.
 ```
+
+> **Note:** When `transactionDate` is backdated and differs from `createdAt`'s `Asia/Jakarta` calendar date, the clock suffix (`• HH.MM WIB`) is omitted, leaving only the calendar date; if `buyerName` is empty, the `Pembeli:` line is omitted.
 
 ---
 
@@ -457,5 +459,8 @@ Terima kasih sudah berbelanja! Ikan segar langsung dari kolam kami.
 - [Developer onboarding](../onboarding.md) — Local setup, layer conventions, and verification workflow
 - [Admin authentication](../features/authentication.md) — Auth configuration, security contract, and DB test setup
 - [Product & store settings](../features/product-settings.md) — Phase 2 product schema, API contract, and settings UI
+- [Sellable inventory ledger](../features/inventory.md) — Phase 3 ledger schema, concurrency locking, and stock adjustment UI
+- [Pond harvest operational notes](../features/harvests.md) — Phase 4 standalone harvest logs and restock shortcut
+- [Sales transactions](../features/transactions.md) — Phase 5 atomic sales, void reversal, and WhatsApp receipt UI
 - [Front-End UI tech debt](../tech-debt.md) — UI surfaces not yet covered by Wonder Design
 - [Documentation hub](../README.md) — Entry point for all project docs

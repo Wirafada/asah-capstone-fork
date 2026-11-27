@@ -16,21 +16,26 @@ Sellable inventory lets Admins explicitly control ready-to-sell Gurame stock (`a
 
 Migration `1795132800003_inventory_movements.ts` creates the append-only `inventory_movements` table:
 
-| Column               | Type            | Constraints & purpose                                                                |
-| -------------------- | --------------- | ------------------------------------------------------------------------------------ |
-| `id`                 | `uuid`          | Primary key                                                                          |
-| `product_id`         | `uuid`          | `NOT NULL REFERENCES products(id) ON DELETE RESTRICT`                                |
-| `transaction_id`     | `uuid`          | Nullable placeholder for Phase 5 `transactions(id)` foreign key                      |
-| `reason`             | `text`          | `restock`, `mortality`, `correction`, `sale`, or `void_reversal`                     |
-| `delta_weight_kg`    | `numeric(10,2)` | Signed weight change (`+` for `restock`/`void_reversal`, `-` for `mortality`/`sale`) |
-| `delta_fish_count`   | `integer`       | Signed headcount change matching `reason` direction rules                            |
-| `balance_weight_kg`  | `numeric(10,2)` | Post-movement `products.available_weight_kg` snapshot (`>= 0`)                       |
-| `balance_fish_count` | `integer`       | Post-movement `products.available_fish_count` snapshot (`>= 0`)                      |
-| `notes`              | `text`          | `DEFAULT ''`, up to `500` characters                                                 |
-| `created_by`         | `uuid`          | `NOT NULL REFERENCES users(id) ON DELETE RESTRICT`                                   |
-| `created_at`         | `timestamptz`   | `DEFAULT now()`                                                                      |
+| Column               | Type            | Constraints & purpose                                                                                                                                                  |
+| -------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                 | `uuid`          | Primary key                                                                                                                                                            |
+| `product_id`         | `uuid`          | `NOT NULL REFERENCES products(id) ON DELETE RESTRICT`                                                                                                                  |
+| `transaction_id`     | `uuid`          | Nullable FK added by Phase 5 (`1795132800005_transactions.ts`) → `transactions(id) ON DELETE RESTRICT NOT VALID`; `NOT NULL` iff `reason IN ('sale', 'void_reversal')` |
+| `reason`             | `text`          | `restock`, `mortality`, `correction`, `sale`, or `void_reversal`                                                                                                       |
+| `delta_weight_kg`    | `numeric(10,2)` | Signed weight change (`+` for `restock`/`void_reversal`, `-` for `mortality`/`sale`)                                                                                   |
+| `delta_fish_count`   | `integer`       | Signed headcount change matching `reason` direction rules                                                                                                              |
+| `balance_weight_kg`  | `numeric(10,2)` | Post-movement `products.available_weight_kg` snapshot (`>= 0`)                                                                                                         |
+| `balance_fish_count` | `integer`       | Post-movement `products.available_fish_count` snapshot (`>= 0`)                                                                                                        |
+| `notes`              | `text`          | `DEFAULT ''`, up to `500` characters                                                                                                                                   |
+| `created_by`         | `uuid`          | `NOT NULL REFERENCES users(id) ON DELETE RESTRICT`                                                                                                                     |
+| `created_at`         | `timestamptz`   | `DEFAULT now()`                                                                                                                                                        |
 
-Indexes on `(product_id, created_at DESC, id DESC)` and `(product_id, reason, created_at DESC, id DESC)` support fast paginated filtering.
+Indexes on `(product_id, created_at DESC, id DESC)` and `(product_id, reason, created_at DESC, id DESC)` support fast paginated filtering, and Phase 5 adds partial unique index `inventory_movements_transaction_reason_uidx` on `(transaction_id, reason) WHERE transaction_id IS NOT NULL` alongside `inventory_movements_transaction_reason_chk` so each sale transaction records at most one `'sale'` movement and one `'void_reversal'` movement.
+
+### Cross-module reuse
+
+- `InventoryRepository.insertMovementAndUpdateStock` and `InventoryService.recordMovement` share transactional balance updates across manual ledger actions and [Sales transactions](transactions.md).
+- `InventoryDialog` (`apps/web/src/components/inventory-dialog.tsx`) is reused inline by `TransactionsPage` when a sale entry triggers an insufficient-stock adjustment (**Tambah Stok** / **Koreksi Stok**).
 
 ---
 

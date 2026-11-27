@@ -35,6 +35,10 @@ Migration `1795132800002_products.ts` creates the `products` table:
 | `is_active`                | `boolean`       | `DEFAULT true`                                                                         |
 | `created_at`, `updated_at` | `timestamptz`   | `DEFAULT now()` (`updated_at` refreshed on `PUT /api/v1/admin/product`)                |
 
+### Locking helpers (`product.repository.ts`)
+
+`ProductRepository` provides `findPrimaryAdminForUpdate()` (used by Phase 3 stock adjustments and Phase 5 sale creation) and `findByIdForUpdate(id)` (used by Phase 5 transaction void reversal) to lock the target `products` row inside PostgreSQL transactions before updating `available_weight_kg` and `available_fish_count`.
+
 ### Precision helpers (`product.repository.ts`)
 
 Because `node-pg` (`pg`) returns `BIGINT` and `NUMERIC` columns as strings, `ProductRepository` parses them deterministically through:
@@ -124,4 +128,6 @@ npm run test:db
 
 - [Documentation hub](../README.md)
 - [Pond-side admin shell](admin-shell.md)
+- [Sellable inventory ledger](inventory.md)
+- [Sales transactions](transactions.md)
 - [Development phases](../product/development-phases.md)

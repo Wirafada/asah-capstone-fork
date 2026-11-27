@@ -37,16 +37,17 @@ Instead of toggling `.dark` classes across React trees, the theme system relies 
 
 ### Core surfaces & brand
 
-| Token                | Light (`Warm Stone`) | Dark (`Deep Pond`) | Usage                                       |
-| -------------------- | -------------------- | ------------------ | ------------------------------------------- |
-| `--background`       | `#fafaf9`            | `#0c0a09`          | Page canvas                                 |
-| `--card`             | `#ffffff`            | `#171412`          | Cards, headers, sidebar, dialogs            |
-| `--muted`            | `#f5f5f4`            | `#221f1d`          | Subtle containers, WhatsApp preview blocks  |
-| `--foreground`       | `#1c1917`            | `#f5f5f4`          | Primary copy and headings                   |
-| `--muted-foreground` | `#78716c`            | `#a8a29e`          | Supporting hints, units, secondary labels   |
-| `--primary`          | `#134e41`            | `#2dd4a8`          | Primary CTA buttons, active icons, spinners |
-| `--accent`           | `#e6f2ee`            | `#132a24`          | Active sidebar/bottom nav pill, info alerts |
-| `--destructive`      | `#dc2626`            | `#f87171`          | Validation errors and destructive borders   |
+| Token                      | Light (`Warm Stone`) | Dark (`Deep Pond`) | Usage                                       |
+| -------------------------- | -------------------- | ------------------ | ------------------------------------------- |
+| `--background`             | `#fafaf9`            | `#0c0a09`          | Page canvas                                 |
+| `--card`                   | `#ffffff`            | `#171412`          | Cards, headers, sidebar, dialogs            |
+| `--muted`                  | `#f5f5f4`            | `#221f1d`          | Subtle containers, WhatsApp preview blocks  |
+| `--foreground`             | `#1c1917`            | `#f5f5f4`          | Primary copy and headings                   |
+| `--muted-foreground`       | `#78716c`            | `#a8a29e`          | Supporting hints, units, secondary labels   |
+| `--primary`                | `#134e41`            | `#2dd4a8`          | Primary CTA buttons, active icons, spinners |
+| `--accent`                 | `#e6f2ee`            | `#132a24`          | Active sidebar/bottom nav pill, info alerts |
+| `--destructive`            | `#dc2626`            | `#f87171`          | Validation errors and destructive controls  |
+| `--destructive-foreground` | `#fafaf9`            | `#0c0a09`          | High-contrast copy on destructive buttons   |
 
 ### Stock & operational status tokens
 
@@ -71,14 +72,14 @@ Mapped into `Badge` (`src/components/ui/badge.tsx`) and `Alert` (`src/components
   - `formatKg(26.9)` → `'26,90'` (`id-ID` two-decimal formatting).
   - `formatDecimalInput(2.5)` → `'2,50'` and `normalizeDecimalDisplay('2.5')` → `'2,5'` (unifying Indonesian comma display and `.` → `,` normalization across admin forms alongside `parseDecimalToHundredths`).
   - `formatFishRange(3, 2.5)` → `'~7–9 ekor'`.
-  - `formatMovementTimestamp(...)`, `getTodayJakartaYmd(...)`, `getJakartaDateRangePreset(...)`, `formatCalendarDate(...)`, and `formatDateRangeLabel(...)` format ledger/harvest timestamps and calendar date ranges deterministically in `Asia/Jakarta` (`hourCycle: 'h23'`).
-  - `parsePositiveIntegerInput`, `isValidYmd`, `formatHarvestAverage`, and `buildHarvestRestockNote` provide shared positive-integer parsing, strict calendar-date validation, harvest headcount density formatting (`~X,XX ekor/kg`), and pre-filled restock notes.
+  - `formatMovementTimestamp(...)`, `formatJakartaTimeWib(...)`, `getTodayJakartaYmd(...)`, `getJakartaDateRangePreset(...)`, `formatCalendarDate(...)`, and `formatDateRangeLabel(...)` format ledger/harvest/transaction timestamps and calendar date ranges deterministically in `Asia/Jakarta` (`hourCycle: 'h23'`).
+  - `parsePositiveIntegerInput`, `isValidYmd`, `calculateCashInflowIdr` (`BigInt`-safe hundredths rounding), `PICKUP_METHOD_OPTIONS`, `buildWhatsappTransactionReceipt`, `formatHarvestAverage`, and `buildHarvestRestockNote` provide shared validators, whole-Rupiah calculators, and domain text builders.
 
 ---
 
 ## Shared UI primitives (`src/components/ui/`) & overlays
 
-- **Control sizing & radii:** Primary interactive controls (`Button`, `Input`, `UnitInput`, `ThemeToggle`) enforce `48px` (`min-h-12` / `size-12`) touch targets (`min-h-11` / `size-11` on compact clear/secondary controls) with `--radius-control: 8px`; `Card` containers use `--radius-card: 12px` and `1px` `--border`.
+- **Control sizing & radii:** Primary interactive controls (`Button`, `Input`, `UnitInput`, `ThemeToggle`) enforce `48px` (`min-h-12` / `size-12`) touch targets (`min-h-11` / `size-11` on compact clear/secondary controls) with `--radius-control: 8px`; `Card` containers use `--radius-card: 12px` and `1px` `--border`. `Button` exposes `default`, `destructive` (`bg-destructive text-destructive-foreground`), `outline`, `ghost`, and `link` variants.
 - **`UnitInput` (`src/components/ui/input.tsx`):** Wraps a monospaced `<input>` and trailing unit label (`Rp`, `kg`, `ekor/kg`) inside a unified focus/invalid ring container using CSS `:has(input:disabled)` and `:has(input[aria-invalid="true"])`.
 - **Toast feedback:** Global `<Toaster richColors position="top-right" closeButton theme={resolved} />` in `src/app.tsx` pairs transient toast confirmations with persistent inline `Alert` banners for keyboard/screen-reader accessibility.
 - **Baseline-safe popovers (`DateRangePopover`):** Uses native HTML `popover="auto"` + `popoverTarget` with an on-demand dynamic import of `@oddbird/popover-polyfill` when `HTMLElement.prototype.showPopover` is absent (`isPolyfilledPopover()` also drives explicit `[data-fallback-open='true']` display support). Positioning uses CSS Anchor Positioning inside `@supports (position-area: block-end)` with `position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline`, degrading cleanly on browsers without anchor positioning.

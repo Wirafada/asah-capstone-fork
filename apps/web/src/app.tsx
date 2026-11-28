@@ -8,6 +8,7 @@ import { useTheme } from './lib/theme';
 import { AuthPage } from './pages/auth-page';
 import { DashboardPage } from './pages/dashboard-page';
 import { StatusPage } from './pages/status-page';
+import { StorefrontPage } from './pages/storefront-page';
 
 const ProductSettingsPage = lazy(() =>
   import('./pages/product-settings-page').then((m) => ({
@@ -51,7 +52,8 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<StatusPage />} />
+        <Route path="/" element={<StorefrontPage />} />
+        <Route path="/status" element={<StatusPage />} />
         <Route element={<AuthGuard guest />}>
           <Route
             path="/login"

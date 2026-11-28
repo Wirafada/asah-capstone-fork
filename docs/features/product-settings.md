@@ -60,7 +60,7 @@ npm run db:seed:product
 
 ### 1. Public product card — `GET /api/v1/product`
 
-Unauthenticated read endpoint prepared for the customer storefront (Phase 6). Returns the primary active product (`WHERE is_active = true`), omitting internal admin-only fields (`id`, `slug`, `availableFishCount`, `lowStockThresholdKg`, `isActive`, `updatedAt`).
+Unauthenticated read endpoint consumed by the customer storefront at `/` ([Phase 6](storefront.md)). Returns the primary active product (`WHERE is_active = true`), omitting internal admin-only fields (`id`, `slug`, `availableFishCount`, `lowStockThresholdKg`, `isActive`, `updatedAt`).
 
 ```json
 {

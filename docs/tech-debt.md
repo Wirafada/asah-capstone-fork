@@ -13,7 +13,7 @@ The `Capstone Project Front-End UI` Wonder file currently contains artboards acr
 | Canvas group                    | Desktop (`1440px`) Terang / Gelap | Mobile (`390px`) Terang / Gelap | Notes                                                                                                  |
 | ------------------------------- | --------------------------------- | ------------------------------- | ------------------------------------------------------------------------------------------------------ |
 | `00 Sistem Desain Dan Alur`     | Reference sheet (`1440px`)        | —                               | Typography, light/dark swatches, status badges                                                         |
-| `01 Beranda` & `Stok Habis`     | Covered                           | Covered                         | Planned for Phase 6 storefront                                                                         |
+| `01 Beranda` & `Stok Habis`     | Covered                           | Covered                         | Implemented code-first in `StorefrontPage` (Phase 6); visual reconciliation pending (see item 11)      |
 | `02 Masuk` (`/login`)           | Covered                           | Covered                         | Implemented in `AuthPage mode="login"`                                                                 |
 | `02 Pemulihan` (`/forgot`)      | Covered                           | Covered                         | Implemented in `AuthPage mode="forgot"`                                                                |
 | `02 Atur Ulang` (`/reset`)      | Covered                           | Covered                         | Implemented in `AuthPage mode="reset"`                                                                 |
@@ -51,12 +51,12 @@ The `Capstone Project Front-End UI` Wonder file currently contains artboards acr
 ### 5. System, diagnostic & session-guard screens
 
 - **Wonder Design gap:** Wonder covers business user journeys only and omits operational/edge-case screens:
-  - Public API health diagnostic screen (`/` `StatusPage`, moving to `/status` in Phase 6).
+  - Public API health diagnostic screen (`StatusPage`, moved from `/` to `/status` in Phase 6).
   - Unmatched route `404` screen (`"Halaman tidak ditemukan"`).
   - `AuthGuard` full-screen session-restoration spinner (`"Memeriksa sesi…"`) and connectivity-failure retry view (`session.status === 'unavailable'`).
   - Lazy-route `<Suspense>` fallback (`RouteFallback` `"Memuat halaman…"`) and initial product-fetch error/retry banner.
 - **Current implementation:** Styled in code (`apps/web/src/pages/status-page.tsx`, `apps/web/src/app.tsx`, `apps/web/src/components/auth-guard.tsx`, `apps/web/src/pages/product-settings-page.tsx`) using system tokens (`--background`, `--card`, `--primary`, `Alert`). Note that `StatusPage` retains English diagnostic copy (`lang="en"`) inherited from Phase 0.
-- **Resolution path:** Add lightweight utility artboards (`404`, `Offline / Retry`, `Loading Skeleton`) in Wonder Design—and localize or retire `StatusPage` from `/` when Phase 6's `01 Beranda` storefront launches.
+- **Resolution path:** Add lightweight utility artboards (`404`, `Offline / Retry`, `Loading Skeleton`) in Wonder Design, and decide whether `/status` should be localized or removed from the public build now that Phase 6's storefront owns `/`.
 
 ### 6. Feedback banners, toast notifications & interactive component states
 
@@ -106,6 +106,12 @@ The `Capstone Project Front-End UI` Wonder file currently contains artboards acr
   - The loading spinner card, fetch-error retry `Alert`, or low-stock warning `Alert` banner on `/dashboard`.
   - Interactive focusable `<button>` bar selection, `aria-live="polite"` bucket readout (for `> 7` bars or keyboard/touch inspection), and the `sr-only` semantic `<table>` inside `CashInflowTrendCard` (`apps/web/src/components/dashboard-charts.tsx`).
 - **Resolution path:** Update `04`–`06` desktop Wonder artboards to remove the duplicate top-right header `"Unduh CSV"` button (or document the `Kustom` date card and chart empty/error states in `03 Ringkasan`).
+
+### 11. Phase 6 storefront built without reading the `01 Beranda` / `Stok Habis` artboards (`/`)
+
+- **Status:** `StorefrontPage` (`apps/web/src/pages/storefront-page.tsx`) follows the Phase 6 spec in [Development phases](product/development-phases.md) and the existing Warm Stone + Deep Pond tokens, but the Wonder file could not be opened while it was implemented, so layout, spacing, copy, and imagery have not been compared against `01 Beranda` and `Stok Habis` (Desktop/Mobile, Terang/Gelap).
+- **Code-first states with no artboard:** loading spinner, initial fetch-error + `Coba lagi` view, over-stock `warning` `Alert` with the **Sesuaikan ke X kg** cap button, disabled CTA with inline weight validation, and the 3-step **Cara pesan** card.
+- **Resolution path:** Open the Wonder artboards, reconcile `StorefrontPage` (hero, calculator card, footer), and either retire this item or record intentional divergences here.
 
 ---
 

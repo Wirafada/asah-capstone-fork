@@ -33,7 +33,7 @@ npm run db:seed:product
 npm run dev
 ```
 
-- **Web app**: <http://localhost:5173> (`/`, `/login`, `/dashboard`, `/dashboard/product`, `/dashboard/inventory`, `/dashboard/harvests`, and `/dashboard/transactions`)
+- **Web app**: <http://localhost:5173> (`/` storefront, `/status`, `/login`, `/dashboard`, `/dashboard/product`, `/dashboard/inventory`, `/dashboard/harvests`, and `/dashboard/transactions`)
 - **API health**: <http://localhost:3000/api/v1/health>
 - **Public product endpoint**: <http://localhost:3000/api/v1/product>
 

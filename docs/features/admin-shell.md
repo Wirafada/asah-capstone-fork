@@ -19,7 +19,8 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 ## Route map
 
 ```text
-/                         StatusPage (moves to /status when Phase 6 Storefront ships)
+/                         StorefrontPage — Fase 6 public customer storefront
+/status                   StatusPage (technical API health check)
 /login                    AuthPage (guest-guarded via <AuthGuard guest />)
 /forgot-password          AuthPage (mode="forgot")
 /reset-password           AuthPage (mode="reset")

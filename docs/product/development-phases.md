@@ -14,7 +14,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 | Phase 3 | Sellable inventory ledger & manual stock adjustments        | Completed | Phase 2    | —                        |
 | Phase 4 | Pond harvest operational notes & manual restock shortcut    | Completed | Phase 3    | Phase 5, Phase 6         |
 | Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Completed | Phase 3    | Phase 4, Phase 6         |
-| Phase 6 | Public customer storefront & WhatsApp order builder         | In review | Phase 3    | Phase 4, Phase 5         |
+| Phase 6 | Public customer storefront & WhatsApp order builder         | Completed | Phase 3    | Phase 4, Phase 5         |
 | Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Completed | Phases 4–5 | Phase 6 (independent)    |
 
 ```mermaid
@@ -24,7 +24,7 @@ flowchart LR
   P2 --> P3["Phase 3: Inventory Ledger & Adjustments (Done)"]
   P3 --> P4["Phase 4: Harvest Notes (Done)"]
   P3 --> P5["Phase 5: Transactions & WA Receipt (Done)"]
-  P3 --> P6["Phase 6: Customer Storefront & WA Order (In review)"]
+  P3 --> P6["Phase 6: Customer Storefront & WA Order (Done)"]
   P4 --> P7["Phase 7: KPI Dashboard & CSV Exports"]
   P5 --> P7
   P6 --> P7
@@ -310,7 +310,7 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 ---
 
-### Phase 6 — High-conversion public customer storefront & WhatsApp order flow _(In review)_
+### Phase 6 — High-conversion public customer storefront & WhatsApp order flow _(Completed)_
 
 **Goal:** Turn `/` into an inviting, fast, trustworthy Gurame storefront where customers check live availability, calculate estimated price & fish count, and launch a pre-formatted WhatsApp chat in seconds.
 
@@ -344,7 +344,7 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 - Implemented in `apps/web/src/pages/storefront-page.tsx` with `usePublicProduct` (`apps/web/src/hooks/use-public-product.ts`), `fetchPublicProduct` (`apps/web/src/api/product.ts`), and pure order helpers in `apps/web/src/lib/storefront.ts` + `apps/web/src/lib/format.ts`. Full contract in [Customer storefront](../features/storefront.md).
 - The storefront silently re-fetches `GET /api/v1/product` when the tab becomes visible again (`visibilitychange`), so stock released from `/dashboard/inventory` shows up when the customer returns from WhatsApp or another tab (demo step 3).
-- RTL coverage lives in `apps/web/tests/storefront-page.test.tsx` (plus a `/status` route test in `apps/web/tests/status-page.test.tsx`). Flip this phase to _Completed_ once `npm run format && npm run check` passes and the branch is merged.
+- RTL coverage lives in `apps/web/tests/storefront-page.test.tsx` (plus a `/status` route test in `apps/web/tests/status-page.test.tsx`). Verified with `npm run format` and `npm run check` before merging (PR #2).
 
 ---
 

@@ -10,7 +10,7 @@ Follow the reading order that matches your goal:
 
 1. **[Product knowledge](product/product-knowledge.md)** — Understand the business model, customer WhatsApp flow, and why harvests, sellable inventory, and transactions are strictly separated.
 2. **[Developer onboarding](onboarding.md)** — Configure PostgreSQL and `.env` files, run migrations and seeders (`db:seed:admin` and `db:seed:product`), learn layer conventions, and run `npm run check`.
-3. **[Development phases](product/development-phases.md)** — See what is already completed (Phases 0–5 and Phase 7) and the Phase 6 storefront currently in review.
+3. **[Development phases](product/development-phases.md)** — See what has been completed (Phases 0–7) and how each phase was built.
 4. **Feature docs (`features/`)** — Read the contract and implementation details for the module you are working on:
    - [Admin authentication](features/authentication.md)
    - [Product & store settings](features/product-settings.md)

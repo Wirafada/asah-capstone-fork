@@ -14,7 +14,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 | Phase 3 | Sellable inventory ledger & manual stock adjustments        | Completed | Phase 2    | —                        |
 | Phase 4 | Pond harvest operational notes & manual restock shortcut    | Completed | Phase 3    | Phase 5, Phase 6         |
 | Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Completed | Phase 3    | Phase 4, Phase 6         |
-| Phase 6 | Public customer storefront & WhatsApp order builder         | Planned   | Phase 3    | Phase 4, Phase 5         |
+| Phase 6 | Public customer storefront & WhatsApp order builder         | Completed | Phase 3    | Phase 4, Phase 5         |
 | Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Completed | Phases 4–5 | Phase 6 (independent)    |
 
 ```mermaid
@@ -24,7 +24,7 @@ flowchart LR
   P2 --> P3["Phase 3: Inventory Ledger & Adjustments (Done)"]
   P3 --> P4["Phase 4: Harvest Notes (Done)"]
   P3 --> P5["Phase 5: Transactions & WA Receipt (Done)"]
-  P3 --> P6["Phase 6: Customer Storefront & WA Order"]
+  P3 --> P6["Phase 6: Customer Storefront & WA Order (Done)"]
   P4 --> P7["Phase 7: KPI Dashboard & CSV Exports"]
   P5 --> P7
   P6 --> P7
@@ -310,18 +310,18 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 ---
 
-### Phase 6 — High-conversion public customer storefront & WhatsApp order flow
+### Phase 6 — High-conversion public customer storefront & WhatsApp order flow _(Completed)_
 
 **Goal:** Turn `/` into an inviting, fast, trustworthy Gurame storefront where customers check live availability, calculate estimated price & fish count, and launch a pre-formatted WhatsApp chat in seconds.
 
 #### Routing & API
 
-- [ ] Move existing technical `StatusPage` from `/` to `/status` (updating `status-page` route references while keeping all `StatusPage` tests green).
-- [ ] Consume public `GET /api/v1/product` from Phase 2 (no new backend endpoints needed; storefront makes zero mutating calls).
+- [x] Move existing technical `StatusPage` from `/` to `/status` (updating `status-page` route references while keeping all `StatusPage` tests green).
+- [x] Consume public `GET /api/v1/product` from Phase 2 (no new backend endpoints needed; storefront makes zero mutating calls).
 
 #### Frontend Web
 
-- [ ] Build public `StorefrontPage` at `/`:
+- [x] Build public `StorefrontPage` at `/`:
   - **Freshness & Trust Hero**: Product name, appetizing Gurame photo (`imageUrl` with high-quality local fallback), description, **Harga per Kg (`Rp .../kg`)**, average size badge (`~X ekor/kg`), and live stock indicator (`Stok tersedia: XX.X kg` or `Stok sedang kosong`).
   - **Interactive Order Calculator Card**:
     - Desired weight input (`kg`, respecting `minOrderKg`, with quick-pick chips e.g. `1 kg`, `2 kg`, `5 kg`, `10 kg`).
@@ -335,10 +335,16 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 #### Verification
 
-- [ ] Frontend RTL tests verifying:
+- [x] Frontend RTL tests verifying:
   - Live Rupiah & estimated fish calculation as customer types `kg`.
   - Generated `wa.me` URL and URL-encoded Bahasa Indonesia message across pickup options.
   - Zero-stock fallback UI and API error/retry state.
+
+#### Implementation notes
+
+- Implemented in `apps/web/src/pages/storefront-page.tsx` with `usePublicProduct` (`apps/web/src/hooks/use-public-product.ts`), `fetchPublicProduct` (`apps/web/src/api/product.ts`), and pure order helpers in `apps/web/src/lib/storefront.ts` + `apps/web/src/lib/format.ts`. Full contract in [Customer storefront](../features/storefront.md).
+- The storefront silently re-fetches `GET /api/v1/product` when the tab becomes visible again (`visibilitychange`), so stock released from `/dashboard/inventory` shows up when the customer returns from WhatsApp or another tab (demo step 3).
+- RTL coverage lives in `apps/web/tests/storefront-page.test.tsx` (plus a `/status` route test in `apps/web/tests/status-page.test.tsx`). Verified with `npm run format` and `npm run check` before merging (PR #2).
 
 ---
 
@@ -382,7 +388,7 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 ```text
 Halo Admin, saya ingin memesan *Ikan Gurame Segar*.
 
-• Berat pesanan: 3.00 kg (estimasi ~6–9 ekor)
+• Berat pesanan: 3.00 kg (estimasi ~7–9 ekor)
 • Estimasi harga: Rp 135.000 (Rp 45.000/kg)
 • Metode pengambilan: COD (Bayar di Tempat)
 • Nama pemesan: Budi
@@ -390,11 +396,15 @@ Halo Admin, saya ingin memesan *Ikan Gurame Segar*.
 Mohon info ketersediaan dan total akhirnya setelah ditimbang ya. Terima kasih!
 ```
 
+> **Note:** The `Nama pemesan:` line is omitted when the customer leaves `Nama Anda` empty. When `desiredKg > availableWeightKg` (and stock is above `0`), the storefront inserts one extra paragraph before the closing line: `Pesanan saya melebihi stok siap jual di website (4.50 kg). Apakah bisa dipenuhi?`
+
 ### Customer WhatsApp stock inquiry (`availableWeightKg === 0`)
 
 ```text
 Halo Admin, saya melihat stok *Ikan Gurame Segar* di website sedang habis. Kapan stok siap jual tersedia kembali untuk pesanan sekitar 3.00 kg? Terima kasih!
 ```
+
+> **Note:** If the weight input is empty or invalid, the inquiry drops `untuk pesanan sekitar … kg` and asks only `Kapan stok siap jual tersedia kembali?`.
 
 ### Admin 1-click WhatsApp receipt (`Salin Teks Struk` / `Salin Struk WA`)
 
@@ -462,6 +472,7 @@ Terima kasih atas pembelian Anda.
 - [Sellable inventory ledger](../features/inventory.md) — Phase 3 ledger schema, concurrency locking, and stock adjustment UI
 - [Pond harvest operational notes](../features/harvests.md) — Phase 4 standalone harvest logs and restock shortcut
 - [Sales transactions](../features/transactions.md) — Phase 5 atomic sales, void reversal, and WhatsApp receipt UI
+- [Customer storefront](../features/storefront.md) — Phase 6 public storefront, order calculator, and WhatsApp order/inquiry flow
 - [KPI dashboard & CSV exports](../features/dashboard.md) — Phase 7 executive KPI summary, streamed CSV exports, and module relations
 - [Front-End UI tech debt](../tech-debt.md) — UI surfaces not yet covered by Wonder Design
 - [Documentation hub](../README.md) — Entry point for all project docs

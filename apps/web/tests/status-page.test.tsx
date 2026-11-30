@@ -2,6 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getHealth } from '../src/api/health';
+import App from '../src/app';
 import { StatusPage } from '../src/pages/status-page';
 
 vi.mock('../src/api/health', () => ({ getHealth: vi.fn() }));
@@ -12,6 +13,20 @@ beforeEach(() => {
 });
 
 describe('connection status page', () => {
+  it('is served at /status now that the storefront owns /', async () => {
+    health.mockResolvedValue(undefined);
+    window.history.replaceState(null, '', '/status');
+    render(<App />);
+    expect(
+      screen.getByRole('heading', { name: 'A fresh start.' }),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent(
+        'connected and ready',
+      ),
+    );
+  });
+
   it('shows loading while a request is pending', () => {
     health.mockReturnValue(new Promise(() => {}));
     render(<StatusPage />);

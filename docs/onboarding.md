@@ -57,7 +57,7 @@ npm run dev
 
 1. Open <http://localhost:3000/api/v1/health> → returns `{ "data": { "status": "ok" } }`.
 2. Open <http://localhost:3000/api/v1/product> → returns the seeded `Ikan Gurame Segar` payload.
-3. Open <http://localhost:5173> → displays `StatusPage` confirming live API connectivity.
+3. Open <http://localhost:5173> → displays the public `StorefrontPage` with the seeded product (`Stok sedang kosong` until you restock), and <http://localhost:5173/status> → displays `StatusPage` confirming live API connectivity.
 4. Sign in at <http://localhost:5173/login> with your `ADMIN_EMAIL` / `ADMIN_PASSWORD` → opens `/dashboard` inside `AdminLayout` with the live stock badge (`0,00 kg • 0 ekor`) and navigation to `/dashboard/product`, `/dashboard/inventory`, `/dashboard/harvests`, and `/dashboard/transactions`.
 
 ---
@@ -85,9 +85,9 @@ apps/
       api/                    Axios clients (apiClient, authTransport), shared error.ts, product, inventory, harvest, transaction, dashboard, exports
       assets/                 Bundled fallback & hero images (gurame-fallback.jpg, pond-hero.jpg)
       components/             AuthGuard, AdminLayout, CsvExportMenu, DashboardCharts, DateRangePopover, HarvestDialogs, InventoryDialog, TransactionForm, TransactionDialogs, ThemeToggle, ui/
-      hooks/                  Session, health, AdminProductContext, useCsvExport, and usePopover hooks
+      hooks/                  Session, health, public product, AdminProductContext, useCsvExport, and usePopover hooks
       lib/                    Rupiah/kg/decimal/date/WhatsApp formatters, validators, color-scheme store, class merge
-      pages/                  Route-level screens (Status, Auth, Dashboard, ProductSettings, Inventory, Harvests, Transactions)
+      pages/                  Route-level screens (Storefront, Status, Auth, Dashboard, ProductSettings, Inventory, Harvests, Transactions)
       app.tsx                 BrowserRouter route tree, lazy boundaries, and Sonner Toaster
       index.css               Design tokens, light-dark() palette, typography, dialog & anchored-popover rules
     tests/                    Vitest + React Testing Library suites

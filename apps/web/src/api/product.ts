@@ -77,6 +77,16 @@ export function describeProductError(error: unknown): ApiFailure {
   };
 }
 
+export async function fetchPublicProduct(
+  signal?: AbortSignal,
+): Promise<PublicProduct> {
+  const response = await apiClient.get<{ data: { product: PublicProduct } }>(
+    '/product',
+    signal ? { signal } : undefined,
+  );
+  return response.data.data.product;
+}
+
 export async function fetchAdminProduct(
   signal?: AbortSignal,
 ): Promise<AdminProduct> {

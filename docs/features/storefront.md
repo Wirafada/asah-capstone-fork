@@ -1,0 +1,93 @@
+# Customer Storefront & WhatsApp Order Flow (Phase 6)
+
+The public storefront turns `/` into the customer-facing Gurame page: customers see the product, live ready-to-sell stock, and price per kg, estimate their order with a calculator, and open a pre-filled WhatsApp chat with the admin. The storefront is **read-only** — it never creates transactions, reserves stock, or calls a mutating endpoint.
+
+## Key files
+
+| Workspace        | Files                                                                                                                                                                        |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fullstack/web` | `src/pages/storefront-page.tsx`, `src/hooks/use-public-product.ts`, `src/api/product.ts` (`fetchPublicProduct`), `src/lib/storefront.ts`, `src/lib/format.ts`, `src/app.tsx` |
+| Tests            | `apps/web/tests/storefront-page.test.tsx`, `apps/web/tests/status-page.test.tsx` (`/status` route)                                                                           |
+| `@fullstack/api` | No changes — reuses the public `GET /api/v1/product` endpoint from [Product & store settings](product-settings.md)                                                           |
+
+---
+
+## Routing
+
+| Path      | Screen                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------- |
+| `/`       | `StorefrontPage` (eager import so the public landing page renders without a lazy boundary)   |
+| `/status` | `StatusPage` (technical API health check, previously served at `/`; English diagnostic copy) |
+
+---
+
+## Data loading (`usePublicProduct`)
+
+- Calls `fetchPublicProduct(signal)` → `GET /api/v1/product` on mount and aborts on unmount.
+- Exposes `{ state, retry }`, where `state.status` is `loading`, `ready` (with `product`), or `error` (with an Indonesian message from `describeApiError`, e.g. the network-failure copy or the API's `404 PRODUCT_NOT_FOUND` message).
+- **Live stock refresh:** when the document becomes visible again (`visibilitychange`), the hook silently re-fetches and replaces the product while keeping the page interactive. A failed silent refresh keeps the last known data; only the initial load shows the error/retry state.
+
+---
+
+## UI sections
+
+### Header
+
+Brand link (`Usaha Gurame`, back to `/`) and `ThemeToggle`.
+
+### Freshness & trust hero (`ProductHero`)
+
+- Product photo from `imageUrl`, falling back to the bundled `gurame-fallback.jpg` when `imageUrl` is `null` or fails to load (`onError`, remembered per URL).
+- Stock badge: `Stok tersedia: X,XX kg` (`masuk`) or `Stok sedang kosong` (`neutral`), plus an average size badge `~X ekor/kg` from `avgFishPerKg`.
+- Product name (`<h1>`), `Rp X/kg` price in `JetBrains Mono`, and the description (`whitespace-pre-line`).
+- A 3-step **Cara pesan** explainer: hitung estimasi → kirim pesan WhatsApp → ditimbang & dikonfirmasi.
+
+### Interactive order calculator (`OrderCalculator`)
+
+| Element                 | Behaviour                                                                                                                                                                                                                                          |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Berat yang diinginkan` | `UnitInput` (`kg`, `inputMode="decimal"`), accepts `2,5` or `2.5`. Defaults to the first quick-pick chip `>= minOrderKg` (or `minOrderKg` itself).                                                                                                 |
+| Validation              | Empty → `Masukkan berat pesanan dalam kg.`; more than 2 decimals; non-positive/invalid; below `minOrderKg` → `Minimal pemesanan X,XX kg.`; above `9.999,99 kg` → contact admin directly.                                                           |
+| Quick-pick chips        | `1 kg`, `2 kg`, `5 kg`, `10 kg` (`aria-pressed` when selected; disabled when below `minOrderKg`).                                                                                                                                                  |
+| Live estimate           | **Estimasi Total Harga** via `calculateCashInflowIdr` (whole-Rupiah, `BigInt`-safe hundredths) and **Estimasi Jumlah Ikan** via `formatFishRange`, in an `aria-live="polite"` region, plus the note that the final total follows the scale weight. |
+| `Nama Anda (opsional)`  | Max 60 characters; omitted from the WhatsApp message when empty.                                                                                                                                                                                   |
+| `Metode Pengambilan`    | Radio pills with microcopy: `Ambil di Tempat`, `COD (Bayar saat Terima)`, `Diantar / Kurir`. The WhatsApp message uses `Ambil di Tempat`, `COD (Bayar di Tempat)`, and `Diantar / Kurir`.                                                          |
+| Primary CTA             | **Pesan Sekarang via WhatsApp** → `<a href="https://wa.me/<whatsappNumber>?text=<encodeURIComponent(message)>" target="_blank" rel="noopener noreferrer">`. Rendered as a disabled button while the weight is invalid.                             |
+
+### Over-stock & zero-stock UX
+
+- **Over-stock (`desiredKg > availableWeightKg > 0`):** a `warning` `Alert` shows the current ready stock (`Stok siap jual saat ini X,XX kg`). If that stock still meets `minOrderKg`, a **Sesuaikan ke X,XX kg** button caps the input. The customer can also keep the larger amount — the WhatsApp message then adds `Pesanan saya melebihi stok siap jual di website (X.XX kg). Apakah bisa dipenuhi?`.
+- **Zero stock (`availableWeightKg === 0`):** an `info` `Alert` explains that stock is empty, the name and pickup controls are hidden, and the CTA switches to **Tanya Ketersediaan Stok via WhatsApp** with the stock-inquiry template (including `sekitar X.XX kg` only when the weight input is valid).
+
+Message templates are documented in [Development phases — Standard Bahasa Indonesia message templates](../product/development-phases.md#6-standard-bahasa-indonesia-message-templates) and built by `buildWhatsappOrderMessage` / `buildWhatsappStockInquiryMessage` in `src/lib/format.ts`.
+
+### Store info footer
+
+Store address (`MapPin`) and operating hours (`Clock`, `font-mono`) from the product record (each row hidden when empty), plus a subtle **Masuk Admin** link to `/login`.
+
+---
+
+## Verification
+
+```sh
+npm run format
+npm run check
+```
+
+`apps/web/tests/storefront-page.test.tsx` covers:
+
+- Hero, stock badge, average size, price, image, and footer rendering at `/`.
+- Live Rupiah and fish-range estimates while typing `kg`, including decimal commas and quick-pick chips.
+- Exact decoded `wa.me` message and URL encoding for every pickup option, plus the optional name line.
+- Minimum-order, decimal-precision, and empty-input validation disabling the CTA.
+- Over-stock warning, the cap button, and the extra stock note in the WhatsApp message.
+- Zero-stock inquiry CTA and message variants.
+- API error state with a successful retry, and live stock refresh on `visibilitychange`.
+
+---
+
+- [Documentation hub](../README.md)
+- [Product & store settings](product-settings.md)
+- [Design system](design-system.md)
+- [Technical debt](../tech-debt.md)
+- [Development phases](../product/development-phases.md)

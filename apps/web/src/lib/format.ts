@@ -81,15 +81,25 @@ export function buildWhatsappOrderMessage(params: {
   avgFishPerKg: number;
   pickupLabel?: string;
   customerName?: string;
+  availableWeightKg?: number;
 }): string {
+  const weightHundredths = numberToHundredths(params.weightKg);
   const weightFormatted = params.weightKg.toFixed(2);
   const fishEstimate = formatFishRange(params.weightKg, params.avgFishPerKg);
-  const totalEstimate = formatRupiah(
-    Math.round(params.weightKg * params.pricePerKgIdr),
-  );
+  const totalIdr =
+    calculateCashInflowIdr(weightHundredths, params.pricePerKgIdr) ??
+    Math.round(params.weightKg * params.pricePerKgIdr);
+  const totalEstimate = formatRupiah(totalIdr);
   const pricePerKg = formatRupiah(params.pricePerKgIdr);
   const pickup = params.pickupLabel ?? 'COD (Bayar di Tempat)';
-  const customer = params.customerName ?? 'Budi';
+  const customer = (params.customerName ?? 'Budi').trim();
+  const available = params.availableWeightKg;
+  const stockNote =
+    available !== undefined &&
+    available > 0 &&
+    weightHundredths > numberToHundredths(available)
+      ? `Pesanan saya melebihi stok siap jual di website (${available.toFixed(2)} kg). Apakah bisa dipenuhi?`
+      : '';
 
   return [
     `Halo Admin, saya ingin memesan *${params.productName}*.`,
@@ -97,10 +107,24 @@ export function buildWhatsappOrderMessage(params: {
     `• Berat pesanan: ${weightFormatted} kg (estimasi ${fishEstimate})`,
     `• Estimasi harga: ${totalEstimate} (${pricePerKg}/kg)`,
     `• Metode pengambilan: ${pickup}`,
-    `• Nama pemesan: ${customer}`,
+    ...(customer ? [`• Nama pemesan: ${customer}`] : []),
+    ...(stockNote ? ['', stockNote] : []),
     '',
     'Mohon info ketersediaan dan total akhirnya setelah ditimbang ya. Terima kasih!',
   ].join('\n');
+}
+
+export function buildWhatsappStockInquiryMessage(params: {
+  productName: string;
+  weightKg?: number;
+}): string {
+  const weight = params.weightKg;
+  const request =
+    weight !== undefined && Number.isFinite(weight) && weight > 0
+      ? `Kapan stok siap jual tersedia kembali untuk pesanan sekitar ${weight.toFixed(2)} kg?`
+      : 'Kapan stok siap jual tersedia kembali?';
+
+  return `Halo Admin, saya melihat stok *${params.productName}* di website sedang habis. ${request} Terima kasih!`;
 }
 
 export function buildWhatsappUrl(phone: string, message: string): string {

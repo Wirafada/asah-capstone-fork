@@ -18,8 +18,8 @@ git pull --ff-only
 echo "==> Building Docker images..."
 docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" build
 
-echo "==> Starting PostgreSQL..."
-docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" up -d postgres
+echo "==> Starting PostgreSQL and waiting until healthy..."
+docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" up -d --wait postgres
 
 echo "==> Running database migrations..."
 docker compose --env-file "${ENV_FILE}" -f "${COMPOSE_FILE}" run --rm --no-deps api \

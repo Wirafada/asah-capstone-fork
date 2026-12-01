@@ -131,23 +131,20 @@ tooling/
 
 ## 4. Configuration & independent production builds
 
-| App | Variable            | Default                        | Meaning                                                                                |
-| --- | ------------------- | ------------------------------ | -------------------------------------------------------------------------------------- |
-| API | `NODE_ENV`          | `development`                  | `development`, `test`, or `production`                                                 |
-| API | `PORT`              | `3000`                         | Listening port (`1`–`65535`)                                                           |
-| API | `CLIENT_ORIGIN`     | `http://localhost:5173`        | Exact allowed customer frontend origin without path or trailing slash                  |
-| API | `ADMIN_ORIGIN`      | `CLIENT_ORIGIN`                | Exact allowed admin origin (for CSRF & password-reset links; `https://admin.<domain>`) |
-| API | `TRUST_PROXY`       | `false`                        | Proxy trust setting (`false`, `true`, or hop count `1`–`10`; `1` behind Caddy)         |
-| Web | `VITE_API_BASE_URL` | `http://localhost:3000/api/v1` | Public API URL compiled into the bundle (never put secrets in `VITE_*`)                |
-| Web | `VITE_ADMIN_HOST`   | _(empty)_                      | Optional hostname (`admin.<domain>`) to split customer vs admin SPA routes             |
+| App | Variable            | Default                        | Meaning                                                                 |
+| --- | ------------------- | ------------------------------ | ----------------------------------------------------------------------- |
+| API | `NODE_ENV`          | `development`                  | `development`, `test`, or `production`                                  |
+| API | `PORT`              | `3000`                         | Listening port (`1`–`65535`)                                            |
+| API | `CLIENT_ORIGIN`     | `http://localhost:5173`        | Exact allowed frontend origin without path or trailing slash            |
+| Web | `VITE_API_BASE_URL` | `http://localhost:3000/api/v1` | Public API URL compiled into the bundle (never put secrets in `VITE_*`) |
 
 ```sh
 npm run build
 npm run start --workspace @fullstack/api
 ```
 
-- **API (`apps/api/dist/server.js`):** Validates environment before binding its port, requires `https://` for `CLIENT_ORIGIN` and `ADMIN_ORIGIN` in `production`, sets `trust proxy` from `TRUST_PROXY`, and drains active requests/mailers within 10 seconds on `SIGINT`/`SIGTERM`. Server startup never runs migrations automatically.
-- **Web (`apps/web/dist`):** Static SPA bundle served separately from Express. Configure your static host to rewrite client routes (`/login`, `/dashboard/*`, `/settings/password`) to `index.html`, and host web + API on HTTPS same-site domains so `SameSite=Lax` refresh cookies work in production. See [Production VPS Deployment Guide](deployment.md) for the Docker Compose + Caddy + GHCR production setup.
+- **API (`apps/api/dist/server.js`):** Validates environment before binding its port, requires `https://` `CLIENT_ORIGIN` in `production`, and drains active requests/mailers within 10 seconds on `SIGINT`/`SIGTERM`. Server startup never runs migrations automatically.
+- **Web (`apps/web/dist`):** Static SPA bundle served separately from Express. Configure your static host to rewrite client routes (`/login`, `/dashboard/*`, `/settings/password`) to `index.html`, and host web + API on HTTPS same-site domains so `SameSite=Lax` refresh cookies work in production.
 
 ---
 

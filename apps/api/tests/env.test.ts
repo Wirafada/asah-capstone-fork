@@ -7,6 +7,8 @@ describe('environment configuration', () => {
       NODE_ENV: 'development',
       PORT: 3000,
       CLIENT_ORIGIN: 'http://localhost:5173',
+      ADMIN_ORIGIN: 'http://localhost:5173',
+      TRUST_PROXY: false,
     });
   });
 
@@ -17,6 +19,22 @@ describe('environment configuration', () => {
       PORT: 4000,
       NODE_ENV: 'production',
     });
+  });
+
+  it('supports distinct ADMIN_ORIGIN and TRUST_PROXY values', () => {
+    expect(
+      parseEnvironment({
+        CLIENT_ORIGIN: 'https://usahagurame.example',
+        ADMIN_ORIGIN: 'https://admin.usahagurame.example',
+        TRUST_PROXY: '1',
+      }),
+    ).toMatchObject({
+      CLIENT_ORIGIN: 'https://usahagurame.example',
+      ADMIN_ORIGIN: 'https://admin.usahagurame.example',
+      TRUST_PROXY: 1,
+    });
+    expect(parseEnvironment({ TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
+    expect(parseEnvironment({ TRUST_PROXY: '' }).TRUST_PROXY).toBe(false);
   });
 
   it.each(['0', '65536', '3000.5', 'abc', ''])(
@@ -33,7 +51,17 @@ describe('environment configuration', () => {
     'https://example.com/path',
   ])('rejects an invalid frontend origin: %s', (CLIENT_ORIGIN) => {
     expect(() => parseEnvironment({ CLIENT_ORIGIN })).toThrow(/CLIENT_ORIGIN/);
+    expect(() => parseEnvironment({ ADMIN_ORIGIN: CLIENT_ORIGIN })).toThrow(
+      /ADMIN_ORIGIN/,
+    );
   });
+
+  it.each(['-1', '11', '1.5', 'yes'])(
+    'rejects an invalid TRUST_PROXY value: %s',
+    (TRUST_PROXY) => {
+      expect(() => parseEnvironment({ TRUST_PROXY })).toThrow(/TRUST_PROXY/);
+    },
+  );
 
   it('reports invalid configuration fields without exposing their values', () => {
     expect(() =>

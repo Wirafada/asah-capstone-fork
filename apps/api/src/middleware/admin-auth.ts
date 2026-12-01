@@ -7,7 +7,7 @@ const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function createAdminAuthMiddleware(
   authService: Pick<AuthService, 'authenticate'>,
-  clientOrigin: Environment['CLIENT_ORIGIN'],
+  adminOrigin: Environment['CLIENT_ORIGIN'],
 ) {
   const requireAdminAuth: RequestHandler = async (req, res, next) => {
     const match = /^Bearer ([^\s]+)$/i.exec(req.get('Authorization') ?? '');
@@ -37,7 +37,7 @@ export function createAdminAuthMiddleware(
     }
     if (
       req.get('X-CSRF-Protection') !== '1' ||
-      (req.get('Origin') && req.get('Origin') !== clientOrigin)
+      (req.get('Origin') && req.get('Origin') !== adminOrigin)
     ) {
       throw new HttpError(
         403,

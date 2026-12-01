@@ -25,22 +25,25 @@ const config = parseEnvironment(process.env);
 const authConfig = parseAuthEnvironment(process.env);
 if (
   config.NODE_ENV === 'production' &&
-  !config.CLIENT_ORIGIN.startsWith('https://')
+  (!config.CLIENT_ORIGIN.startsWith('https://') ||
+    !config.ADMIN_ORIGIN.startsWith('https://'))
 ) {
-  throw new Error('CLIENT_ORIGIN wajib menggunakan HTTPS dalam production.');
+  throw new Error(
+    'CLIENT_ORIGIN dan ADMIN_ORIGIN wajib menggunakan HTTPS dalam production.',
+  );
 }
 const pool = createPool(authConfig.DATABASE_URL);
 const mailer = createMailer(authConfig);
 const authService = createAuthService(
   pool,
   authConfig,
-  config.CLIENT_ORIGIN,
+  config.ADMIN_ORIGIN,
   mailer,
 );
 const auth = createAuthHttp(authService, authConfig, config);
 const adminMiddleware = createAdminAuthMiddleware(
   authService,
-  config.CLIENT_ORIGIN,
+  config.ADMIN_ORIGIN,
 );
 const productRouters = createProductHttp(
   createProductService(pool),

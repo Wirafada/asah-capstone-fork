@@ -17,14 +17,16 @@ import { validate } from '../validation/validate.js';
 export function createAuthHttp(
   service: AuthService,
   config: AuthConfig,
-  environment: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'>,
+  environment: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'> &
+    Partial<Pick<Environment, 'ADMIN_ORIGIN'>>,
 ) {
   const router = Router();
   const controller = createAuthController(service, environment.NODE_ENV);
+  const adminOrigin = environment.ADMIN_ORIGIN ?? environment.CLIENT_ORIGIN;
   const csrf: RequestHandler = (req, _res, next) => {
     if (
       req.get('X-CSRF-Protection') !== '1' ||
-      (req.get('Origin') && req.get('Origin') !== environment.CLIENT_ORIGIN)
+      (req.get('Origin') && req.get('Origin') !== adminOrigin)
     ) {
       throw new HttpError(
         403,

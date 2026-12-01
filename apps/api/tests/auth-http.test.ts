@@ -126,6 +126,51 @@ describe('authentication HTTP contract', () => {
     expect(service.login).not.toHaveBeenCalled();
     expect(service.refresh).not.toHaveBeenCalled();
   });
+
+  it('enforces ADMIN_ORIGIN for auth CSRF while allowing CLIENT_ORIGIN CORS', async () => {
+    const splitEnv = {
+      NODE_ENV: 'production' as const,
+      CLIENT_ORIGIN: 'https://usahagurame.example',
+      ADMIN_ORIGIN: 'https://admin.usahagurame.example',
+      TRUST_PROXY: 1,
+    };
+    const service = {
+      recoveryAvailable: true,
+      login: vi.fn().mockResolvedValue({
+        user,
+        accessToken: 'access-jwt',
+        expiresIn: 900,
+        refreshToken: 'r'.repeat(43),
+        expiresAt: new Date(Date.now() + 604800000),
+      }),
+      refresh: vi.fn(),
+      logout: vi.fn(),
+      authenticate: vi.fn(),
+      changePassword: vi.fn(),
+      requestReset: vi.fn(),
+      resetPassword: vi.fn(),
+    } satisfies AuthService;
+    const http = createAuthHttp(service, authConfig, splitEnv);
+    const splitApp = createApp(splitEnv, http.router);
+
+    await request(splitApp)
+      .post('/api/v1/auth/login')
+      .set({
+        'X-CSRF-Protection': '1',
+        Origin: 'https://usahagurame.example',
+      })
+      .send({ email: user.email, password: 'password' })
+      .expect(403);
+
+    await request(splitApp)
+      .post('/api/v1/auth/login')
+      .set({
+        'X-CSRF-Protection': '1',
+        Origin: 'https://admin.usahagurame.example',
+      })
+      .send({ email: user.email, password: 'password' })
+      .expect(200);
+  });
   it('returns field errors before accessing the authentication service', async () => {
     const { app, service } = setup();
     const response = await request(app)

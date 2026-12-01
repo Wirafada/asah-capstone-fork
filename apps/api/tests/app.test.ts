@@ -65,4 +65,43 @@ describe('HTTP application', () => {
       'https://other.example',
     );
   });
+
+  it('allows both CLIENT_ORIGIN and ADMIN_ORIGIN via CORS when configured', async () => {
+    const splitApp = createApp({
+      NODE_ENV: 'production',
+      CLIENT_ORIGIN: 'https://usahagurame.example',
+      ADMIN_ORIGIN: 'https://admin.usahagurame.example',
+      TRUST_PROXY: 1,
+    });
+    const customer = await request(splitApp)
+      .get('/api/v1/health')
+      .set('Origin', 'https://usahagurame.example')
+      .expect(200);
+    expect(customer.headers['access-control-allow-origin']).toBe(
+      'https://usahagurame.example',
+    );
+
+    const admin = await request(splitApp)
+      .get('/api/v1/health')
+      .set('Origin', 'https://admin.usahagurame.example')
+      .expect(200);
+    expect(admin.headers['access-control-allow-origin']).toBe(
+      'https://admin.usahagurame.example',
+    );
+  });
+
+  it('resolves client IP from X-Forwarded-For only when TRUST_PROXY is enabled', async () => {
+    const direct = createApp({
+      NODE_ENV: 'production',
+      CLIENT_ORIGIN: 'https://usahagurame.example',
+    });
+    expect(direct.get('trust proxy')).toBe(false);
+
+    const proxied = createApp({
+      NODE_ENV: 'production',
+      CLIENT_ORIGIN: 'https://usahagurame.example',
+      TRUST_PROXY: 1,
+    });
+    expect(proxied.get('trust proxy')).toBe(1);
+  });
 });

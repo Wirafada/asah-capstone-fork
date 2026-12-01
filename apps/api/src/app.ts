@@ -5,7 +5,8 @@ import { errorHandler, notFound } from './middleware/error-handler.js';
 import { apiRouter } from './routes/index.js';
 
 export function createApp(
-  config: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'>,
+  config: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'> &
+    Partial<Pick<Environment, 'ADMIN_ORIGIN' | 'TRUST_PROXY'>>,
   authRouter?: Router,
   productRouters?: { publicRouter: Router; adminRouter: Router },
   inventoryRouter?: Router,
@@ -16,13 +17,20 @@ export function createApp(
 ) {
   const app = express();
   app.disable('x-powered-by');
+  app.set('trust proxy', config.TRUST_PROXY ?? false);
   app.use((_req, res, next) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     next();
   });
+  const allowedOrigins = Array.from(
+    new Set([
+      config.CLIENT_ORIGIN,
+      config.ADMIN_ORIGIN ?? config.CLIENT_ORIGIN,
+    ]),
+  );
   app.use(
     cors({
-      origin: config.CLIENT_ORIGIN,
+      origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
       credentials: true,
       exposedHeaders: ['Content-Disposition'],
     }),

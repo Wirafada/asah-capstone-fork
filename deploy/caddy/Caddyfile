@@ -30,3 +30,8 @@
 		reverse_proxy web:80
 	}
 }
+
+{$API_DOMAIN} {
+	import common_headers
+	reverse_proxy api:3000
+}

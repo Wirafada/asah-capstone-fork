@@ -1,0 +1,55 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(security_headers) {
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+(spa_static) {
+	root * /srv/web
+	encode zstd gzip
+
+	@assets path /assets/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	@html path /index.html /
+	header @html Cache-Control "no-cache"
+
+	try_files {path} /index.html
+	file_server
+}
+
+www.{$BASE_DOMAIN} {
+	redir https://{$BASE_DOMAIN}{uri} permanent
+}
+
+{$BASE_DOMAIN} {
+	import security_headers
+	import spa_static
+}
+
+admin.{$BASE_DOMAIN} {
+	import security_headers
+	header X-Robots-Tag "noindex, nofollow"
+	import spa_static
+}
+
+api.{$BASE_DOMAIN} {
+	encode zstd gzip
+	header -Server
+
+	request_body {
+		max_size 2MB
+	}
+
+	reverse_proxy api:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+}

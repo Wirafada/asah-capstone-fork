@@ -1,9 +1,10 @@
 import { lazy, Suspense } from 'react';
-import { BrowserRouter, Link, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
 import { LoaderCircle } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { AdminLayout } from './components/admin-layout';
 import { AuthGuard } from './components/auth-guard';
+import { resolveAppMode, type AppMode } from './lib/app-mode';
 import { useTheme } from './lib/theme';
 import { AuthPage } from './pages/auth-page';
 import { DashboardPage } from './pages/dashboard-page';
@@ -46,82 +47,102 @@ function RouteFallback() {
   );
 }
 
-export default function App() {
+function NotFoundPage() {
+  return (
+    <main className="grid min-h-svh place-content-center gap-4 bg-background p-6 text-center text-foreground">
+      <h1 className="text-2xl font-semibold">Halaman tidak ditemukan</h1>
+      <Link to="/" className="text-primary underline">
+        Kembali ke beranda
+      </Link>
+    </main>
+  );
+}
+
+export default function App({
+  mode = resolveAppMode(),
+}: {
+  mode?: AppMode;
+} = {}) {
   const { resolved } = useTheme();
+  const includeAdminRoutes = mode !== 'customer';
 
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<StorefrontPage />} />
-        <Route path="/status" element={<StatusPage />} />
-        <Route element={<AuthGuard guest />}>
-          <Route
-            path="/login"
-            element={<AuthPage key="login" mode="login" />}
-          />
-        </Route>
         <Route
-          path="/forgot-password"
-          element={<AuthPage key="forgot" mode="forgot" />}
-        />
-        <Route
-          path="/reset-password"
-          element={<AuthPage key="reset" mode="reset" />}
-        />
-        <Route element={<AuthGuard />}>
-          <Route element={<AdminLayout />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route
-              path="/dashboard/product"
-              element={
-                <Suspense fallback={<RouteFallback />}>
-                  <ProductSettingsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/dashboard/inventory"
-              element={
-                <Suspense fallback={<RouteFallback />}>
-                  <InventoryPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/dashboard/harvests"
-              element={
-                <Suspense fallback={<RouteFallback />}>
-                  <HarvestsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/dashboard/transactions"
-              element={
-                <Suspense fallback={<RouteFallback />}>
-                  <TransactionsPage />
-                </Suspense>
-              }
-            />
-            <Route
-              path="/settings/password"
-              element={<AuthPage key="change" mode="change" />}
-            />
-          </Route>
-        </Route>
-        <Route
-          path="*"
+          path="/"
           element={
-            <main className="grid min-h-svh place-content-center gap-4 bg-background p-6 text-center text-foreground">
-              <h1 className="text-2xl font-semibold">
-                Halaman tidak ditemukan
-              </h1>
-              <Link to="/" className="text-primary underline">
-                Kembali ke beranda
-              </Link>
-            </main>
+            mode === 'admin' ? (
+              <Navigate to="/dashboard" replace />
+            ) : (
+              <StorefrontPage />
+            )
           }
         />
+        <Route
+          path="/status"
+          element={<StatusPage showAdminLink={mode === 'all'} />}
+        />
+        {includeAdminRoutes && (
+          <>
+            <Route element={<AuthGuard guest />}>
+              <Route
+                path="/login"
+                element={<AuthPage key="login" mode="login" />}
+              />
+            </Route>
+            <Route
+              path="/forgot-password"
+              element={<AuthPage key="forgot" mode="forgot" />}
+            />
+            <Route
+              path="/reset-password"
+              element={<AuthPage key="reset" mode="reset" />}
+            />
+            <Route element={<AuthGuard />}>
+              <Route element={<AdminLayout />}>
+                <Route path="/dashboard" element={<DashboardPage />} />
+                <Route
+                  path="/dashboard/product"
+                  element={
+                    <Suspense fallback={<RouteFallback />}>
+                      <ProductSettingsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/dashboard/inventory"
+                  element={
+                    <Suspense fallback={<RouteFallback />}>
+                      <InventoryPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/dashboard/harvests"
+                  element={
+                    <Suspense fallback={<RouteFallback />}>
+                      <HarvestsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/dashboard/transactions"
+                  element={
+                    <Suspense fallback={<RouteFallback />}>
+                      <TransactionsPage />
+                    </Suspense>
+                  }
+                />
+                <Route
+                  path="/settings/password"
+                  element={<AuthPage key="change" mode="change" />}
+                />
+              </Route>
+            </Route>
+          </>
+        )}
+        <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <Toaster richColors position="top-right" closeButton theme={resolved} />
     </BrowserRouter>

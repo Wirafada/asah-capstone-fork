@@ -1,4 +1,5 @@
 import { useApiHealth } from '../hooks/use-api-health';
+import { resolveAppMode } from '../lib/app-mode';
 
 const messages = {
   loading: 'Checking the API connection…',
@@ -6,7 +7,11 @@ const messages = {
   failed: 'Unable to connect to the API. Please try again.',
 };
 
-export function StatusPage() {
+export function StatusPage({
+  showAdminLink = resolveAppMode() !== 'customer',
+}: {
+  showAdminLink?: boolean;
+}) {
   const { state, retry } = useApiHealth();
 
   return (
@@ -25,13 +30,15 @@ export function StatusPage() {
           Your application is up and running. Check the connection below to get
           started.
         </p>
-        <a
-          href="/login"
-          lang="id"
-          className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
-        >
-          Masuk admin
-        </a>
+        {showAdminLink && (
+          <a
+            href="/login"
+            lang="id"
+            className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            Masuk admin
+          </a>
+        )}
         <div className="mt-8 rounded-[var(--radius-control)] border border-border bg-muted p-5">
           <div className="flex items-center gap-3">
             <span

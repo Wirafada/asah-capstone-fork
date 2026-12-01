@@ -13,6 +13,7 @@ export async function migrate(
       dbClient: client,
       direction,
       dir: fileURLToPath(new URL('./migrations/', import.meta.url)),
+      ignorePattern: '.*\\.(?:map|d\\.ts)',
       migrationsTable: 'pgmigrations',
       migrationsSchema: schema,
       schema,

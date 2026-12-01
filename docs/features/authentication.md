@@ -48,8 +48,8 @@ SMTP settings are required only when enabling recovery emails; when enabled, sup
 | `REFRESH_RATE_LIMIT`, `REFRESH_RATE_WINDOW_SECONDS`                 | Refresh requests and a separate logout budget allowed per IP/window.                                                                                             |
 | `CHANGE_PASSWORD_RATE_LIMIT`, `CHANGE_PASSWORD_RATE_WINDOW_SECONDS` | Password-change requests allowed per IP/window.                                                                                                                  |
 | `RESET_PASSWORD_RATE_LIMIT`, `RESET_PASSWORD_RATE_WINDOW_SECONDS`   | Password-reset submissions allowed per IP/window.                                                                                                                |
-| `PORT`, `CLIENT_ORIGIN`                                             | API port and exact allowed frontend origin (local defaults: `3000` and `http://localhost:5173`).                                                                 |
-| `VITE_API_BASE_URL`                                                 | Public API base URL in `apps/web/.env`, including `/api/v1` (local default: `http://localhost:3000/api/v1`).                                                     |
+| `PORT`, `CLIENT_ORIGIN`, `ADMIN_ORIGIN`, `TRUST_PROXY`              | API port, customer/admin allowed origins (`ADMIN_ORIGIN` defaults to `CLIENT_ORIGIN`), and proxy hop setting (`false` locally; `1` behind Caddy).                |
+| `VITE_API_BASE_URL`, `VITE_ADMIN_HOST`                              | Public API base URL and optional admin hostname (`admin.<domain>`) in `apps/web/.env`.                                                                           |
 
 Rate limits must be positive integers up to `100000`, with windows between `1` and `86400` seconds. Exceeded budgets return HTTP `429` with `Retry-After` and a Bahasa Indonesia warning. Approved token lifetimes are validated in `.env.example`: `ACCESS_TOKEN_TTL_SECONDS=900`, `REFRESH_TOKEN_TTL_SECONDS=604800`, and `PASSWORD_RESET_TTL_SECONDS=1800`.
 
@@ -71,7 +71,7 @@ npm run db:seed:admin
 
 ## Auth API contract (`/api/v1/auth`)
 
-Every `POST` requires `X-CSRF-Protection: 1` and an allowed `Origin` (`CLIENT_ORIGIN`). Cookie endpoints require `withCredentials: true`. All auth responses set `Cache-Control: no-store`.
+Every `POST` requires `X-CSRF-Protection: 1` and an allowed `Origin` (`ADMIN_ORIGIN`, defaulting to `CLIENT_ORIGIN`). Cookie endpoints require `withCredentials: true`. All auth responses set `Cache-Control: no-store`.
 
 | Method & path           | Body or authentication                                            | Success                                                       |
 | ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -85,9 +85,9 @@ Every `POST` requires `X-CSRF-Protection: 1` and an allowed `Origin` (`CLIENT_OR
 
 ### Reusable admin middleware (`src/middleware/admin-auth.ts`)
 
-Protected admin modules (`/api/v1/admin/*`, starting with [Product & Store Settings](product-settings.md)) share `createAdminAuthMiddleware(authService, clientOrigin)`:
+Protected admin modules (`/api/v1/admin/*`, starting with [Product & Store Settings](product-settings.md)) share `createAdminAuthMiddleware(authService, adminOrigin)`:
 
-- `requireCsrf`: Enforces `X-CSRF-Protection: 1` and validates `Origin === CLIENT_ORIGIN` (when an `Origin` header is present) on `POST`, `PUT`, `PATCH`, and `DELETE`, rejecting violations with `403 FORBIDDEN_ORIGIN`.
+- `requireCsrf`: Enforces `X-CSRF-Protection: 1` and validates `Origin === ADMIN_ORIGIN` (when an `Origin` header is present) on `POST`, `PUT`, `PATCH`, and `DELETE`, rejecting violations with `403 FORBIDDEN_ORIGIN`.
 - `requireAdminAuth`: Extracts `Authorization: Bearer <token>`, verifies JWT claims and active database session via `authService.authenticate`, checks `user.role === 'admin'`, and populates `res.locals.auth`.
 
 ---

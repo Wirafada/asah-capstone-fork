@@ -11,7 +11,8 @@ Follow the reading order that matches your goal:
 1. **[Product knowledge](product/product-knowledge.md)** — Understand the business model, customer WhatsApp flow, and why harvests, sellable inventory, and transactions are strictly separated.
 2. **[Developer onboarding](onboarding.md)** — Configure PostgreSQL and `.env` files, run migrations and seeders (`db:seed:admin` and `db:seed:product`), learn layer conventions, and run `npm run check`.
 3. **[Development phases](product/development-phases.md)** — See what has been completed (Phases 0–7) and how each phase was built.
-4. **Feature docs (`features/`)** — Read the contract and implementation details for the module you are working on:
+4. **[Production deployment](deployment.md)** — Provision an Ubuntu 26.04 LTS VPS (`2 vCPU / 2 GB RAM / 40 GB disk`), configure subdomains (`<domain>`, `admin.`, `api.`), GHCR CI/CD, and manual `pg_dump` backups.
+5. **Feature docs (`features/`)** — Read the contract and implementation details for the module you are working on:
    - [Admin authentication](features/authentication.md)
    - [Product & store settings](features/product-settings.md)
    - [Customer storefront & WhatsApp order flow](features/storefront.md)
@@ -21,7 +22,7 @@ Follow the reading order that matches your goal:
    - [Sales transactions & WA receipts](features/transactions.md)
    - [KPI dashboard & CSV exports](features/dashboard.md)
    - [Design system & dark/light theming](features/design-system.md)
-5. **[Technical debt](tech-debt.md)** — Check which frontend screens, dialogs, and states diverge from Wonder Design and which backend/infrastructure hardening items remain queued before modifying code.
+6. **[Technical debt](tech-debt.md)** — Check which frontend screens, dialogs, and states diverge from Wonder Design and which backend/infrastructure hardening items remain queued before modifying code.
 
 ### 2. Product Owner / Capstone Evaluator
 
@@ -37,6 +38,7 @@ Follow the reading order that matches your goal:
 docs/
   README.md                          Documentation hub & reading paths (start here)
   onboarding.md                      Developer setup, architecture conventions, builds, and verification
+  deployment.md                      Ubuntu 26.04 VPS Docker/Caddy deployment, GHCR CI/CD, and backup runbook
   tech-debt.md                       Wonder Design UI coverage gaps & backend/infrastructure backlog
   product/
     product-knowledge.md             Confirmed business rules and domain definitions

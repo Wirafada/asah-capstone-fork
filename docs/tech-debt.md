@@ -117,14 +117,11 @@ The `Capstone Project Front-End UI` Wonder file currently contains artboards acr
 
 ## Backend & infrastructure tech debt
 
-### 1. Reverse-proxy `trust proxy` & distributed rate limiting (`apps/api`)
+### 1. Reverse-proxy `trust proxy` & distributed rate limiting (`apps/api`) _(Partially resolved)_
 
-- **Gap:** `createApp` (`apps/api/src/app.ts`) does not configure `app.set('trust proxy', ...)` yet, and admin routers (`createAdminRouter` in `apps/api/src/middleware/admin-router.ts`) use `express-rate-limit` with its default in-memory store keyed by `req.ip` before `requireAdminAuth`.
-- **Impact:**
-  - If deployed behind a reverse proxy / load balancer (Nginx, Caddy, Cloudflare, PaaS) without `trust proxy`, `req.ip` resolves to the proxy address for all clients, causing them to share a single rate-limit bucket.
-  - If deployed directly without a proxy, `trust proxy` must stay disabled (`false`) so clients cannot spoof `X-Forwarded-For`.
-  - Multi-instance deployments do not share in-memory rate-limit counters.
-- **Resolution path:** Introduce a validated `TRUST_PROXY` env var (default `false`; set to `1` or trusted proxy CIDRs when behind a reverse proxy), apply `app.set('trust proxy', config.TRUST_PROXY)` in `createApp`, and adopt a shared store (e.g., Redis/PostgreSQL) plus per-admin user rate limiting once deployment topology is finalized.
+- **Resolved:** `apps/api/src/config/env.ts` and `apps/api/src/app.ts` now expose `TRUST_PROXY` (`false` by default, `1` in single-hop Caddy production behind `deploy/compose.yml`), ensuring `req.ip` resolves the client IP accurately on a single-VPS deployment.
+- **Remaining gap:** Admin and auth routers (`createAdminRouter`, `createAuthHttp`) still use `express-rate-limit` with its default in-memory store keyed by `req.ip` before `requireAdminAuth`, so multi-instance deployments would not share rate-limit counters.
+- **Resolution path:** Adopt a shared store (e.g., Redis/PostgreSQL) plus per-admin user rate limiting if scaling beyond a single API container.
 
 ### 2. Unvalidated foreign key (`NOT VALID`) for legacy `inventory_movements` rows (`apps/api`)
 

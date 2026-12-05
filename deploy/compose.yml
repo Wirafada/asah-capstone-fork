@@ -1,7 +1,15 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: '10m'
+    max-file: '3'
+
 services:
   postgres:
     image: postgres:17-alpine
     restart: unless-stopped
+    mem_limit: 384m
+    logging: *default-logging
     environment:
       POSTGRES_DB: ${POSTGRES_DB}
       POSTGRES_USER: ${POSTGRES_USER}
@@ -9,7 +17,7 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}']
       interval: 10s
       timeout: 5s
       retries: 5
@@ -20,6 +28,10 @@ services:
       context: ..
       dockerfile: deploy/api/Dockerfile
     restart: unless-stopped
+    mem_limit: 384m
+    logging: *default-logging
+    environment:
+      NODE_OPTIONS: --max-old-space-size=256
     env_file:
       - .env
     depends_on:
@@ -28,9 +40,9 @@ services:
     healthcheck:
       test:
         [
-          "CMD",
-          "node",
-          "-e",
+          'CMD',
+          'node',
+          '-e',
           "fetch('http://127.0.0.1:3000/api/v1/health').then((r)=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
         ]
       interval: 15s
@@ -45,12 +57,15 @@ services:
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api/v1}
         VITE_ADMIN_HOST: ${VITE_ADMIN_HOST:-}
+        VITE_DEVELOPER_HOST: ${VITE_DEVELOPER_HOST:-}
     restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
     depends_on:
       api:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1"]
+      test: ['CMD-SHELL', 'wget -qO- http://127.0.0.1:80/ >/dev/null || exit 1']
       interval: 15s
       timeout: 5s
       retries: 3
@@ -59,12 +74,14 @@ services:
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    mem_limit: 128m
+    logging: *default-logging
     env_file:
       - .env
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

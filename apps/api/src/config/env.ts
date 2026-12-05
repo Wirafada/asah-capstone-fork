@@ -5,6 +5,8 @@ export interface Environment {
   PORT: number;
   CLIENT_ORIGIN: string;
   ADMIN_ORIGIN: string;
+  DEVELOPER_ORIGIN?: string;
+  DEVELOPER_ACCESS_KEY?: string;
   TRUST_PROXY: boolean | number;
 }
 
@@ -49,6 +51,8 @@ const environmentSchema = Joi.object<Environment>({
   PORT: Joi.number().integer().min(1).max(65535).default(3000),
   CLIENT_ORIGIN: originSchema.default('http://localhost:5173'),
   ADMIN_ORIGIN: originSchema.empty(''),
+  DEVELOPER_ORIGIN: originSchema.empty(''),
+  DEVELOPER_ACCESS_KEY: Joi.string().min(12).max(256).empty(''),
   TRUST_PROXY: trustProxySchema,
 }).unknown(true);
 
@@ -64,11 +68,18 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): Environment {
       `Invalid environment configuration: ${fields}. Check apps/api/.env.example; origins must be HTTP(S) origins without a path or trailing slash.`,
     );
   }
-  return {
+  const result: Environment = {
     NODE_ENV: value.NODE_ENV,
     PORT: value.PORT,
     CLIENT_ORIGIN: value.CLIENT_ORIGIN,
     ADMIN_ORIGIN: value.ADMIN_ORIGIN ?? value.CLIENT_ORIGIN,
     TRUST_PROXY: value.TRUST_PROXY,
   };
+  if (value.DEVELOPER_ORIGIN) {
+    result.DEVELOPER_ORIGIN = value.DEVELOPER_ORIGIN;
+  }
+  if (value.DEVELOPER_ACCESS_KEY) {
+    result.DEVELOPER_ACCESS_KEY = value.DEVELOPER_ACCESS_KEY;
+  }
+  return result;
 }

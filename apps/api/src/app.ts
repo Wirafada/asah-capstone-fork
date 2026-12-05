@@ -6,7 +6,9 @@ import { apiRouter } from './routes/index.js';
 
 export function createApp(
   config: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'> &
-    Partial<Pick<Environment, 'ADMIN_ORIGIN' | 'TRUST_PROXY'>>,
+    Partial<
+      Pick<Environment, 'ADMIN_ORIGIN' | 'DEVELOPER_ORIGIN' | 'TRUST_PROXY'>
+    >,
   authRouter?: Router,
   productRouters?: { publicRouter: Router; adminRouter: Router },
   inventoryRouter?: Router,
@@ -14,6 +16,7 @@ export function createApp(
   transactionRouter?: Router,
   dashboardRouter?: Router,
   exportRouter?: Router,
+  developerRouter?: Router,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -23,10 +26,13 @@ export function createApp(
     next();
   });
   const allowedOrigins = Array.from(
-    new Set([
-      config.CLIENT_ORIGIN,
-      config.ADMIN_ORIGIN ?? config.CLIENT_ORIGIN,
-    ]),
+    new Set(
+      [
+        config.CLIENT_ORIGIN,
+        config.ADMIN_ORIGIN ?? config.CLIENT_ORIGIN,
+        config.DEVELOPER_ORIGIN,
+      ].filter((origin): origin is string => Boolean(origin)),
+    ),
   );
   app.use(
     cors({
@@ -55,6 +61,9 @@ export function createApp(
   }
   if (exportRouter) {
     app.use('/api/v1/admin/exports', exportRouter);
+  }
+  if (developerRouter) {
+    app.use('/api/v1/developer', developerRouter);
   }
   app.use('/api/v1', apiRouter);
   app.use(notFound);

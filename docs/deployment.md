@@ -4,7 +4,7 @@ This guide deploys the monorepo directly on a Linux VPS using Docker Compose—b
 
 ## Architecture
 
-- **Caddy** (`caddy:2-alpine`): Terminates HTTPS (automatic Let's Encrypt certificates) for both the public storefront (`APP_DOMAIN`) and admin subdomain (`ADMIN_DOMAIN`), routing `/api/*` to `api:3000` and all other requests to `web:80`.
+- **Caddy** (`caddy:2-alpine`): Terminates HTTPS (automatic Let's Encrypt certificates) for the public storefront (`APP_DOMAIN`), admin subdomain (`ADMIN_DOMAIN`), and developer portal (`DEVELOPER_DOMAIN`), routing `/api/*` to `api:3000` and all other requests to `web:80`.
 - **Web** (`deploy/web/Dockerfile`): Multi-stage build compiling `apps/web` with Vite and serving static assets via Nginx.
 - **API** (`deploy/api/Dockerfile`): Multi-stage build compiling `apps/api` with TypeScript and running `node apps/api/dist/server.js`.
 - **PostgreSQL** (`postgres:17-alpine`): Persistent database stored in the `pg_data` Docker volume.
@@ -13,7 +13,7 @@ This guide deploys the monorepo directly on a Linux VPS using Docker Compose—b
 
 1. A Linux VPS (Ubuntu/Debian recommended, 2 GB+ RAM or 1 GB RAM with swap).
 2. Docker Engine and Docker Compose plugin installed (`docker compose version`).
-3. DNS `A` (and optionally `AAAA`) records pointing both `APP_DOMAIN` (e.g. `example.com`) and `ADMIN_DOMAIN` (e.g. `admin.example.com`) to your VPS IP.
+3. DNS `A` (and optionally `AAAA`) records pointing `APP_DOMAIN` (e.g. `example.com`), `ADMIN_DOMAIN` (e.g. `admin.example.com`), and `DEVELOPER_DOMAIN` (e.g. `developer.example.com`) to your VPS IP.
 4. Ports `80` and `443` open in your firewall (`ufw allow 80,443/tcp`).
 
 ## 2. Initial Server Setup
@@ -36,9 +36,10 @@ cp deploy/.env.example deploy/.env
 
 Edit `deploy/.env` and set:
 
-- `APP_DOMAIN` and `ADMIN_DOMAIN` (e.g. `example.com` and `admin.example.com`)
-- `VITE_ADMIN_HOST` (must match `ADMIN_DOMAIN`)
-- `CLIENT_ORIGIN` and `ADMIN_ORIGIN` (must use `https://`, e.g. `https://example.com` and `https://admin.example.com`)
+- `APP_DOMAIN`, `ADMIN_DOMAIN`, and `DEVELOPER_DOMAIN` (e.g. `example.com`, `admin.example.com`, and `developer.example.com`)
+- `VITE_ADMIN_HOST` and `VITE_DEVELOPER_HOST` (must match `ADMIN_DOMAIN` and `DEVELOPER_DOMAIN`)
+- `CLIENT_ORIGIN`, `ADMIN_ORIGIN`, and `DEVELOPER_ORIGIN` (must use `https://`, e.g. `https://example.com`, `https://admin.example.com`, and `https://developer.example.com`)
+- `DEVELOPER_ACCESS_KEY` (12+ chars, e.g. `openssl rand -hex 16`, required when `DEVELOPER_ORIGIN` is set)
 - `POSTGRES_PASSWORD` (generate with `openssl rand -hex 24`) and update `DATABASE_URL` with the same password
 - `JWT_SECRET` (generate with `openssl rand -hex 32`)
 - `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (for initial admin seeding)

@@ -4,15 +4,18 @@ WORKDIR /app
 
 ARG VITE_API_BASE_URL=/api/v1
 ARG VITE_ADMIN_HOST=
+ARG VITE_DEVELOPER_HOST=
 
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV VITE_ADMIN_HOST=${VITE_ADMIN_HOST}
+ENV VITE_DEVELOPER_HOST=${VITE_DEVELOPER_HOST}
 
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json ./apps/api/
 COPY apps/web/package.json ./apps/web/
 
-RUN npm ci
+RUN npm ci --workspace @fullstack/web --include-workspace-root \
+  && npm cache clean --force
 
 COPY apps/web ./apps/web
 

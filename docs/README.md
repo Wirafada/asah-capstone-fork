@@ -21,6 +21,7 @@ Follow the reading order that matches your goal:
    - [Sales transactions & WA receipts](features/transactions.md)
    - [KPI dashboard & CSV exports](features/dashboard.md)
    - [Design system & dark/light theming](features/design-system.md)
+   - [Developer portal & live API playground](features/developer-portal.md)
 5. **[Technical debt](tech-debt.md)** — Check which frontend screens, dialogs, and states diverge from Wonder Design and which backend/infrastructure hardening items remain queued before modifying code.
 
 ### 2. Product Owner / Capstone Evaluator

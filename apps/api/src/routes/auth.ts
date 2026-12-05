@@ -18,15 +18,21 @@ export function createAuthHttp(
   service: AuthService,
   config: AuthConfig,
   environment: Pick<Environment, 'NODE_ENV' | 'CLIENT_ORIGIN'> &
-    Partial<Pick<Environment, 'ADMIN_ORIGIN'>>,
+    Partial<Pick<Environment, 'ADMIN_ORIGIN' | 'DEVELOPER_ORIGIN'>>,
 ) {
   const router = Router();
   const controller = createAuthController(service, environment.NODE_ENV);
   const adminOrigin = environment.ADMIN_ORIGIN ?? environment.CLIENT_ORIGIN;
+  const allowedOrigins = new Set(
+    [adminOrigin, environment.DEVELOPER_ORIGIN].filter(
+      (origin): origin is string => Boolean(origin),
+    ),
+  );
   const csrf: RequestHandler = (req, _res, next) => {
+    const requestOrigin = req.get('Origin');
     if (
       req.get('X-CSRF-Protection') !== '1' ||
-      (req.get('Origin') && req.get('Origin') !== adminOrigin)
+      (requestOrigin && !allowedOrigins.has(requestOrigin))
     ) {
       throw new HttpError(
         403,

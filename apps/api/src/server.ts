@@ -6,6 +6,7 @@ import { createPool } from './db/pool.js';
 import { createAdminAuthMiddleware } from './middleware/admin-auth.js';
 import { createAuthHttp } from './routes/auth.js';
 import { createDashboardHttp } from './routes/dashboard.js';
+import { createDeveloperHttp } from './routes/developer.js';
 import { createExportHttp } from './routes/export.js';
 import { createHarvestHttp } from './routes/harvest.js';
 import { createInventoryHttp } from './routes/inventory.js';
@@ -13,6 +14,7 @@ import { createProductHttp } from './routes/product.js';
 import { createTransactionHttp } from './routes/transaction.js';
 import { createAuthService } from './services/auth.service.js';
 import { createDashboardService } from './services/dashboard.service.js';
+import { createDeveloperAuthService } from './services/developer-auth.service.js';
 import { createExportService } from './services/export.service.js';
 import { createHarvestService } from './services/harvest.service.js';
 import { createInventoryService } from './services/inventory.service.js';
@@ -26,11 +28,15 @@ const authConfig = parseAuthEnvironment(process.env);
 if (
   config.NODE_ENV === 'production' &&
   (!config.CLIENT_ORIGIN.startsWith('https://') ||
-    !config.ADMIN_ORIGIN.startsWith('https://'))
+    !config.ADMIN_ORIGIN.startsWith('https://') ||
+    !config.DEVELOPER_ORIGIN?.startsWith('https://'))
 ) {
   throw new Error(
-    'CLIENT_ORIGIN dan ADMIN_ORIGIN wajib menggunakan HTTPS dalam production.',
+    'CLIENT_ORIGIN, ADMIN_ORIGIN, dan DEVELOPER_ORIGIN wajib diisi dan menggunakan HTTPS dalam production.',
   );
+}
+if (config.NODE_ENV === 'production' && !config.DEVELOPER_ACCESS_KEY) {
+  throw new Error('DEVELOPER_ACCESS_KEY wajib diisi dalam production.');
 }
 const pool = createPool(authConfig.DATABASE_URL);
 const mailer = createMailer(authConfig);
@@ -41,10 +47,19 @@ const authService = createAuthService(
   mailer,
 );
 const auth = createAuthHttp(authService, authConfig, config);
+const adminAllowedOrigins = [
+  config.ADMIN_ORIGIN,
+  ...(config.DEVELOPER_ORIGIN ? [config.DEVELOPER_ORIGIN] : []),
+];
 const adminMiddleware = createAdminAuthMiddleware(
   authService,
-  config.ADMIN_ORIGIN,
+  adminAllowedOrigins,
 );
+const developerAuthService = createDeveloperAuthService({
+  ...authConfig,
+  DEVELOPER_ACCESS_KEY: config.DEVELOPER_ACCESS_KEY,
+});
+const developerRouter = createDeveloperHttp(developerAuthService, config);
 const productRouters = createProductHttp(
   createProductService(pool),
   adminMiddleware,
@@ -78,6 +93,7 @@ const server = createApp(
   transactionRouter,
   dashboardRouter,
   exportRouter,
+  developerRouter,
 ).listen(config.PORT, () => {
   console.info(`API listening on http://localhost:${config.PORT}`);
 });
@@ -130,6 +146,7 @@ function shutdown(signal: string) {
       clearTimeout(timeout);
     }
   });
+  server.closeIdleConnections();
 }
 
 process.on('SIGINT', () => shutdown('SIGINT'));

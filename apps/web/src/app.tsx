@@ -31,6 +31,11 @@ const TransactionsPage = lazy(() =>
     default: m.TransactionsPage,
   })),
 );
+const DeveloperPage = lazy(() =>
+  import('./pages/developer-page').then((m) => ({
+    default: m.DeveloperPage,
+  })),
+);
 
 function RouteFallback() {
   return (
@@ -64,7 +69,9 @@ export default function App({
   mode?: AppMode;
 } = {}) {
   const { resolved } = useTheme();
-  const includeAdminRoutes = mode !== 'customer';
+  const includeAdminRoutes = mode === 'all' || mode === 'admin';
+  const includeDeveloperRoutes = mode === 'all' || mode === 'developer';
+  const developerBasePath = mode === 'developer' ? '' : '/developer';
 
   return (
     <BrowserRouter>
@@ -74,6 +81,10 @@ export default function App({
           element={
             mode === 'admin' ? (
               <Navigate to="/dashboard" replace />
+            ) : mode === 'developer' ? (
+              <Suspense fallback={<RouteFallback />}>
+                <DeveloperPage basePath="" />
+              </Suspense>
             ) : (
               <StorefrontPage />
             )
@@ -83,6 +94,36 @@ export default function App({
           path="/status"
           element={<StatusPage showAdminLink={mode === 'all'} />}
         />
+        {includeDeveloperRoutes && (
+          <>
+            {mode === 'all' && (
+              <Route
+                path="/developer"
+                element={
+                  <Suspense fallback={<RouteFallback />}>
+                    <DeveloperPage basePath={developerBasePath} />
+                  </Suspense>
+                }
+              />
+            )}
+            <Route
+              path={`${developerBasePath}/guides/:guideSlug`}
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <DeveloperPage basePath={developerBasePath} />
+                </Suspense>
+              }
+            />
+            <Route
+              path={`${developerBasePath}/endpoints/:endpointId`}
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <DeveloperPage basePath={developerBasePath} />
+                </Suspense>
+              }
+            />
+          </>
+        )}
         {includeAdminRoutes && (
           <>
             <Route element={<AuthGuard guest />}>

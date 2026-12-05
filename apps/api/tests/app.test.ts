@@ -66,11 +66,12 @@ describe('HTTP application', () => {
     );
   });
 
-  it('allows both CLIENT_ORIGIN and ADMIN_ORIGIN via CORS when configured', async () => {
+  it('allows CLIENT_ORIGIN, ADMIN_ORIGIN, and DEVELOPER_ORIGIN via CORS when configured', async () => {
     const splitApp = createApp({
       NODE_ENV: 'production',
       CLIENT_ORIGIN: 'https://usahagurame.example',
       ADMIN_ORIGIN: 'https://admin.usahagurame.example',
+      DEVELOPER_ORIGIN: 'https://developer.usahagurame.example',
       TRUST_PROXY: 1,
     });
     const customer = await request(splitApp)
@@ -87,6 +88,14 @@ describe('HTTP application', () => {
       .expect(200);
     expect(admin.headers['access-control-allow-origin']).toBe(
       'https://admin.usahagurame.example',
+    );
+
+    const developer = await request(splitApp)
+      .get('/api/v1/health')
+      .set('Origin', 'https://developer.usahagurame.example')
+      .expect(200);
+    expect(developer.headers['access-control-allow-origin']).toBe(
+      'https://developer.usahagurame.example',
     );
   });
 

@@ -26,15 +26,28 @@ describe('environment configuration', () => {
       parseEnvironment({
         CLIENT_ORIGIN: 'https://usahagurame.example',
         ADMIN_ORIGIN: 'https://admin.usahagurame.example',
+        DEVELOPER_ORIGIN: 'https://developer.usahagurame.example',
+        DEVELOPER_ACCESS_KEY: 'dev-secret-key-1234',
         TRUST_PROXY: '1',
       }),
     ).toMatchObject({
       CLIENT_ORIGIN: 'https://usahagurame.example',
       ADMIN_ORIGIN: 'https://admin.usahagurame.example',
+      DEVELOPER_ORIGIN: 'https://developer.usahagurame.example',
+      DEVELOPER_ACCESS_KEY: 'dev-secret-key-1234',
       TRUST_PROXY: 1,
     });
     expect(parseEnvironment({ TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
     expect(parseEnvironment({ TRUST_PROXY: '' }).TRUST_PROXY).toBe(false);
+  });
+
+  it('rejects an invalid DEVELOPER_ORIGIN or short DEVELOPER_ACCESS_KEY', () => {
+    expect(() =>
+      parseEnvironment({ DEVELOPER_ORIGIN: 'https://developer.example/path' }),
+    ).toThrow(/DEVELOPER_ORIGIN/);
+    expect(() =>
+      parseEnvironment({ DEVELOPER_ACCESS_KEY: 'too-short' }),
+    ).toThrow(/DEVELOPER_ACCESS_KEY/);
   });
 
   it.each(['0', '65536', '3000.5', 'abc', ''])(

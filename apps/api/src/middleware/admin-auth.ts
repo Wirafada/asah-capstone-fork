@@ -7,8 +7,11 @@ const mutatingMethods = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function createAdminAuthMiddleware(
   authService: Pick<AuthService, 'authenticate'>,
-  adminOrigin: Environment['CLIENT_ORIGIN'],
+  allowedOrigins: Environment['CLIENT_ORIGIN'] | readonly string[],
 ) {
+  const originAllowlist = new Set(
+    Array.isArray(allowedOrigins) ? allowedOrigins : [allowedOrigins],
+  );
   const requireAdminAuth: RequestHandler = async (req, res, next) => {
     const match = /^Bearer ([^\s]+)$/i.exec(req.get('Authorization') ?? '');
     if (!match?.[1]) {
@@ -35,9 +38,10 @@ export function createAdminAuthMiddleware(
       next();
       return;
     }
+    const requestOrigin = req.get('Origin');
     if (
       req.get('X-CSRF-Protection') !== '1' ||
-      (req.get('Origin') && req.get('Origin') !== adminOrigin)
+      (requestOrigin && !originAllowlist.has(requestOrigin))
     ) {
       throw new HttpError(
         403,

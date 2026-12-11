@@ -1,0 +1,16 @@
+{
+  "keterangan": "Data demo web sintetis (data contoh, bukan data asli UMKM). Format: docs/kamus_data.md bagian 4.",
+  "sumber_data": "sintetis",
+  "tanggal_akhir": "2026-12-23",
+  "tanggal_awal": "2023-12-24",
+  "seed": 2026,
+  "perintah": "python src/buat_sintetis.py --tanggal-akhir 2026-12-23 --seed 2026",
+  "jangkar_harga": "median buku (Feb 2026, Jun 2026), median FishInfo Kab. Jombang per bulan (data/external/fishinfo_jombang_bulanan_ringkasan.csv), Des 2026 = 47500",
+  "jumlah_baris": {
+    "produk_toko": 1,
+    "panen": 33,
+    "transaksi": 276,
+    "mutasi_stok": 324
+  },
+  "pemeriksaan": "semua aturan kamus data bagian 4.6 dan parameter 4.7 lolos sebelum file ditulis"
+}

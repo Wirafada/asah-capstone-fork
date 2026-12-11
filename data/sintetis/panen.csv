@@ -1,0 +1,34 @@
+id_panen,tanggal_panen,kolam,jumlah_ekor,berat_kg,catatan,sumber_data
+PN001,2024-03-03,Kolam Budidaya 1,179,45.19,,sintetis
+PN002,2024-03-05,Kolam Budidaya 2,50,13.84,,sintetis
+PN003,2024-03-06,Kolam Budidaya 2,82,22.70,,sintetis
+PN004,2024-03-08,Kolam Budidaya 2,55,15.22,,sintetis
+PN005,2024-05-25,Kolam Budidaya 3,62,16.29,"57 ekor layak jual, 5 dikembalikan ke kolam budidaya",sintetis
+PN006,2024-05-27,Kolam Budidaya 3,52,13.66,,sintetis
+PN007,2024-05-29,Kolam Budidaya 3,59,15.50,"53 ekor layak jual, 6 dikembalikan ke kolam budidaya",sintetis
+PN008,2024-12-03,Kolam Budidaya 4,81,19.69,,sintetis
+PN009,2024-12-05,Kolam Budidaya 5,79,20.71,,sintetis
+PN010,2024-12-06,Kolam Budidaya 4,85,20.66,,sintetis
+PN011,2024-12-08,Kolam Budidaya 5,99,25.96,,sintetis
+PN012,2025-02-23,Kolam Budidaya 1,48,11.15,,sintetis
+PN013,2025-02-23,Kolam Budidaya 2,61,15.54,,sintetis
+PN014,2025-02-25,Kolam Budidaya 1,84,19.51,,sintetis
+PN015,2025-02-26,Kolam Budidaya 1,47,10.91,"41 ekor layak jual, 6 dikembalikan ke kolam budidaya",sintetis
+PN016,2025-02-26,Kolam Budidaya 2,108,27.51,,sintetis
+PN017,2025-05-13,Kolam Budidaya 3,180,39.56,,sintetis
+PN018,2025-12-03,Kolam Budidaya 4,127,27.73,,sintetis
+PN019,2025-12-04,Kolam Budidaya 5,44,10.48,,sintetis
+PN020,2025-12-06,Kolam Budidaya 4,41,8.95,,sintetis
+PN021,2025-12-07,Kolam Budidaya 4,19,4.15,,sintetis
+PN022,2025-12-07,Kolam Budidaya 5,29,6.91,"26 ekor layak jual, 3 dikembalikan ke kolam budidaya",sintetis
+PN023,2025-12-10,Kolam Budidaya 5,96,22.87,,sintetis
+PN024,2026-02-11,Kolam Budidaya 1,43,10.09,,sintetis
+PN025,2026-02-11,Kolam Budidaya 2,176,47.60,,sintetis
+PN026,2026-02-13,Kolam Budidaya 1,120,28.17,,sintetis
+PN027,2026-05-05,Kolam Budidaya 3,52,12.11,,sintetis
+PN028,2026-05-06,Kolam Budidaya 3,89,20.72,,sintetis
+PN029,2026-05-08,Kolam Budidaya 3,37,8.61,,sintetis
+PN030,2026-12-01,Kolam Budidaya 4,92,24.99,"81 ekor layak jual, 11 dikembalikan ke kolam budidaya",sintetis
+PN031,2026-12-03,Kolam Budidaya 5,123,33.48,"116 ekor layak jual, 7 dikembalikan ke kolam budidaya",sintetis
+PN032,2026-12-04,Kolam Budidaya 4,70,19.01,"65 ekor layak jual, 5 dikembalikan ke kolam budidaya",sintetis
+PN033,2026-12-05,Kolam Budidaya 5,42,11.43,,sintetis

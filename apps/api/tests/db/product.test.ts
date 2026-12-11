@@ -3,7 +3,11 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../../src/db/migrate.js';
 import { ProductRepository } from '../../src/repositories/product.repository.js';
+import { createHarvestService } from '../../src/services/harvest.service.js';
+import { createInventoryService } from '../../src/services/inventory.service.js';
+import { seedAdmin } from '../../src/services/seed-admin.js';
 import { seedProduct } from '../../src/services/seed-product.js';
+import { createTransactionService } from '../../src/services/transaction.service.js';
 import { assertDedicatedTestDatabase } from '../fixtures/test-database.js';
 
 const connection = assertDedicatedTestDatabase(
@@ -31,7 +35,9 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
-  await pool.query('TRUNCATE products CASCADE');
+  await pool.query(
+    'TRUNCATE inventory_movements, transactions, harvests, products, users CASCADE',
+  );
 });
 
 afterAll(async () => {
@@ -43,8 +49,8 @@ afterAll(async () => {
   }
 });
 
-describe('PostgreSQL products integration', () => {
-  it('supports migration down/up and idempotent product seeding', async () => {
+describe('PostgreSQL products & business code sequences integration', () => {
+  it('supports migration down/up and idempotent product seeding from produk_toko.csv', async () => {
     await migrate(pool, 'down', schema);
     await migrate(pool, 'up', schema);
 
@@ -55,54 +61,130 @@ describe('PostgreSQL products integration', () => {
     const admin = await repo.findPrimaryAdmin();
     expect(admin).toMatchObject({
       slug: 'gurame-segar',
-      name: 'Ikan Gurame Segar',
-      pricePerKgIdr: 45000,
-      avgFishPerKg: 2.5,
-      minOrderKg: 1,
-      lowStockThresholdKg: 10,
-      availableWeightKg: 0,
-      availableFishCount: 0,
-      whatsappNumber: '6281234567890',
+      nama_produk: 'Ikan Gurame Segar',
+      harga_per_kg_rp: 47500,
+      rata_ikan_per_kg: 3.9,
+      minimal_pemesanan_kg: 1,
+      batas_stok_menipis_kg: 10,
+      saldo_kg: 0,
+      saldo_ekor: 0,
+      nomor_whatsapp: '6281234567890',
+      alamat: 'Kabupaten Jombang, Jawa Timur',
+      tanggal_update: '2026-12-23',
+      sumber_data: 'sintetis',
+    });
+
+    const pub = await repo.findActivePublic();
+    expect(pub).toMatchObject({
+      nama_produk: 'Ikan Gurame Segar',
+      harga_per_kg_rp: 47500,
+      rata_ikan_per_kg: 3.9,
+      minimal_pemesanan_kg: 1,
+      saldo_kg: 0,
+      nomor_whatsapp: '6281234567890',
+      sumber_data: 'sintetis',
     });
   });
 
   it('enforces database CHECK constraints on prices, stock, and WhatsApp numbers', async () => {
     await seedProduct(pool);
     await expect(
-      pool.query('UPDATE products SET price_per_kg_idr = 0'),
+      pool.query('UPDATE products SET harga_per_kg_rp = 0'),
     ).rejects.toMatchObject({ code: '23514' });
     await expect(
-      pool.query('UPDATE products SET available_weight_kg = -1'),
+      pool.query('UPDATE products SET saldo_kg = -1'),
     ).rejects.toMatchObject({ code: '23514' });
     await expect(
-      pool.query("UPDATE products SET whatsapp_number = '081234567890'"),
+      pool.query("UPDATE products SET nomor_whatsapp = '081234567890'"),
     ).rejects.toMatchObject({ code: '23514' });
   });
 
-  it('updates product settings without mutating stock fields', async () => {
+  it('updates product settings without mutating stock fields and marks sumber_data as sistem', async () => {
     await seedProduct(pool);
-    await pool.query(
-      'UPDATE products SET available_weight_kg = 26.90, available_fish_count = 73',
-    );
+    await pool.query('UPDATE products SET saldo_kg = 26.90, saldo_ekor = 73');
     const repo = new ProductRepository(pool);
     const updated = await repo.updatePrimary({
-      name: 'Gurame Kolam Air Deras',
-      description: 'Segar siap antar.',
-      pricePerKgIdr: 50000,
-      avgFishPerKg: 3,
-      minOrderKg: 2,
-      lowStockThresholdKg: 15,
-      imageUrl: 'https://example.com/gurame.jpg',
-      whatsappNumber: '6281999888777',
-      storeAddress: 'Bogor',
-      operatingHours: '08.00-16.00',
+      nama_produk: 'Gurame Kolam Air Deras',
+      deskripsi: 'Segar siap antar.',
+      harga_per_kg_rp: 50000,
+      rata_ikan_per_kg: 3,
+      minimal_pemesanan_kg: 2,
+      batas_stok_menipis_kg: 15,
+      url_foto: 'https://example.com/gurame.jpg',
+      nomor_whatsapp: '6281999888777',
+      alamat: 'Jombang',
+      jam_operasional: '08.00-16.00',
     });
     expect(updated).toMatchObject({
-      name: 'Gurame Kolam Air Deras',
-      pricePerKgIdr: 50000,
-      availableWeightKg: 26.9,
-      availableFishCount: 73,
-      imageUrl: 'https://example.com/gurame.jpg',
+      nama_produk: 'Gurame Kolam Air Deras',
+      harga_per_kg_rp: 50000,
+      saldo_kg: 26.9,
+      saldo_ekor: 73,
+      url_foto: 'https://example.com/gurame.jpg',
+      sumber_data: 'sistem',
+      ref_sumber: '',
+    });
+  });
+
+  it('advances sequential business codes without truncating at >= 1000 / 10000', async () => {
+    await seedAdmin(pool, {
+      ADMIN_NAME: 'Pemilik',
+      ADMIN_EMAIL: 'pemilik@example.test',
+      ADMIN_PASSWORD: 'correct horse battery staple',
+    });
+    await seedProduct(pool);
+    const adminRow = await pool.query<{ id: string }>(
+      'SELECT id FROM users LIMIT 1',
+    );
+    const adminId = adminRow.rows[0]!.id;
+
+    const harvestService = createHarvestService(pool);
+    const inventoryService = createInventoryService(pool);
+    const txService = createTransactionService(pool);
+
+    const h1 = await harvestService.createHarvest(adminId, {
+      tanggal_panen: '2026-11-24',
+      jumlah_ekor: 50,
+      berat_kg: 20,
+      kolam: 'Kolam 1',
+      catatan: '',
+    });
+    expect(h1.panen.id_panen).toBe('PN001');
+
+    const m1 = await inventoryService.recordMovement(adminId, {
+      jenis: 'masuk',
+      berat_kg: 20,
+      jumlah_ekor: 50,
+      id_referensi: h1.panen.id_panen,
+      keterangan: '',
+    });
+    expect(m1.mutasi.id_mutasi).toBe('MS0001');
+
+    const tx1 = await txService.createTransaction(adminId, {
+      tanggal_transaksi: '2026-11-24',
+      jumlah_ekor: 5,
+      berat_kg: 2,
+      harga_per_kg_rp: 47500,
+      metode_pengambilan: 'cod',
+      nama_pembeli: 'Budi',
+      catatan: '',
+    });
+    expect(tx1.transaksi.id_transaksi).toBe('TRX0001');
+
+    const largeCodes = await pool.query<{
+      panen_1000: string;
+      tx_10000: string;
+      mutasi_10000: string;
+    }>(`
+      SELECT
+        format_business_code('PN', 1000, 3) AS panen_1000,
+        format_business_code('TRX', 10000, 4) AS tx_10000,
+        format_business_code('MS', 10000, 4) AS mutasi_10000
+    `);
+    expect(largeCodes.rows[0]).toEqual({
+      panen_1000: 'PN1000',
+      tx_10000: 'TRX10000',
+      mutasi_10000: 'MS10000',
     });
   });
 });

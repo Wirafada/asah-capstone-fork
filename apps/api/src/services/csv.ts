@@ -1,6 +1,6 @@
 export const UTF8_BOM = '\uFEFF';
 
-const FORMULA_PREFIX_PATTERN = /^[ \t\r\n]*[=+\-@\t\r]/;
+const FORMULA_PREFIX_PATTERN = /^[\s]*[=+\-@\t\r]/;
 
 /**
  * Neutralize spreadsheet formula-injection prefixes on free-text CSV cells.
@@ -69,4 +69,123 @@ export function buildCsvDocument(
 ): string {
   const lines = [serializeCsvRow(headers), ...rows.map(serializeCsvRow)];
   return `${UTF8_BOM}${lines.join('\r\n')}\r\n`;
+}
+
+/**
+ * Parse an RFC 4180 CSV document with header row into trimmed-header records.
+ */
+export function parseCsvRecords(content: string): Record<string, string>[] {
+  const normalized = content.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = '';
+  let inQuotes = false;
+  let justClosedQuote = false;
+
+  for (let i = 0; i < normalized.length; i++) {
+    const ch = normalized[i]!;
+    if (inQuotes) {
+      if (ch === '"') {
+        if (normalized[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+          justClosedQuote = true;
+        }
+      } else {
+        field += ch;
+      }
+      continue;
+    }
+
+    if (justClosedQuote) {
+      if (ch === ',') {
+        row.push(field);
+        field = '';
+        justClosedQuote = false;
+        continue;
+      }
+      if (ch === '\r' || ch === '\n') {
+        if (ch === '\r' && normalized[i + 1] === '\n') {
+          i += 1;
+        }
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = '';
+        justClosedQuote = false;
+        continue;
+      }
+      throw new Error(
+        'CSV tidak valid: karakter tak terduga setelah tanda kutip penutup.',
+      );
+    }
+
+    if (ch === '"') {
+      if (field.length > 0) {
+        throw new Error(
+          'CSV tidak valid: tanda kutip muncul di tengah kolom tanpa pembuka.',
+        );
+      }
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field);
+      field = '';
+    } else if (ch === '\r') {
+      if (normalized[i + 1] === '\n') {
+        i += 1;
+      }
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field);
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+
+  if (inQuotes) {
+    throw new Error('CSV tidak valid: tanda kutip tidak ditutup.');
+  }
+
+  if (field.length > 0 || row.length > 0 || justClosedQuote) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  const nonEmptyRows = rows.filter(
+    (cells) => !(cells.length === 1 && cells[0] === ''),
+  );
+  if (nonEmptyRows.length === 0) return [];
+
+  const headers = nonEmptyRows[0]!.map((h) => h.trim());
+  const seenHeaders = new Set<string>();
+  for (const header of headers) {
+    if (!header) {
+      throw new Error('CSV tidak valid: nama kolom header tidak boleh kosong.');
+    }
+    if (seenHeaders.has(header)) {
+      throw new Error(`CSV tidak valid: header duplikat "${header}".`);
+    }
+    seenHeaders.add(header);
+  }
+
+  return nonEmptyRows.slice(1).map((cells, rowIndex) => {
+    if (cells.length !== headers.length) {
+      throw new Error(
+        `CSV tidak valid pada baris ${rowIndex + 2}: jumlah kolom ${cells.length} tidak sesuai header (${headers.length}).`,
+      );
+    }
+    const record: Record<string, string> = {};
+    for (let idx = 0; idx < headers.length; idx++) {
+      record[headers[idx]!] = cells[idx]!;
+    }
+    return record;
+  });
 }

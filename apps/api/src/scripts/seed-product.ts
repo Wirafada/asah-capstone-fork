@@ -20,9 +20,11 @@ try {
   } finally {
     await pool.end();
   }
-} catch {
+} catch (error) {
+  const detail =
+    error instanceof Error ? error.message : 'Kesalahan tidak diketahui.';
   console.error(
-    'Seeder produk gagal. Periksa DATABASE_URL dan pastikan migrasi sudah dijalankan.',
+    `Seeder produk gagal (${detail}). Periksa DATABASE_URL, file data/sintetis/produk_toko.csv, dan pastikan migrasi sudah dijalankan.`,
   );
   process.exitCode = 1;
 }

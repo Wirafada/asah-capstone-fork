@@ -56,7 +56,7 @@
       "has": [
         {
           "type": "host",
-          "value": "(admin|developer)\\.kanvaz\\web.id"
+          "value": "(admin|developer)\\.kanvaz\\.web\\.id"
         }
       ],
       "headers": [
@@ -122,7 +122,7 @@
       "has": [
         {
           "type": "host",
-          "value": "(admin|developer)\\.kanvaz\\web.id"
+          "value": "(admin|developer)\\.kanvaz\\.web\\.id"
         }
       ],
       "destination": "/robots-disallow.txt"

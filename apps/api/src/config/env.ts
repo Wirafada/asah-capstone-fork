@@ -8,6 +8,7 @@ export interface Environment {
   DEVELOPER_ORIGIN?: string;
   DEVELOPER_ACCESS_KEY?: string;
   DS_API_KEY?: string;
+  WEB_SHELL_URL?: string;
   TRUST_PROXY: boolean | number;
 }
 
@@ -55,6 +56,9 @@ const environmentSchema = Joi.object<Environment>({
   DEVELOPER_ORIGIN: originSchema.empty(''),
   DEVELOPER_ACCESS_KEY: Joi.string().min(12).max(256).empty(''),
   DS_API_KEY: Joi.string().pattern(/^\S+$/).min(16).max(256).empty(''),
+  WEB_SHELL_URL: Joi.string()
+    .uri({ scheme: ['http', 'https'] })
+    .empty(''),
   TRUST_PROXY: trustProxySchema,
 }).unknown(true);
 
@@ -85,6 +89,9 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): Environment {
   }
   if (value.DS_API_KEY) {
     result.DS_API_KEY = value.DS_API_KEY;
+  }
+  if (value.WEB_SHELL_URL) {
+    result.WEB_SHELL_URL = value.WEB_SHELL_URL;
   }
   return result;
 }

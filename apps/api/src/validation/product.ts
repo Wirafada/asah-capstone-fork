@@ -93,7 +93,16 @@ export const updateProductSchema = Joi.object<UpdateProductInput>({
     const { error } = Joi.string()
       .uri({ scheme: allowedSchemes })
       .validate(trimmed);
-    return error ? helpers.error('string.uri') : trimmed;
+    if (error) return helpers.error('string.uri');
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.username || parsed.password) {
+        return helpers.error('string.uri');
+      }
+    } catch {
+      return helpers.error('string.uri');
+    }
+    return trimmed;
   })
     .allow(null)
     .required()

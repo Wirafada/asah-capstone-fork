@@ -11,6 +11,7 @@ import { createExportHttp } from './routes/export.js';
 import { createHarvestHttp } from './routes/harvest.js';
 import { createInventoryHttp } from './routes/inventory.js';
 import { createProductHttp } from './routes/product.js';
+import { createSeoHttp } from './routes/seo.js';
 import { createTransactionHttp } from './routes/transaction.js';
 import { createAuthService } from './services/auth.service.js';
 import { createDashboardService } from './services/dashboard.service.js';
@@ -19,6 +20,7 @@ import { createExportService } from './services/export.service.js';
 import { createHarvestService } from './services/harvest.service.js';
 import { createInventoryService } from './services/inventory.service.js';
 import { createProductService } from './services/product.service.js';
+import { createSeoService } from './services/seo.service.js';
 import { createTransactionService } from './services/transaction.service.js';
 import { AuthRepository } from './repositories/auth.repository.js';
 import { createMailer } from './services/mailer.js';
@@ -62,10 +64,15 @@ const developerAuthService = createDeveloperAuthService({
   DEVELOPER_ACCESS_KEY: config.DEVELOPER_ACCESS_KEY,
 });
 const developerRouter = createDeveloperHttp(developerAuthService, config);
-const productRouters = createProductHttp(
-  createProductService(pool),
-  adminMiddleware,
-);
+const productService = createProductService(pool);
+const productRouters = createProductHttp(productService, adminMiddleware);
+const seoService = createSeoService({
+  productService,
+  origin: config.CLIENT_ORIGIN,
+  nodeEnv: config.NODE_ENV,
+  webShellUrl: config.WEB_SHELL_URL,
+});
+const seoRouter = createSeoHttp(seoService);
 const inventoryRouter = createInventoryHttp(
   createInventoryService(pool),
   adminMiddleware,
@@ -96,6 +103,8 @@ const server = createApp(
   dashboardRouter,
   exportRouter,
   developerRouter,
+  seoRouter,
+  () => seoService.invalidateCache(),
 ).listen(config.PORT, () => {
   console.info(`API listening on http://localhost:${config.PORT}`);
 });

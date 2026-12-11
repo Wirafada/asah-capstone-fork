@@ -17,6 +17,8 @@ export function createApp(
   dashboardRouter?: Router,
   exportRouter?: Router,
   developerRouter?: Router,
+  seoRouter?: Router,
+  onAdminMutation?: () => void,
 ) {
   const app = express();
   app.disable('x-powered-by');
@@ -48,6 +50,18 @@ export function createApp(
     }),
   );
   app.use(express.json({ limit: '1mb' }));
+  if (onAdminMutation) {
+    app.use('/api/v1/admin', (req, res, next) => {
+      if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+        res.on('finish', () => {
+          if (res.statusCode < 400) {
+            onAdminMutation();
+          }
+        });
+      }
+      next();
+    });
+  }
   if (authRouter) app.use('/api/v1/auth', authRouter);
   if (productRouters) {
     app.use('/api/v1/product', productRouters.publicRouter);
@@ -70,6 +84,9 @@ export function createApp(
   }
   if (developerRouter) {
     app.use('/api/v1/developer', developerRouter);
+  }
+  if (seoRouter) {
+    app.use('/api/v1/seo', seoRouter);
   }
   app.use('/api/v1', apiRouter);
   app.use(notFound);

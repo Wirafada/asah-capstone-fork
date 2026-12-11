@@ -228,7 +228,7 @@ export async function loginAdminForPlayground(
     {
       withCredentials: true,
       headers: { 'X-CSRF-Protection': '1' },
-      timeout: 15_000,
+      timeout: 65_000,
       ...(signal ? { signal } : {}),
     },
   );
@@ -243,7 +243,7 @@ export async function logoutAdminForPlayground(baseUrl: string): Promise<void> {
     {
       withCredentials: true,
       headers: { 'X-CSRF-Protection': '1' },
-      timeout: 5_000,
+      timeout: 15_000,
     },
   );
 }
@@ -378,7 +378,7 @@ export async function executePlaygroundRequest(options: {
     headers,
     data: options.bodyData,
     withCredentials: true,
-    timeout: 15_000,
+    timeout: 65_000,
     ...(options.signal ? { signal: options.signal } : {}),
     responseType: 'text',
     transformResponse: [(raw: unknown) => raw],

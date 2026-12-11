@@ -14,7 +14,7 @@ describe('health API service', () => {
     const signal = new AbortController().signal;
     await expect(getHealth(signal)).resolves.toBeUndefined();
     expect(get).toHaveBeenCalledWith('/health', { signal });
-    expect(apiClient.defaults.timeout).toBe(10_000);
+    expect(apiClient.defaults.timeout).toBe(65_000);
   });
 
   it('rejects an unexpected health response', async () => {

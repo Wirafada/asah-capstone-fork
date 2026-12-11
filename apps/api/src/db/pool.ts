@@ -4,8 +4,9 @@ export function createPool(connectionString: string) {
   const pool = new Pool({
     connectionString,
     max: 10,
-    connectionTimeoutMillis: 5000,
-    idleTimeoutMillis: 30000,
+    // Allow Neon serverless compute wake-up and TLS handshake.
+    connectionTimeoutMillis: 15_000,
+    idleTimeoutMillis: 30_000,
   });
   pool.on('error', () => console.error('Koneksi PostgreSQL terputus.'));
   return pool;

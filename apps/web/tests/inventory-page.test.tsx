@@ -116,7 +116,7 @@ beforeEach(() => {
 });
 
 describe('InventoryPage', () => {
-  it('renders hero summary cards, movement ledger with ID & reference, and legend badges', async () => {
+  it('renders hero summary cards and movement ledger with ID & reference', async () => {
     openInventoryPage();
 
     expect(
@@ -138,13 +138,9 @@ describe('InventoryPage', () => {
       within(ledgerTable).getByText('Sortir Kolam Budidaya 1'),
     ).toBeInTheDocument();
     expect(within(ledgerTable).getByText('Kolam jual')).toBeInTheDocument();
-
-    const legend = screen.getByLabelText('Keterangan jenis mutasi');
-    expect(within(legend).getByText('Masuk')).toBeInTheDocument();
-    expect(within(legend).getByText('Terjual')).toBeInTheDocument();
-    expect(within(legend).getByText('Kematian')).toBeInTheDocument();
-    expect(within(legend).getByText('Koreksi')).toBeInTheDocument();
-    expect(within(legend).getByText('Batal Transaksi')).toBeInTheDocument();
+    expect(
+      screen.queryByLabelText('Keterangan jenis mutasi'),
+    ).not.toBeInTheDocument();
   });
 
   it('shows low-stock warning alert and zero-stock average fallback', async () => {

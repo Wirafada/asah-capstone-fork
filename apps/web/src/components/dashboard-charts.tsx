@@ -66,25 +66,22 @@ export function CashInflowTrendCard({
       </div>
 
       {series.length === 0 ? (
-        <div className="flex min-h-[200px] items-center justify-center rounded-[var(--radius-control)] border border-dashed border-border text-sm text-muted-foreground">
+        <div className="flex min-h-[200px] flex-1 items-center justify-center rounded-[var(--radius-control)] border border-dashed border-border text-sm text-muted-foreground">
           Belum ada data penjualan pada periode ini.
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto pb-1">
+          <div className="flex flex-1 flex-col overflow-x-auto pb-1">
             <div
               role="group"
               aria-label={SERIES_TITLE_BY_GRANULARITY[granularitas_seri]}
-              className="flex min-h-[220px] min-w-0 items-end gap-2 border-b border-border pt-8 sm:gap-3"
+              className="flex min-h-[220px] min-w-0 flex-1 items-stretch gap-2 border-b border-border pt-6 sm:gap-3"
             >
               {series.map((point, index) => {
-                const heightPx =
+                const heightPct =
                   maxValue > 0 && point.total_rp > 0
-                    ? Math.max(
-                        12,
-                        Math.round((point.total_rp / maxValue) * 168),
-                      )
-                    : 4;
+                    ? Math.max(8, Math.round((point.total_rp / maxValue) * 100))
+                    : null;
                 const isLatest =
                   point.total_rp > 0 && index === latestNonZeroIndex;
                 const isSelected = activePoint?.kunci === point.kunci;
@@ -117,16 +114,22 @@ export function CashInflowTrendCard({
                     </span>
                     <span
                       aria-hidden="true"
-                      style={{ height: `${heightPx}px` }}
-                      className={cn(
-                        'block w-full rounded-t-sm transition-colors',
-                        point.total_rp === 0
-                          ? 'bg-muted'
-                          : isHighlighted
-                            ? 'bg-primary'
-                            : 'bg-accent group-hover:bg-primary/40',
-                      )}
-                    />
+                      className="relative min-h-[140px] w-full flex-1"
+                    >
+                      <span
+                        style={{
+                          height: heightPct !== null ? `${heightPct}%` : '4px',
+                        }}
+                        className={cn(
+                          'absolute inset-x-0 bottom-0 block w-full rounded-t-sm transition-colors',
+                          point.total_rp === 0
+                            ? 'bg-muted'
+                            : isHighlighted
+                              ? 'bg-primary'
+                              : 'bg-accent group-hover:bg-primary/40',
+                        )}
+                      />
+                    </span>
                     <span
                       aria-hidden="true"
                       className="font-mono text-[10px] leading-none whitespace-nowrap text-foreground"

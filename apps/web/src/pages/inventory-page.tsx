@@ -1,11 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentProps,
-} from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -34,7 +27,6 @@ import {
   type HarvestRestockContext,
 } from '@/components/inventory-dialog';
 import { Alert } from '@/components/ui/alert';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { useAdminProduct } from '@/hooks/use-admin-product';
@@ -48,17 +40,12 @@ import {
   formatSignedKg,
 } from '@/lib/format';
 
-type BadgeVariant = ComponentProps<typeof Badge>['variant'];
-
-const REASON_META: Record<
-  InventoryReason,
-  { label: string; badgeVariant: BadgeVariant }
-> = {
-  masuk: { label: 'Masuk', badgeVariant: 'masuk' },
-  terjual: { label: 'Terjual', badgeVariant: 'terjual' },
-  kematian: { label: 'Kematian', badgeVariant: 'kematian' },
-  koreksi: { label: 'Koreksi', badgeVariant: 'koreksi' },
-  batal_transaksi: { label: 'Batal Transaksi', badgeVariant: 'neutral' },
+const REASON_META: Record<InventoryReason, { label: string }> = {
+  masuk: { label: 'Masuk' },
+  terjual: { label: 'Terjual' },
+  kematian: { label: 'Kematian' },
+  koreksi: { label: 'Koreksi' },
+  batal_transaksi: { label: 'Batal Transaksi' },
 };
 
 const FILTER_REASON_OPTIONS: { value: '' | InventoryReason; label: string }[] =
@@ -70,14 +57,6 @@ const FILTER_REASON_OPTIONS: { value: '' | InventoryReason; label: string }[] =
     { value: 'terjual', label: 'Terjual' },
     { value: 'batal_transaksi', label: 'Batal Transaksi' },
   ];
-
-const LEGEND_ORDER: InventoryReason[] = [
-  'masuk',
-  'terjual',
-  'kematian',
-  'koreksi',
-  'batal_transaksi',
-];
 
 const PAGE_LIMIT = 20;
 
@@ -693,20 +672,6 @@ export function InventoryPage() {
             )}
           </>
         )}
-
-        <div
-          className="flex flex-wrap gap-2"
-          aria-label="Keterangan jenis mutasi"
-        >
-          {LEGEND_ORDER.map((reason) => {
-            const meta = REASON_META[reason];
-            return (
-              <Badge key={reason} variant={meta.badgeVariant}>
-                {meta.label}
-              </Badge>
-            );
-          })}
-        </div>
       </section>
 
       <InventoryDialog

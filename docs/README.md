@@ -39,7 +39,7 @@ Follow the reading order that matches your goal:
 docs/
   README.md                          Documentation hub & reading paths (start here)
   onboarding.md                      Developer setup, architecture conventions, builds, and verification
-  deployment.md                      VPS Docker Compose + Caddy deployment guide
+  deployment.md                      Free-tier Vercel, Render, and Neon deployment guide
   tech-debt.md                       Wonder Design UI coverage gaps & backend/infrastructure backlog
   product/
     product-knowledge.md             Confirmed business rules and domain definitions

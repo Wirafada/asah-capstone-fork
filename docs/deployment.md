@@ -1,94 +1,81 @@
-# VPS Deployment Guide (Docker Compose + Caddy)
+# Free-Tier Deployment Guide (Vercel + Render + Neon)
 
-This guide deploys the monorepo directly on a Linux VPS using Docker Compose—building images on the server with no GitHub Actions or external container registry.
+This guide deploys the monorepo at **$0/month** for MVP and prototype workloads using **Vercel** (frontend + edge proxy), **Render** (Docker API), and **Neon** (managed PostgreSQL).
 
 ## Architecture
 
-- **Caddy** (`caddy:2-alpine`): Terminates HTTPS (automatic Let's Encrypt certificates) for the public storefront (`APP_DOMAIN`), admin subdomain (`ADMIN_DOMAIN`), developer portal (`DEVELOPER_DOMAIN`), and dedicated API subdomain (`API_DOMAIN`), routing `/api/*` on web domains to `api:3000` (and proxying `API_DOMAIN` directly to `api:3000`) and all other requests to `web:80`.
-- **Web** (`deploy/web/Dockerfile`): Multi-stage build compiling `apps/web` with Vite and serving static assets via Nginx.
-- **API** (`deploy/api/Dockerfile`): Multi-stage build compiling `apps/api` with TypeScript, bundling `data/sintetis/produk_toko.csv` into the runtime image, and running `node apps/api/dist/server.js`.
-- **PostgreSQL** (`postgres:17-alpine`): Persistent database stored in the `pg_data` Docker volume.
+- **Vercel** ([vercel.json](../vercel.json)): Builds `@fullstack/seo` + `@fullstack/web` and serves the static SPA across three subdomains (`<domain>`, `admin.<domain>`, `developer.<domain>`). Serves `/` statically for instant load, applies security headers (`CSP`, `HSTS`, `X-Robots-Tag`), and proxies `/api/*` (plus storefront `/robots.txt`, `/sitemap.xml`, `/llms.txt`) same-origin to Render so `sameSite: 'lax'` refresh and developer cookies work without cross-site restrictions.
+- **Render** ([render.yaml](../render.yaml), [deploy/api/Dockerfile](../deploy/api/Dockerfile), [deploy/api/start.sh](../deploy/api/start.sh)): Builds the Node 26 API container with `argon2` and `data/sintetis/produk_toko.csv`, runs `migrate.js up` plus idempotent product/admin seeding at startup, and serves direct `api.<domain>` requests for external DS/AI callers (`DS_API_KEY`).
+- **Neon**: Persistent free-tier serverless PostgreSQL (`?sslmode=require`) without Render's 30-day free database expiry.
 
-## 1. Prerequisites
+---
 
-1. A Linux VPS (Ubuntu/Debian recommended, 2 GB+ RAM or 1 GB RAM with swap).
-2. Docker Engine and Docker Compose plugin installed (`docker compose version`).
-3. DNS `A` (and optionally `AAAA`) records pointing `APP_DOMAIN` (e.g. `example.com`), `ADMIN_DOMAIN` (e.g. `admin.example.com`), `DEVELOPER_DOMAIN` (e.g. `developer.example.com`), and `API_DOMAIN` (e.g. `api.example.com`) to your VPS IP.
-4. Ports `80` and `443` open in your firewall (`ufw allow 80,443/tcp`).
+## 1. Replace Placeholder Domains in Repo Config
 
-## 2. Initial Server Setup
+Before pushing to deploy, replace the placeholder domains (`example.com`, `admin.example.com`, `developer.example.com`, `api.example.com`) in:
 
-Clone the repository onto the VPS:
+1. [vercel.json](../vercel.json) (`headers` and `rewrites` host/destination entries)
+2. [render.yaml](../render.yaml) (`domains` entry if deploying via Render Blueprint)
 
-```sh
-sudo mkdir -p /opt/usaha-gurame
-sudo chown -R "$USER":"$USER" /opt/usaha-gurame
-git clone <YOUR_REPO_URL> /opt/usaha-gurame
-cd /opt/usaha-gurame
-chmod +x deploy/scripts/deploy.sh
-```
+---
 
-Create and configure `deploy/.env`:
+## 2. Provision Neon PostgreSQL
 
-```sh
-cp deploy/.env.example deploy/.env
-```
+1. Create a free project in **Neon** (pick a region close to your Render region, e.g., Singapore).
+2. Copy the **Connection String** (make sure `?sslmode=require` is included).
+3. Keep this value ready as `DATABASE_URL` for Render.
 
-Edit `deploy/.env` and set:
+---
 
-- `APP_DOMAIN`, `ADMIN_DOMAIN`, `DEVELOPER_DOMAIN`, and `API_DOMAIN` (e.g. `example.com`, `admin.example.com`, `developer.example.com`, and `api.example.com`)
-- `VITE_ADMIN_HOST` and `VITE_DEVELOPER_HOST` (must match `ADMIN_DOMAIN` and `DEVELOPER_DOMAIN`)
-- `CLIENT_ORIGIN`, `ADMIN_ORIGIN`, and `DEVELOPER_ORIGIN` (must use `https://`, e.g. `https://example.com`, `https://admin.example.com`, and `https://developer.example.com`)
-- `TRUST_PROXY=1` (because Caddy sits in front of the API container)
-- `DEVELOPER_ACCESS_KEY` (12+ chars, e.g. `openssl rand -hex 16`, required when `DEVELOPER_ORIGIN` is set)
-- `DS_API_KEY` (optional read-only key, 16+ chars with no whitespace, e.g. `openssl rand -hex 24`, for DS/AI `GET` and CSV export requests)
-- `POSTGRES_PASSWORD` (generate with `openssl rand -hex 24`) and update `DATABASE_URL` with the same password
+## 3. Deploy the API on Render (Free Docker Web Service)
+
+You can deploy either via **New → Blueprint** (using [render.yaml](../render.yaml)) or **New → Web Service** (Docker runtime pointing to `./deploy/api/Dockerfile` and Docker context `.`).
+
+Configure the required environment variables in Render (see [deploy/api/.env.example](../deploy/api/.env.example) for the complete list):
+
+- `NODE_ENV=production`, `PORT=3000`, `NODE_OPTIONS=--max-old-space-size=384`, `TRUST_PROXY=1`
+- `CLIENT_ORIGIN=https://<domain>`
+- `ADMIN_ORIGIN=https://admin.<domain>`
+- `DEVELOPER_ORIGIN=https://developer.<domain>`
+- `DATABASE_URL` (your Neon connection string)
 - `JWT_SECRET` (generate with `openssl rand -hex 32`)
-- `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (for initial admin seeding)
+- `JWT_ISSUER=usaha-gurame-api`, `JWT_AUDIENCE=usaha-gurame-admin`
+- `DEVELOPER_ACCESS_KEY` (12+ chars, e.g., `openssl rand -hex 16`)
+- `DS_API_KEY` (optional 16+ chars, e.g., `openssl rand -hex 24`)
+- `AUTO_SEED_PRODUCT=true`
+- `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` (15–128 chars; used once on startup if no admin user exists yet)
+- Rate-limit variables (`LOGIN_RATE_LIMIT`, etc. — prefilled in `render.yaml` / `deploy/api/.env.example`)
 
-## 3. Deploy
+Attach custom domain `api.<domain>` in **Render → Settings → Custom Domains** and add the `CNAME` record at your DNS provider.
 
-Run the deploy script from the repository root:
+> **Startup Migrations & Seeding:** [deploy/api/start.sh](../deploy/api/start.sh) automatically runs `node apps/api/dist/scripts/migrate.js up`, idempotent admin seeding (when `ADMIN_*` env vars are set), and idempotent product seeding (`AUTO_SEED_PRODUCT=true`) on every boot. After the first admin account is created, you may remove `ADMIN_PASSWORD` from Render if preferred.
 
-```sh
-./deploy/scripts/deploy.sh
-```
+---
 
-This pulls the latest commits, builds the `api` and `web` images on the VPS, starts PostgreSQL, runs database migrations, and starts all services.
+## 4. Deploy the Web App on Vercel (Hobby / Free Tier)
 
-## 4. First-Time Seeding
+1. Import the repository root in **Vercel** (`vercel.json` automatically sets `installCommand`, `buildCommand`, and `outputDirectory: apps/web/dist`).
+2. Add these **Environment Variables** in Vercel:
+   - `VITE_API_BASE_URL=/api/v1`
+   - `VITE_ADMIN_HOST=admin.<domain>`
+   - `VITE_DEVELOPER_HOST=developer.<domain>`
+3. In **Vercel → Project Settings → Domains**, attach all three web domains and point their DNS records as instructed by Vercel:
+   - `<domain>` (Customer Storefront)
+   - `admin.<domain>` (Admin Portal)
+   - `developer.<domain>` (Developer Portal)
 
-After the first deployment, seed the initial admin account and product record:
+---
 
-```sh
-docker compose --env-file deploy/.env -f deploy/compose.yml exec api \
-  node apps/api/dist/scripts/seed-admin.js
+## 5. Free-Tier Behavior & Useful Operations
 
-docker compose --env-file deploy/.env -f deploy/compose.yml exec api \
-  node apps/api/dist/scripts/seed-product.js
-```
-
-## 5. Updating the Deployment
-
-Whenever new commits are pushed to your branch:
-
-```sh
-cd /opt/usaha-gurame
-./deploy/scripts/deploy.sh
-```
-
-## 6. Useful Operations
-
-View service status and logs:
-
-```sh
-docker compose --env-file deploy/.env -f deploy/compose.yml ps
-docker compose --env-file deploy/.env -f deploy/compose.yml logs -f api caddy
-```
-
-Back up PostgreSQL:
-
-```sh
-docker compose --env-file deploy/.env -f deploy/compose.yml exec -T postgres \
-  pg_dump -U usaha_gurame usaha_gurame > backup_$(date +%F).sql
-```
+- **Cold Starts:** Render free web services spin down after 15 minutes of inactivity (~30–60s wake-up) and Neon free compute scales to zero after 5 minutes (~1–2s wake-up). `/` loads immediately from Vercel's CDN, and `apps/web` uses a 65s Axios timeout so the initial API call waits cleanly for Render to wake up.
+- **Manual Migrations / Seeding from Local Machine (Optional):**
+  ```sh
+  DATABASE_URL="postgresql://..." npm run db:migrate:up
+  DATABASE_URL="postgresql://..." ADMIN_NAME="..." ADMIN_EMAIL="..." ADMIN_PASSWORD="..." npm run db:seed:admin
+  DATABASE_URL="postgresql://..." npm run db:seed:product
+  ```
+- **Database Backup:**
+  ```sh
+  pg_dump "postgresql://USER:PASSWORD@HOST.neon.tech/neondb?sslmode=require" > "backup_$(date +%F).sql"
+  ```

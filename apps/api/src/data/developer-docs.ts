@@ -95,30 +95,30 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
         heading: 'Monorepo & Subdomain Topology',
         paragraphs: [
           'The platform runs as an npm workspaces monorepo with @fullstack/api (Express 5 + PostgreSQL) and @fullstack/web (React 19 + Vite + Tailwind CSS v4).',
-          'In production, Caddy terminates HTTPS and routes /api/* same-origin to api:3000 across every frontend subdomain while serving the React SPA from web:80.',
+          'In production, Vercel serves the React SPA across every frontend subdomain and proxies /api/* same-origin to the Dockerized Express API on Render (backed by Neon PostgreSQL).',
         ],
         table: {
           headers: ['Hostname', 'App Mode', 'Purpose'],
           rows: [
             [
-              'APP_DOMAIN (example.com)',
+              'Storefront (example.com)',
               'customer',
               'Public Gurame storefront, weight/price calculator, and WhatsApp order launcher.',
             ],
             [
-              'ADMIN_DOMAIN (admin.example.com)',
+              'Admin (admin.example.com)',
               'admin',
               'Pond-side admin portal for product settings, inventory, harvests, transactions, and KPI dashboard.',
             ],
             [
-              'DEVELOPER_DOMAIN (developer.example.com)',
+              'Developer (developer.example.com)',
               'developer',
               'Access-key protected API documentation, project guides, and live request runner.',
             ],
             [
-              'API_DOMAIN (api.example.com)',
+              'API (api.example.com)',
               'api',
-              'Direct Express 5 API origin (/api/v1/*) with strict CORS allowlist.',
+              'Direct Render Express 5 API origin (/api/v1/*) for DS/AI callers with strict CORS allowlist.',
             ],
           ],
         },
@@ -215,15 +215,15 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
       {
         heading: 'Environment Variables for Developer Portal & DS/AI Access',
         paragraphs: [
-          'Set these variables in deploy/.env (production) or apps/api/.env + apps/web/.env when enabling the dedicated developer.<domain> host or DS/AI pipeline API key.',
+          'Set these variables in Render / Vercel (production) or apps/api/.env + apps/web/.env when enabling the dedicated developer.<domain> host or DS/AI pipeline API key.',
         ],
         table: {
           headers: ['Variable', 'Workspace', 'Description'],
           rows: [
             [
-              'DEVELOPER_DOMAIN',
-              'deploy/caddy',
-              'Public hostname served by Caddy (e.g. developer.example.com).',
+              'vercel.json hosts',
+              'Vercel',
+              'Custom subdomains attached to Vercel (e.g. developer.example.com) with /api/* proxied to Render.',
             ],
             [
               'VITE_DEVELOPER_HOST',

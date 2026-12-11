@@ -4,7 +4,7 @@ Custom-built React API documentation, concise project guides, and interactive Li
 
 ## Routing & Host Separation
 
-- **Production (`developer.<domain>`)**: [Caddyfile](../../deploy/caddy/Caddyfile) proxies `/api/*` to `api:3000` and all other requests to `web:80`. Setting `VITE_DEVELOPER_HOST=developer.<domain>` causes [`resolveAppMode`](../../apps/web/src/lib/app-mode.ts) to return `'developer'`, exposing the portal at `/`, `/guides/:guideSlug`, and `/endpoints/:endpointId` while hiding storefront and admin routes.
+- **Production (`developer.<domain>`)**: [vercel.json](../../vercel.json) proxies `/api/*` same-origin to the Render API service and serves the static SPA (while disallowing indexing via `X-Robots-Tag` and `/robots-disallow.txt`). Setting `VITE_DEVELOPER_HOST=developer.<domain>` causes [`resolveAppMode`](../../apps/web/src/lib/app-mode.ts) to return `'developer'`, exposing the portal at `/`, `/guides/:guideSlug`, and `/endpoints/:endpointId` while hiding storefront and admin routes.
 - **Local Development**: When both `VITE_ADMIN_HOST` and `VITE_DEVELOPER_HOST` are empty, `resolveAppMode()` returns `'all'` and mounts the Developer Portal at `/developer`.
 
 ## Backend Access Gate & OpenAPI Spec

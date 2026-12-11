@@ -128,7 +128,7 @@
       "destination": "/robots-disallow.txt"
     },
     {
-      "source": "/((?!api/|assets/|robots\\.txt|sitemap\\.xml|llms\\.txt|robots-disallow\\.txt|og-gurame\\.jpg|favicon\\.svg|theme-init\\.js).*)",
+      "source": "/((?!_vercel/|api/|assets/|robots\\.txt|sitemap\\.xml|llms\\.txt|robots-disallow\\.txt|og-gurame\\.jpg|favicon\\.svg|theme-init\\.js).*)",
       "destination": "/index.html"
     }
   ]

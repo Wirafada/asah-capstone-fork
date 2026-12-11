@@ -9,6 +9,7 @@ import {
 } from 'react-router-dom';
 import { LoaderCircle } from 'lucide-react';
 import { Toaster } from 'sonner';
+import { Analytics } from '@vercel/analytics/react';
 import { AdminLayout } from './components/admin-layout';
 import { AuthGuard } from './components/auth-guard';
 import { resolveAppMode, type AppMode } from './lib/app-mode';
@@ -212,6 +213,7 @@ export default function App({
         <Route path="*" element={<NotFoundPage />} />
       </Routes>
       <Toaster richColors position="top-right" closeButton theme={resolved} />
+      <Analytics />
     </BrowserRouter>
   );
 }

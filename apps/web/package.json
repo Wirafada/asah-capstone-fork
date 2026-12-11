@@ -20,6 +20,7 @@
     "@fullstack/seo": "*",
     "@oddbird/popover-polyfill": "^0.7.3",
     "@radix-ui/react-slot": "^1.5.0",
+    "@vercel/analytics": "^2.0.1",
     "axios": "^1.21.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

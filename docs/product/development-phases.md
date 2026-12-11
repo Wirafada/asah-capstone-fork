@@ -16,6 +16,7 @@ This document translates [Product knowledge](product-knowledge.md) into a step-b
 | Phase 5 | Sales transactions, atomic stock deduction, void & WA struk | Completed | Phase 3    | Phase 4, Phase 6         |
 | Phase 6 | Public customer storefront & WhatsApp order builder         | Completed | Phase 3    | Phase 4, Phase 5         |
 | Phase 7 | Business & aquaculture KPI dashboard, CSV exports & QA      | Completed | Phases 4–5 | Phase 6 (independent)    |
+| Post-7  | DS schema, `DS_API_KEY`, & Indonesian API/UI alignment      | Completed | Phase 7    | —                        |
 
 ```mermaid
 flowchart LR
@@ -40,29 +41,29 @@ Understanding the strict boundary between **Harvest**, **Sellable Inventory**, *
 
 ```mermaid
 flowchart TD
-  H["Pond Harvest Note (harvests table)"] -. "Optional UI pre-fill only (NEVER auto-adds stock)" .-> R["Admin Manual Restock (reason: restock)"]
-  R --> INV["Sellable Inventory (available_weight_kg & available_fish_count >= 0)"]
-  M["Fish Deaths (reason: mortality)"] --> INV
-  C["Manual Correction (reason: correction)"] --> INV
+  H["Pond Harvest Note (harvests: id_panen PN001+)"] -. "Optional id_referensi & UI pre-fill only (NEVER auto-adds stock)" .-> R["Admin Manual Restock (jenis: masuk)"]
+  R --> INV["Sellable Inventory (saldo_kg & saldo_ekor >= 0)"]
+  M["Fish Deaths (jenis: kematian)"] --> INV
+  C["Manual Correction (jenis: koreksi)"] --> INV
   CUST["Customer Website (/)"] -- "Opens WhatsApp message only (NO DB write, NO stock change)" --> WA["WhatsApp Chat Off-Site"]
-  WA -- "Deal completed" --> TX["Admin Records Transaction (transactions table)"]
-  TX -- "Atomic deduction (reason: sale)" --> INV
-  VOID["Admin Voids Mistaken Transaction"] -- "Atomic restore (reason: void_reversal)" --> INV
+  WA -- "Deal completed" --> TX["Admin Records Transaction (transactions: id_transaksi TRX0001+)"]
+  TX -- "Atomic deduction (jenis: terjual)" --> INV
+  VOID["Admin Voids Mistaken Transaction (status: dibatalkan)"] -- "Atomic restore (jenis: batal_transaksi)" --> INV
 ```
 
 ### Non-negotiable business rules
 
-| Rule                          | Specification                                                                                                                                                                     |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Harvest ≠ sellable stock**  | Harvest records (`harvests`) are pond operational notes (`harvest_date`, `fish_count`, `weight_kg`, `pond_location`, `notes`). Saving or editing a harvest never changes stock.   |
-| **Explicit inventory gate**   | Fish become sellable **only** when an Admin records an inventory addition (`restock` or positive `correction`).                                                                   |
-| **Dual-unit stock tracking**  | Sellable stock tracks **both** `available_weight_kg` (`NUMERIC(10,2)`, e.g. `12.50` kg) and `available_fish_count` (`INTEGER`), backed by an immutable `inventory_movements` log. |
-| **Strict non-negative stock** | `available_weight_kg >= 0` and `available_fish_count >= 0` are enforced in both service logic (`SELECT ... FOR UPDATE`) and PostgreSQL `CHECK` constraints.                       |
-| **Insufficient stock guard**  | If a sale or mortality entry exceeds available `kg` or `fish_count`, the API rejects with `409 INSUFFICIENT_INVENTORY` and prompts the Admin to restock or apply a correction.    |
-| **Whole-Rupiah pricing**      | All monetary values (`price_per_kg_idr`, `cash_inflow_idr`) use whole Indonesian Rupiah integers (`BIGINT` in SQL, safe integer in JS) with zero floating-point rounding drift.   |
-| **Server-calculated inflow**  | `price_per_kg_idr` defaults to the product's current price (editable per deal). Server computes `cash_inflow_idr = Math.round(weight_kg * price_per_kg_idr)`.                     |
-| **Void instead of delete**    | Mistaken transactions are never silently deleted; voiding marks `status = 'voided'`, excludes them from revenue KPIs, and inserts a `void_reversal` inventory movement.           |
-| **Read-only storefront**      | Opening WhatsApp from `/` never creates a transaction or reserves/decreases inventory.                                                                                            |
+| Rule                          | Specification                                                                                                                                                                          |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Harvest ≠ sellable stock**  | Harvest records (`harvests`) are pond operational notes (`id_panen`, `tanggal_panen`, `jumlah_ekor`, `berat_kg`, `kolam`, `catatan`). Saving or editing a harvest never changes stock. |
+| **Explicit inventory gate**   | Fish become sellable **only** when an Admin records an inventory addition (`masuk` or positive `koreksi`). When `masuk` links `id_referensi` (`PN...`), cumulative restock ≤ harvest.  |
+| **Dual-unit stock tracking**  | Sellable stock tracks **both** `saldo_kg` (`NUMERIC(10,2)`, e.g. `12.50` kg) and `saldo_ekor` (`INTEGER`), backed by an immutable `inventory_movements` log (`id_mutasi` `MS0001+`).   |
+| **Strict non-negative stock** | `saldo_kg >= 0` and `saldo_ekor >= 0` are enforced in both service logic (`SELECT ... FOR UPDATE`) and PostgreSQL `CHECK` constraints.                                                 |
+| **Insufficient stock guard**  | If a sale or mortality entry exceeds available `kg` or `ekor`, the API rejects with `409 INSUFFICIENT_INVENTORY` and prompts the Admin to restock or apply a correction.               |
+| **Whole-Rupiah pricing**      | All monetary values (`harga_per_kg_rp`, `total_rp`) use whole Indonesian Rupiah integers (`BIGINT` in SQL, safe integer in JS) with zero floating-point rounding drift.                |
+| **Server-calculated inflow**  | `harga_per_kg_rp` defaults to the product's current price (editable per deal). Server computes `total_rp = (BigInt(weightHundredths) * BigInt(harga_per_kg_rp) + 50n) / 100n`.         |
+| **Void instead of delete**    | Mistaken transactions are never silently deleted; voiding marks `status = 'dibatalkan'`, excludes them from revenue KPIs, and inserts a `batal_transaksi` inventory movement.          |
+| **Read-only storefront**      | Opening WhatsApp from `/` never creates a transaction or reserves/decreases inventory.                                                                                                 |
 
 ---
 
@@ -70,70 +71,81 @@ flowchart TD
 
 All schema changes use versioned TypeScript migrations under `apps/api/src/db/migrations` via `npm run db:migrate:create -- <name>`.
 
-### Planned tables
+### Current tables (after `1795132800008_ds_column_alignment.ts`)
 
-1. **`products`** _(MVP seeds one primary Gurame product; foreign keys allow adding size grades/variants later without schema changes)_
+1. **`products`** _(MVP seeds one primary Gurame product from `data/sintetis/produk_toko.csv`; foreign keys allow adding size grades/variants later without schema changes)_
    - `id` (`uuid PRIMARY KEY`)
    - `slug` (`text NOT NULL UNIQUE`, default `'gurame-segar'`)
-   - `name` (`text NOT NULL`, 1–120 chars)
-   - `description` (`text NOT NULL`, 0–2000 chars)
-   - `price_per_kg_idr` (`bigint NOT NULL CHECK (price_per_kg_idr > 0)`)
-   - `avg_fish_per_kg` (`numeric(5,2) NOT NULL CHECK (avg_fish_per_kg > 0)`)
-   - `min_order_kg` (`numeric(6,2) NOT NULL DEFAULT 1.00 CHECK (min_order_kg > 0)`)
-   - `low_stock_threshold_kg` (`numeric(10,2) NOT NULL DEFAULT 10.00 CHECK (low_stock_threshold_kg >= 0)`)
-   - `available_weight_kg` (`numeric(10,2) NOT NULL DEFAULT 0 CHECK (available_weight_kg >= 0)`)
-   - `available_fish_count` (`integer NOT NULL DEFAULT 0 CHECK (available_fish_count >= 0)`)
-   - `image_url` (`text`, nullable — falls back to bundled Gurame photo when null)
-   - `whatsapp_number` (`text NOT NULL`, normalized digits e.g. `'6281234567890'`)
-   - `store_address` (`text NOT NULL DEFAULT ''`)
-   - `operating_hours` (`text NOT NULL DEFAULT ''`)
-   - `is_active` (`boolean NOT NULL DEFAULT true`)
+   - `nama_produk` (`text NOT NULL`, 1–120 chars)
+   - `deskripsi` (`text NOT NULL`, 0–2000 chars)
+   - `harga_per_kg_rp` (`bigint NOT NULL CHECK (harga_per_kg_rp > 0)`)
+   - `rata_ikan_per_kg` (`numeric(5,2) NOT NULL CHECK (rata_ikan_per_kg > 0)`)
+   - `minimal_pemesanan_kg` (`numeric(6,2) NOT NULL DEFAULT 1.00 CHECK (minimal_pemesanan_kg > 0)`)
+   - `batas_stok_menipis_kg` (`numeric(10,2) NOT NULL DEFAULT 10.00 CHECK (batas_stok_menipis_kg >= 0)`)
+   - `saldo_kg` (`numeric(10,2) NOT NULL DEFAULT 0 CHECK (saldo_kg >= 0)`)
+   - `saldo_ekor` (`integer NOT NULL DEFAULT 0 CHECK (saldo_ekor >= 0)`)
+   - `url_foto` (`text`, nullable — falls back to bundled Gurame photo when null)
+   - `nomor_whatsapp` (`text NOT NULL`, normalized digits e.g. `'6281234567890'`)
+   - `alamat` (`text NOT NULL DEFAULT ''`)
+   - `jam_operasional` (`text NOT NULL DEFAULT ''`)
+   - `aktif` (`boolean NOT NULL DEFAULT true`)
+   - `tanggal_update` (`date NOT NULL DEFAULT ((now() AT TIME ZONE 'Asia/Jakarta')::date)`)
+   - `sumber_data` (`text NOT NULL DEFAULT 'sistem' CHECK (sumber_data IN ('sintetis', 'asli', 'sistem'))`)
+   - `ref_sumber` (`text NOT NULL DEFAULT ''`)
    - `created_at`, `updated_at` (`timestamptz NOT NULL DEFAULT now()`)
 
 2. **`inventory_movements`** _(Append-only audit ledger)_
    - `id` (`uuid PRIMARY KEY`)
+   - `id_mutasi` (`text NOT NULL UNIQUE`, default `MS0001+` via `inventory_movement_code_seq`)
    - `product_id` (`uuid NOT NULL REFERENCES products(id) ON DELETE RESTRICT`)
-   - `transaction_id` (`uuid REFERENCES transactions(id) ON DELETE RESTRICT`, nullable; required when `reason IN ('sale', 'void_reversal')`)
-   - `reason` (`text NOT NULL CHECK (reason IN ('restock', 'mortality', 'correction', 'sale', 'void_reversal'))`)
-   - `delta_weight_kg` (`numeric(10,2) NOT NULL`) — positive for `restock`/`void_reversal`, negative for `mortality`/`sale`, non-zero signed for `correction`
-   - `delta_fish_count` (`integer NOT NULL`) — signed integer matching direction rules
-   - `balance_weight_kg` (`numeric(10,2) NOT NULL CHECK (balance_weight_kg >= 0)`) — snapshot after movement
-   - `balance_fish_count` (`integer NOT NULL CHECK (balance_fish_count >= 0)`) — snapshot after movement
-   - `notes` (`text NOT NULL DEFAULT ''`)
+   - `transaction_id` (`uuid REFERENCES transactions(id) ON DELETE RESTRICT`, nullable; required with non-blank `id_referensi` when `jenis IN ('terjual', 'batal_transaksi')`)
+   - `id_referensi` (`text`, nullable `<= 64` chars — `TRX...` for sales/voids or optional `PN...` harvest code for `masuk`)
+   - `jenis` (`text NOT NULL CHECK (jenis IN ('masuk', 'kematian', 'koreksi', 'terjual', 'batal_transaksi'))`)
+   - `perubahan_kg` (`numeric(10,2) NOT NULL`) — positive for `masuk`/`batal_transaksi`, negative for `kematian`/`terjual`, non-zero signed for `koreksi`
+   - `perubahan_ekor` (`integer NOT NULL`) — signed integer matching direction rules
+   - `saldo_kg` (`numeric(10,2) NOT NULL CHECK (saldo_kg >= 0)`) — snapshot after movement
+   - `saldo_ekor` (`integer NOT NULL CHECK (saldo_ekor >= 0)`) — snapshot after movement
+   - `keterangan` (`text NOT NULL DEFAULT ''`)
    - `created_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
-   - `created_at` (`timestamptz NOT NULL DEFAULT now()`)
-   - Indexes: `(product_id, created_at DESC)`, `(reason, created_at DESC)`
+   - `admin` (`text NOT NULL DEFAULT ''`) — operator name snapshot
+   - `sumber_data` (`text NOT NULL DEFAULT 'sistem' CHECK (sumber_data IN ('sintetis', 'asli', 'sistem'))`)
+   - `waktu` (`timestamptz NOT NULL DEFAULT now()`)
+   - Indexes: `inventory_movements_product_waktu_idx` `(product_id, waktu DESC, id DESC)`, `inventory_movements_jenis_waktu_idx` `(product_id, jenis, waktu DESC, id DESC)`
 
 3. **`harvests`** _(Standalone pond harvest logs)_
    - `id` (`uuid PRIMARY KEY`)
-   - `harvest_date` (`date NOT NULL`)
-   - `fish_count` (`integer NOT NULL CHECK (fish_count > 0)`)
-   - `weight_kg` (`numeric(10,2) NOT NULL CHECK (weight_kg > 0)`)
-   - `pond_location` (`text NOT NULL DEFAULT ''`, up to 120 chars, e.g. `'Kolam A1'`)
-   - `notes` (`text NOT NULL DEFAULT ''`, up to 1000 chars)
+   - `id_panen` (`text NOT NULL UNIQUE`, default `PN001+` via `harvest_code_seq`)
+   - `tanggal_panen` (`date NOT NULL`)
+   - `jumlah_ekor` (`integer NOT NULL CHECK (jumlah_ekor > 0)`)
+   - `berat_kg` (`numeric(10,2) NOT NULL CHECK (berat_kg > 0)`)
+   - `kolam` (`text NOT NULL DEFAULT ''`, up to 120 chars, e.g. `'Kolam Budidaya 1'`)
+   - `catatan` (`text NOT NULL DEFAULT ''`, up to 1000 chars)
+   - `sumber_data` (`text NOT NULL DEFAULT 'sistem' CHECK (sumber_data IN ('sintetis', 'asli', 'sistem'))`)
    - `created_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
    - `updated_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
    - `created_at`, `updated_at` (`timestamptz NOT NULL DEFAULT now()`)
-   - Indexes: `(harvest_date DESC, created_at DESC, id DESC)` and conditional `GIN (pond_location gin_trgm_ops)` when `pg_trgm` is available
+   - Indexes: `harvests_tanggal_panen_created_idx` `(tanggal_panen DESC, created_at DESC, id DESC)` and conditional `harvests_kolam_trgm_idx` `GIN (kolam gin_trgm_ops)` when `pg_trgm` is available
 
 4. **`transactions`** _(Completed off-site sales & void status)_
    - `id` (`uuid PRIMARY KEY`)
+   - `id_transaksi` (`text NOT NULL UNIQUE`, default `TRX0001+` via `transaction_code_seq`)
    - `product_id` (`uuid NOT NULL REFERENCES products(id) ON DELETE RESTRICT`)
-   - `transaction_date` (`date NOT NULL`)
-   - `fish_count` (`integer NOT NULL CHECK (fish_count > 0)`)
-   - `weight_kg` (`numeric(10,2) NOT NULL CHECK (weight_kg > 0)`)
-   - `price_per_kg_idr` (`bigint NOT NULL CHECK (price_per_kg_idr > 0)`)
-   - `cash_inflow_idr` (`bigint NOT NULL CHECK (cash_inflow_idr >= 0)`)
-   - `pickup_method` (`text NOT NULL CHECK (pickup_method IN ('pickup_at_store', 'cod', 'deliver'))`)
-   - `buyer_name` (`text NOT NULL DEFAULT ''`, up to 120 chars)
-   - `notes` (`text NOT NULL DEFAULT ''`, up to 1000 chars)
-   - `status` (`text NOT NULL DEFAULT 'completed' CHECK (status IN ('completed', 'voided'))`)
-   - `void_reason` (`text`)
-   - `voided_at` (`timestamptz`)
+   - `tanggal_transaksi` (`date NOT NULL`)
+   - `jumlah_ekor` (`integer NOT NULL CHECK (jumlah_ekor > 0)`)
+   - `berat_kg` (`numeric(10,2) NOT NULL CHECK (berat_kg > 0)`)
+   - `harga_per_kg_rp` (`bigint NOT NULL CHECK (harga_per_kg_rp > 0)`)
+   - `total_rp` (`bigint NOT NULL CHECK (total_rp >= 0)`)
+   - `metode_pengambilan` (`text NOT NULL CHECK (metode_pengambilan IN ('lokasi', 'cod', 'antar'))`)
+   - `nama_pembeli` (`text NOT NULL DEFAULT ''`, up to 120 chars)
+   - `catatan` (`text NOT NULL DEFAULT ''`, up to 1000 chars)
+   - `status` (`text NOT NULL DEFAULT 'selesai' CHECK (status IN ('selesai', 'dibatalkan'))`)
+   - `alasan_pembatalan` (`text`)
+   - `waktu_dibatalkan` (`timestamptz`)
    - `voided_by` (`uuid REFERENCES users(id) ON DELETE RESTRICT`)
    - `created_by` (`uuid NOT NULL REFERENCES users(id) ON DELETE RESTRICT`)
-   - `created_at` (`timestamptz NOT NULL DEFAULT now()`)
-   - Indexes: `(transaction_date DESC, created_at DESC)`, `(status, transaction_date DESC)`
+   - `sumber_data` (`text NOT NULL DEFAULT 'sistem' CHECK (sumber_data IN ('sintetis', 'asli', 'sistem'))`)
+   - `waktu_dicatat` (`timestamptz NOT NULL DEFAULT now()`)
+   - Indexes: `transactions_tanggal_transaksi_waktu_idx` `(tanggal_transaksi DESC, waktu_dicatat DESC, id DESC)`, `transactions_status_tanggal_idx` `(status, tanggal_transaksi DESC, waktu_dicatat DESC, id DESC)`
 
 > **Migration ordering note:** Create `products` in Phase 2, `inventory_movements` (initially without `transaction_id` FK, or add `transaction_id` FK in Phase 5 when `transactions` is created) in Phase 3, `harvests` in Phase 4, and `transactions` + `inventory_movements.transaction_id` FK in Phase 5 so every phase's migration runs cleanly in order.
 
@@ -180,9 +192,9 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 #### Backend API
 
 - [x] Add authentication middleware (`requireAdminAuth`) for `/api/v1/admin/*` routes (Bearer JWT + active DB session check; require `X-CSRF-Protection: 1` on mutating methods `POST`/`PUT`/`PATCH`/`DELETE`).
-- [x] `GET /api/v1/product` _(Public)_ — returns active product card details (`name`, `description`, `pricePerKgIdr`, `avgFishPerKg`, `minOrderKg`, `availableWeightKg`, `imageUrl`, `whatsappNumber`, `storeAddress`, `operatingHours`). Excludes internal admin thresholds if unneeded publicly.
-- [x] `GET /api/v1/admin/product` _(Admin)_ — returns full product configuration including `availableWeightKg`, `availableFishCount`, and `lowStockThresholdKg`.
-- [x] `PUT /api/v1/admin/product` _(Admin)_ — Joi-validated update for `name`, `description`, `pricePerKgIdr`, `avgFishPerKg`, `minOrderKg`, `lowStockThresholdKg`, `imageUrl`, `whatsappNumber` (normalized to `62...` digits), `storeAddress`, and `operatingHours`. Never directly overwrites `available_weight_kg` or `available_fish_count` (those belong strictly to Phase 3 movements).
+- [x] `GET /api/v1/product` _(Public)_ — returns `{ data: { produk } }` (`nama_produk`, `deskripsi`, `harga_per_kg_rp`, `rata_ikan_per_kg`, `minimal_pemesanan_kg`, `saldo_kg`, `url_foto`, `nomor_whatsapp`, `alamat`, `jam_operasional`, `tanggal_update`, `sumber_data`, `ref_sumber`). Excludes internal admin thresholds.
+- [x] `GET /api/v1/admin/product` _(Admin / `DS_API_KEY`)_ — returns full product configuration including `saldo_kg`, `saldo_ekor`, and `batas_stok_menipis_kg`.
+- [x] `PUT /api/v1/admin/product` _(Admin)_ — Joi-validated update for `nama_produk`, `deskripsi`, `harga_per_kg_rp`, `rata_ikan_per_kg`, `minimal_pemesanan_kg`, `batas_stok_menipis_kg`, `url_foto`, `nomor_whatsapp` (normalized to `62...` digits), `alamat`, and `jam_operasional`. Refreshes `tanggal_update` and `sumber_data = 'sistem'`, and never overwrites `saldo_kg` or `saldo_ekor`.
 
 #### Frontend Web
 
@@ -205,17 +217,17 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 #### Database
 
-- [x] Create migration adding `inventory_movements` table (`restock`, `mortality`, `correction`, `sale`, `void_reversal`) with post-movement balance snapshots (`balance_weight_kg`, `balance_fish_count`).
+- [x] Create migration adding `inventory_movements` table (`masuk`, `kematian`, `koreksi`, `terjual`, `batal_transaksi`) with post-movement balance snapshots (`saldo_kg`, `saldo_ekor`).
 
 #### Backend API
 
 - [x] Implement transactional `InventoryService.recordMovement` using `transaction()` (`BEGIN` + `SELECT ... FROM products ... FOR UPDATE`):
-  - `restock`: requires `weightKg > 0` (up to 2 decimal places) and `fishCount > 0`.
-  - `mortality`: converts positive `weightKg > 0` (up to 2 decimal places) and `fishCount > 0` into negative deltas (`-weightKg`, `-fishCount`).
-  - `correction`: accepts signed `deltaWeightKg` (up to 2 decimal places) and/or `deltaFishCount` (at least one non-zero) with mandatory `notes` (1–500 chars) explaining the reconciliation (e.g., natural fish weight gain/shrinkage in holding tank).
-  - Checks resulting `available_weight_kg >= 0` and `available_fish_count >= 0`; throws `409 Conflict` (`code: 'INSUFFICIENT_INVENTORY'`) with a clear Indonesian message if stock would go below zero.
-- [x] `POST /api/v1/admin/inventory/movements` _(Admin, rate-limited)_ — records `restock`, `mortality`, or `correction`.
-- [x] `GET /api/v1/admin/inventory/movements` _(Admin, rate-limited)_ — paginated ledger with optional filters (`reason`, `dateFrom`, `dateTo` in `Asia/Jakarta`).
+  - `masuk`: requires `berat_kg > 0` (up to 2 decimal places), `jumlah_ekor > 0`, and optional `id_referensi` (`^PN[0-9]+$`, validating harvest existence, `today >= tanggal_panen`, and cumulative harvest restock bounds).
+  - `kematian`: converts positive `berat_kg > 0` (up to 2 decimal places) and `jumlah_ekor > 0` into negative deltas (`-berat_kg`, `-jumlah_ekor`).
+  - `koreksi`: accepts signed `perubahan_kg` (up to 2 decimal places) and/or `perubahan_ekor` (at least one non-zero) with mandatory `keterangan` (1–500 chars) explaining the reconciliation (e.g., natural fish weight gain/shrinkage in holding tank).
+  - Checks resulting `saldo_kg >= 0` and `saldo_ekor >= 0`; throws `409 Conflict` (`code: 'INSUFFICIENT_INVENTORY'`) with a clear Indonesian message if stock would go below zero.
+- [x] `POST /api/v1/admin/inventory/movements` _(Admin, rate-limited)_ — records `masuk`, `kematian`, or `koreksi`.
+- [x] `GET /api/v1/admin/inventory/movements` _(Admin / `DS_API_KEY`, rate-limited)_ — paginated (or `semua=true`) ledger with optional filters (`jenis`, `tanggal_mulai`, `tanggal_akhir` in `Asia/Jakarta`, `sumber_data`).
 
 #### Frontend Web
 
@@ -241,12 +253,12 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 #### Database
 
-- [x] Create migration adding `harvests` table (`harvest_date`, `fish_count`, `weight_kg`, `pond_location`, `notes`, `created_by`, `updated_by`), `(harvest_date DESC, created_at DESC, id DESC)` index, and conditional `pg_trgm` `GIN` index on `pond_location`.
+- [x] Create migration adding `harvests` table (`id_panen`, `tanggal_panen`, `jumlah_ekor`, `berat_kg`, `kolam`, `catatan`, `sumber_data`, `created_by`, `updated_by`), `(tanggal_panen DESC, created_at DESC, id DESC)` index, and conditional `pg_trgm` `GIN` index on `kolam`.
 
 #### Backend API
 
 - [x] `POST /api/v1/admin/harvests` _(Admin via `createAdminRouter`)_ — creates a harvest note with `created_by` and `updated_by`. **Must not** modify `products` or `inventory_movements`.
-- [x] `GET /api/v1/admin/harvests` _(Admin via `createAdminRouter`)_ — single-CTE paginated list ordered by `harvest_date DESC, created_at DESC, id DESC` with clamped `page`, `dateFrom` / `dateTo` and `pondLocation` filters, plus period totals (`totalHarvestedWeightKg`, `totalHarvestedFishCount`).
+- [x] `GET /api/v1/admin/harvests` _(Admin / `DS_API_KEY` via `createAdminRouter`)_ — single-CTE paginated (or `semua=true`) list ordered by `tanggal_panen DESC, created_at DESC, id DESC` with clamped `halaman`, `tanggal_mulai` / `tanggal_akhir`, `kolam`, and `sumber_data` filters, plus period totals (`total_berat_kg`, `total_ekor`).
 - [x] `PUT /api/v1/admin/harvests/:id` & `DELETE /api/v1/admin/harvests/:id` _(Admin via `createAdminRouter`)_ — updates (`updated_by`) or deletes harvest notes without any side effect on inventory (`404 HARVEST_NOT_FOUND` if missing).
 
 #### Frontend Web
@@ -274,26 +286,26 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 #### Backend API
 
 - [x] `POST /api/v1/admin/transactions` _(Admin via `createAdminRouter`)_ — runs inside a single PostgreSQL transaction:
-  1. Computes `BigInt`-safe `cash_inflow_idr = (BigInt(weightHundredths) * BigInt(pricePerKgIdr) + 50n) / 100n`.
+  1. Computes `BigInt`-safe `total_rp = (BigInt(weightHundredths) * BigInt(harga_per_kg_rp) + 50n) / 100n`.
   2. Locks primary `products` row (`FOR UPDATE`).
-  3. Checks `available_weight_kg >= weight_kg` and `available_fish_count >= fish_count`; otherwise throws `409 INSUFFICIENT_INVENTORY` (returning current `availableWeightKg` and `availableFishCount` in `error.meta` and field-level `details` so the UI can offer a quick restock/correction modal).
-  4. Inserts `transactions` row (`status = 'completed'`).
-  5. Updates `products` stock and inserts `inventory_movements` row (`reason = 'sale'`, `transaction_id`, negative deltas).
-- [x] `GET /api/v1/admin/transactions` _(Admin via `createAdminRouter`)_ — single-CTE paginated list with filters (`dateFrom`, `dateTo`, `pickupMethod`, `status`), clamped `page`, and summary totals computed solely from matching `completed` transactions.
-- [x] `POST /api/v1/admin/transactions/:id/void` _(Admin via `createAdminRouter`)_ — requires non-blank `{ voidReason }`:
-  1. Locks transaction (`404 TRANSACTION_NOT_FOUND` if missing, `409 ALREADY_VOIDED` if already voided) and product rows (`FOR UPDATE`).
-  2. Marks transaction `status = 'voided'`, trimmed `void_reason`, `voided_at = now()`, `voided_by`.
-  3. Restores `weight_kg` and `fish_count` to `products` and inserts `inventory_movements` (`reason = 'void_reversal'`, `transaction_id`).
+  3. Checks `saldo_kg >= berat_kg` and `saldo_ekor >= jumlah_ekor`; otherwise throws `409 INSUFFICIENT_INVENTORY` (returning current `saldo_kg` and `saldo_ekor` in `error.meta` and field-level `details` so the UI can offer a quick restock/correction modal).
+  4. Inserts `transactions` row (`status = 'selesai'`, `sumber_data = 'sistem'`).
+  5. Updates `products` stock and inserts `inventory_movements` row (`jenis = 'terjual'`, `transaction_id`, `id_referensi = id_transaksi`, negative deltas).
+- [x] `GET /api/v1/admin/transactions` _(Admin / `DS_API_KEY` via `createAdminRouter`)_ — single-CTE paginated (or `semua=true`) list with filters (`tanggal_mulai`, `tanggal_akhir`, `metode_pengambilan`, `status`, `sumber_data`), clamped `halaman`, and summary totals (`ringkasan`) computed solely from matching `selesai` transactions.
+- [x] `POST /api/v1/admin/transactions/:id/void` _(Admin via `createAdminRouter`)_ — requires non-blank `{ alasan_pembatalan }`:
+  1. Locks transaction (`404 TRANSACTION_NOT_FOUND` if missing, `409 ALREADY_VOIDED` if already `dibatalkan`) and product rows (`FOR UPDATE`).
+  2. Marks transaction `status = 'dibatalkan'`, trimmed `alasan_pembatalan`, `waktu_dibatalkan = now()`, `voided_by`.
+  3. Restores `berat_kg` and `jumlah_ekor` to `products` and inserts `inventory_movements` (`jenis = 'batal_transaksi'`, `transaction_id`, `id_referensi = id_transaksi`).
 
 #### Frontend Web
 
 - [x] Build `/dashboard/transactions` (**Transaksi Penjualan**):
   - Fast Pond-Side **Catat Transaksi** form (`TransactionForm`):
     - `Tanggal Transaksi` (defaults to `Asia/Jakarta` today, syncs across midnight, focuses on `?action=create`)
-    - `Berat Terjual (kg)` & `Jumlah Ikan (ekor)` with inline remaining stock badges (`availableWeightKg`, `availableFishCount`)
-    - `Harga per Kg (Rp)` (pre-filled from `product.pricePerKgIdr`, editable with `"Reset ke harga produk"`)
+    - `Berat Terjual (kg)` & `Jumlah Ikan (ekor)` with inline remaining stock badges (`saldo_kg`, `saldo_ekor`)
+    - `Harga per Kg (Rp)` (pre-filled from `product.harga_per_kg_rp`, editable with `"Reset ke harga produk"`)
     - Read-only live **Total Kas Masuk (`Rp`)** (`calculateCashInflowIdr`)
-    - Native `<fieldset>`/`<legend>` `Metode Pengambilan` radio pills: `Ambil di Toko`, `COD`, `Diantar`
+    - Native `<fieldset>`/`<legend>` `Metode Pengambilan` radio pills: `Ambil di Lokasi`, `COD`, `Diantar`
     - Optional `Nama Pembeli` & `Catatan`
   - **Insufficient Stock helper**: if Admin enters more kg/fish than available or receives `409 INSUFFICIENT_INVENTORY`, `aria-describedby` links inputs to an inline warning `Alert` with one-tap **Tambah Stok** and **Koreksi Stok** buttons opening `InventoryDialog` without losing form state.
   - **Summary, filters & post-save receipt**: `Total Kas Masuk Selesai` summary card above filters, default `7 Hari Terakhir` `DateRangePopover`, `WhatsappReceiptDialog` opening automatically after save (and per-row `"Salin Struk WA"` hidden on `voided` rows; `"Unduh CSV"` deferred to Phase 7).
@@ -326,7 +338,7 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
   - **Interactive Order Calculator Card**:
     - Desired weight input (`kg`, respecting `minOrderKg`, with quick-pick chips e.g. `1 kg`, `2 kg`, `5 kg`, `10 kg`).
     - Instant breakdown: **Estimasi Total Harga (`Rp ...`)** and **Estimasi Jumlah Ikan (`~X–Y ekor`)** with a clear note that final total follows actual scale weight when packed.
-    - Optional `Nama Anda` and `Metode Pengambilan` selector (`Ambil di Tempat`, `COD (Bayar saat Terima)`, `Diantar / Kurir`) with clear microcopy explaining each method.
+    - Optional `Nama Anda` and `Metode Pengambilan` selector (`Ambil di Lokasi`, `COD (Bayar saat Terima)`, `Diantar / Kurir`) with clear microcopy explaining each method.
     - Primary CTA **"Pesan Sekarang via WhatsApp"** opening `https://wa.me/<whatsappNumber>?text=<encodedMessage>` in a new tab.
   - **Out-of-stock / Over-stock UX**:
     - If `desiredKg > availableWeightKg` (when stock > 0), show a friendly notice that current ready stock is `X kg` (allowing customer to either cap to `X kg` or ask via WhatsApp for larger orders).
@@ -354,15 +366,15 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 #### Backend API
 
-- [x] `GET /api/v1/admin/dashboard/summary?dateFrom=YYYY-MM-DD&dateTo=YYYY-MM-DD` _(Admin)_ — validates `>= 1970-01-01`, `<= today` (`Asia/Jakarta`), `dateFrom <= dateTo`, and max span `1827` days (5 years); returns aggregated metrics in 3 single-scan queries:
-  - **Current Stock Snapshot**: `availableWeightKg`, `availableFishCount`, `lowStockThresholdKg`, `isLowStock`.
-  - **Sales KPIs** (`status = 'completed'` in range): `totalCashInflowIdr`, `totalSoldWeightKg`, `totalSoldFishCount`, `completedCount`, `avgRealizedPricePerKgIdr`, breakdown by `pickupMethod`, and auto-bucketed (`day`/`week`/`month`) `cashInflowSeries` (`transactionCount` per bucket) for charting.
-  - **Aquaculture Mortality Insight** (`reason = 'mortality'` in range): `mortalityFishCount`, `mortalityWeightKg`, and `estimatedMortalityLossIdr` (`mortalityWeightKg × current pricePerKgIdr`).
-  - **Pond Harvest vs. Restock Summary** (in range): `harvestedWeightKg`, `harvestedFishCount` vs. `restockedWeightKg`, `restockedFishCount`.
-- [x] CSV Export endpoints (streamed `text/csv; charset=utf-8` via PostgreSQL `NO SCROLL CURSOR` batches + UTF-8 BOM `\uFEFF` + `X-Content-Type-Options: nosniff` so Microsoft Excel opens Indonesian columns cleanly):
-  - `GET /api/v1/admin/exports/transactions.csv?dateFrom=...&dateTo=...&pickupMethod=...&status=...`
-  - `GET /api/v1/admin/exports/harvests.csv?dateFrom=...&dateTo=...&pondLocation=...`
-  - `GET /api/v1/admin/exports/inventory-movements.csv?reason=...&dateFrom=...&dateTo=...`
+- [x] `GET /api/v1/admin/dashboard/summary?tanggal_mulai=YYYY-MM-DD&tanggal_akhir=YYYY-MM-DD&sumber_data=...` _(Admin / `DS_API_KEY`)_ — validates `>= 1970-01-01`, `<= today` (`Asia/Jakarta`), `tanggal_mulai <= tanggal_akhir`, and max span `1827` days (5 years); returns aggregated metrics in 3 single-scan queries:
+  - **Current Stock Snapshot (`ringkasan_stok`)**: `saldo_kg`, `saldo_ekor`, `batas_stok_menipis_kg`, `stok_menipis`, `harga_per_kg_rp`.
+  - **Sales KPIs (`penjualan`, `status = 'selesai'`)**: `total_rp`, `total_berat_kg`, `total_ekor`, `jumlah_selesai`, `rata_harga_per_kg_rp`, `rincian_metode_pengambilan`, and auto-bucketed (`hari`/`minggu`/`bulan`) `seri_kas_masuk`.
+  - **Aquaculture Mortality Insight (`kematian`, `jenis = 'kematian'`)**: `jumlah_kejadian`, `jumlah_ekor`, `berat_kg`, and `estimasi_kerugian_rp` (`berat_kg × harga_per_kg_rp`).
+  - **Pond Harvest vs. Restock Summary (`panen_vs_stok_masuk`)**: `panen_berat_kg`, `panen_ekor` vs. `masuk_berat_kg`, `masuk_ekor`.
+- [x] CSV Export endpoints (streamed `text/csv; charset=utf-8` via PostgreSQL `NO SCROLL CURSOR` batches with `SET LOCAL statement_timeout`, UTF-8 BOM `\uFEFF`, `X-Content-Type-Options: nosniff`, and DS-aligned columns):
+  - `GET /api/v1/admin/exports/transactions.csv?tanggal_mulai=...&tanggal_akhir=...&metode_pengambilan=...&status=...&sumber_data=...`
+  - `GET /api/v1/admin/exports/harvests.csv?tanggal_mulai=...&tanggal_akhir=...&kolam=...&sumber_data=...`
+  - `GET /api/v1/admin/exports/inventory-movements.csv?jenis=...&tanggal_mulai=...&tanggal_akhir=...&sumber_data=...`
 
 #### Frontend Web
 
@@ -381,9 +393,21 @@ Each phase below is structured vertically (**Database → Backend API → Fronte
 
 ---
 
+### Post-Phase 7 — DS Schema, Read-Only API Key & Contract Alignment _(Completed)_
+
+**Goal:** Align the PostgreSQL schema, API contracts, CSV exports, product seeder, and frontend forms/tables to the Data Science team's specification ([Data DS untuk Tim Full Stack](../requirements/Data%20DS%20untuk%20Tim%20Full%20Stack.md)), and add read-only `DS_API_KEY` machine access for DS/AI pipelines. Full cross-cutting reference in [DS integration & schema alignment](../features/ds-integration.md).
+
+- [x] **Database migrations (`0006`–`0009`):** Added business codes (`id_panen` `PN001+`, `id_transaksi` `TRX0001+`, `id_mutasi` `MS0001+`, `id_referensi`), Indonesian enums (`lokasi|cod|antar`, `selesai|dibatalkan`, `masuk|kematian|koreksi|terjual|batal_transaksi`), Indonesian column names, `sumber_data`/`ref_sumber`/`tanggal_update`/`admin`, validated `inventory_movements_transaction_id_fkey`, and dropped temporary analysis tables (`0009`).
+- [x] **CSV-driven product seeder:** Updated `npm run db:seed:product` (`seed-product.ts` + `csv.ts`) to parse and validate `data/sintetis/produk_toko.csv` (and bundle it in `deploy/api/Dockerfile`).
+- [x] **Read-only `DS_API_KEY` & CORS/CSRF hardening:** Added optional `DS_API_KEY` (`X-API-Key` or Bearer token, `GET`-only `ds_reader`, `403 READ_ONLY_API_KEY` on mutating verbs), reordered `createAdminRouter` (`limiter` → `requireAdminAuth` → `requireCsrf`), and enforced non-empty `Origin` in `production`.
+- [x] **API contracts & export streaming hardening:** Updated all JSON/query keys to Indonesian DS names, added `sumber_data` filters and `semua=true` (`MAX_UNPAGINATED_ROWS = 2000`, `400 TOO_MANY_ROWS`), enforced `id_referensi` harvest-restock bounds (`409 HARVEST_RESTOCK_EXCEEDED`), aligned CSV export headers, added `SET LOCAL statement_timeout` to `streamPgCursor`, and pulled the first cursor chunk before flushing HTTP `200` headers.
+- [x] **Frontend DS alignment & UX hardening:** Updated all `@fullstack/web` API clients, forms, tables, and WhatsApp receipts (`No. Transaksi: TRX0001`, `Ambil di Lokasi`), deduplicated clamped-pagination fetches (`skipFetchKeyRef`), hardened `ActionSheet` close/dismissal, and prevented iOS coarse-pointer input zoom (`[@media(pointer:coarse)]:text-base`).
+
+---
+
 ## 6. Standard Bahasa Indonesia message templates
 
-### Customer WhatsApp order message (`availableWeightKg > 0`)
+### Customer WhatsApp order message (`saldo_kg > 0`)
 
 ```text
 Halo Admin, saya ingin memesan *Ikan Gurame Segar*.
@@ -398,7 +422,7 @@ Mohon info ketersediaan dan total akhirnya setelah ditimbang ya. Terima kasih!
 
 > **Note:** The `Nama pemesan:` line is omitted when the customer leaves `Nama Anda` empty. When `desiredKg > availableWeightKg` (and stock is above `0`), the storefront inserts one extra paragraph before the closing line: `Pesanan saya melebihi stok siap jual di website (4.50 kg). Apakah bisa dipenuhi?`
 
-### Customer WhatsApp stock inquiry (`availableWeightKg === 0`)
+### Customer WhatsApp stock inquiry (`saldo_kg === 0`)
 
 ```text
 Halo Admin, saya melihat stok *Ikan Gurame Segar* di website sedang habis. Kapan stok siap jual tersedia kembali untuk pesanan sekitar 3.00 kg? Terima kasih!
@@ -411,6 +435,7 @@ Halo Admin, saya melihat stok *Ikan Gurame Segar* di website sedang habis. Kapan
 ```text
 *STRUK PEMBELIAN — USAHA GURAME*
 
+No. Transaksi: TRX0001
 24 Nov 2026 • 14.30 WIB
 Pembeli: Budi Santoso
 Jumlah: 7 ekor
@@ -423,7 +448,7 @@ Pengambilan: COD
 Terima kasih atas pembelian Anda.
 ```
 
-> **Note:** When `transactionDate` is backdated and differs from `createdAt`'s `Asia/Jakarta` calendar date, the clock suffix (`• HH.MM WIB`) is omitted, leaving only the calendar date; if `buyerName` is empty, the `Pembeli:` line is omitted.
+> **Note:** When `tanggal_transaksi` is backdated and differs from `waktu_dicatat`'s `Asia/Jakarta` calendar date, the clock suffix (`• HH.MM WIB`) is omitted, leaving only the calendar date; if `nama_pembeli` is empty, the `Pembeli:` line is omitted.
 
 ---
 
@@ -474,5 +499,7 @@ Terima kasih atas pembelian Anda.
 - [Sales transactions](../features/transactions.md) — Phase 5 atomic sales, void reversal, and WhatsApp receipt UI
 - [Customer storefront](../features/storefront.md) — Phase 6 public storefront, order calculator, and WhatsApp order/inquiry flow
 - [KPI dashboard & CSV exports](../features/dashboard.md) — Phase 7 executive KPI summary, streamed CSV exports, and module relations
+- [Developer portal & live API playground](../features/developer-portal.md) — OpenAPI 3.1.0 docs and interactive Live API Runner
+- [DS integration & schema alignment](../features/ds-integration.md) — DS schema alignment, `DS_API_KEY`, pagination, and CSV parity
 - [Front-End UI tech debt](../tech-debt.md) — UI surfaces not yet covered by Wonder Design
 - [Documentation hub](../README.md) — Entry point for all project docs

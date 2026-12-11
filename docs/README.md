@@ -22,6 +22,7 @@ Follow the reading order that matches your goal:
    - [KPI dashboard & CSV exports](features/dashboard.md)
    - [Design system & dark/light theming](features/design-system.md)
    - [Developer portal & live API playground](features/developer-portal.md)
+   - [DS integration & schema alignment](features/ds-integration.md)
 5. **[Technical debt](tech-debt.md)** — Check which frontend screens, dialogs, and states diverge from Wonder Design and which backend/infrastructure hardening items remain queued before modifying code.
 
 ### 2. Product Owner / Capstone Evaluator
@@ -38,13 +39,16 @@ Follow the reading order that matches your goal:
 docs/
   README.md                          Documentation hub & reading paths (start here)
   onboarding.md                      Developer setup, architecture conventions, builds, and verification
+  deployment.md                      VPS Docker Compose + Caddy deployment guide
   tech-debt.md                       Wonder Design UI coverage gaps & backend/infrastructure backlog
   product/
     product-knowledge.md             Confirmed business rules and domain definitions
-    development-phases.md            Vertical roadmap (Phases 0–7), schema blueprint, and demo script
+    development-phases.md            Vertical roadmap (Phases 0–7 + DS alignment), schema blueprint, and demo script
+  requirements/
+    Data DS untuk Tim Full Stack.md  Data Science schema & dataset handoff specification
   features/
-    authentication.md                Admin login, rotating refresh cookies, recovery, and auth middleware
-    product-settings.md              Primary Gurame product schema, seed, public/admin API, and settings UI
+    authentication.md                Admin login, rotating refresh cookies, DS_API_KEY, recovery, and auth middleware
+    product-settings.md              Primary Gurame product schema, CSV seed, public/admin API, and settings UI
     storefront.md                    Phase 6 public storefront, order calculator, and WhatsApp order/inquiry links
     admin-shell.md                   Pond-side AdminLayout, live stock context, mobile ActionSheet, and dashboard
     inventory.md                     Sellable inventory ledger, concurrency locking, and /dashboard/inventory UI
@@ -52,6 +56,8 @@ docs/
     transactions.md                  Sales transactions, atomic stock deduction, void recovery, and WA receipts
     dashboard.md                     Phase 7 KPI dashboard, auto-bucketed trends, and CSV bookkeeping exports
     design-system.md                 Warm Stone + Deep Pond Emerald tokens, light-dark() theme, and UI primitives
+    developer-portal.md              Developer Portal, OpenAPI 3.1.0 spec, and Live API Runner
+    ds-integration.md                Cross-cutting DS schema alignment, DS_API_KEY, pagination, and CSV parity
 ```
 
 For top-level repository scripts, see the [root README](../README.md).

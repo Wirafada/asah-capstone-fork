@@ -4,10 +4,10 @@ Admins sign in with email and password at `/login`. Successful login opens `/das
 
 ## Key files
 
-| Workspace        | Files                                                                                                                                                                    |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@fullstack/api` | `src/config/auth-env.ts`, `src/db/migrations/*_auth*`, `src/routes/auth.ts`, `src/services/auth.service.ts`, `src/middleware/admin-auth.ts`, `src/scripts/seed-admin.ts` |
-| `@fullstack/web` | `src/api/auth.ts`, `src/hooks/use-auth.ts`, `src/components/auth-guard.tsx`, `src/pages/auth-page.tsx`, `tests/auth-pages.test.tsx`                                      |
+| Workspace        | Files                                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fullstack/api` | `src/config/env.ts`, `src/config/auth-env.ts`, `src/db/migrations/*_auth*`, `src/routes/auth.ts`, `src/services/auth.service.ts`, `src/middleware/admin-auth.ts`, `src/middleware/admin-router.ts`, `src/scripts/seed-admin.ts` |
+| `@fullstack/web` | `src/api/auth.ts`, `src/hooks/use-auth.ts`, `src/components/auth-guard.tsx`, `src/pages/auth-page.tsx`, `tests/auth-pages.test.tsx`                                                                                             |
 
 ---
 
@@ -32,24 +32,27 @@ The API validates configuration before binding a port and reports invalid field 
 
 SMTP settings are required only when enabling recovery emails; when enabled, supply host, port, both TLS flags, and sender together. Credentials (`SMTP_USER`, `SMTP_PASSWORD`) are optional as a pair if your mail server supports unauthenticated delivery.
 
-| Variables                                                           | Required information                                                                                                                                             |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `DATABASE_URL`                                                      | Existing application database PostgreSQL URI (username/password percent-encoded, host/socket, port, and SSL mode).                                               |
-| `TEST_DATABASE_URL`                                                 | Existing dedicated test database with a different database name. Required by `npm run test:db`, not server startup.                                              |
-| `JWT_SECRET`                                                        | Random signing secret of at least 32 bytes (`openssl rand -hex 32`). Changing it invalidates active access tokens.                                               |
-| `JWT_ISSUER`, `JWT_AUDIENCE`                                        | Chosen issuer and audience identifiers matched during token signing and verification.                                                                            |
-| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                       | Credentials for `npm run db:seed:admin`. Passwords must be 15–128 Unicode characters; quote `.env` values containing `#` or intentional leading/trailing spaces. |
-| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`                               | Optional SMTP host, port, and sender address.                                                                                                                    |
-| `SMTP_SECURE`                                                       | `true` for implicit TLS (port 465); `false` for plain/STARTTLS.                                                                                                  |
-| `SMTP_REQUIRE_TLS`                                                  | Require STARTTLS when `SMTP_SECURE=false`. Production requires `SMTP_SECURE=true` or `SMTP_REQUIRE_TLS=true`. Certificate verification is never disabled.        |
-| `SMTP_USER`, `SMTP_PASSWORD`                                        | Both set, or both empty for unauthenticated local mail catchers.                                                                                                 |
-| `LOGIN_RATE_LIMIT`, `LOGIN_RATE_WINDOW_SECONDS`                     | Login requests allowed per IP/window.                                                                                                                            |
-| `RECOVERY_RATE_LIMIT`, `RECOVERY_RATE_WINDOW_SECONDS`               | Forgotten-password requests allowed per IP/window.                                                                                                               |
-| `REFRESH_RATE_LIMIT`, `REFRESH_RATE_WINDOW_SECONDS`                 | Refresh requests and a separate logout budget allowed per IP/window.                                                                                             |
-| `CHANGE_PASSWORD_RATE_LIMIT`, `CHANGE_PASSWORD_RATE_WINDOW_SECONDS` | Password-change requests allowed per IP/window.                                                                                                                  |
-| `RESET_PASSWORD_RATE_LIMIT`, `RESET_PASSWORD_RATE_WINDOW_SECONDS`   | Password-reset submissions allowed per IP/window.                                                                                                                |
-| `PORT`, `CLIENT_ORIGIN`                                             | API port and exact allowed frontend origin (local defaults: `3000` and `http://localhost:5173`).                                                                 |
-| `VITE_API_BASE_URL`                                                 | Public API base URL in `apps/web/.env`, including `/api/v1` (local default: `http://localhost:3000/api/v1`).                                                     |
+| Variables                                                           | Required information                                                                                                                                                       |
+| ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                                                      | Existing application database PostgreSQL URI (username/password percent-encoded, host/socket, port, and SSL mode).                                                         |
+| `TEST_DATABASE_URL`                                                 | Existing dedicated test database with a different database name. Required by `npm run test:db`, not server startup.                                                        |
+| `JWT_SECRET`                                                        | Random signing secret of at least 32 bytes (`openssl rand -hex 32`). Changing it invalidates active access tokens.                                                         |
+| `JWT_ISSUER`, `JWT_AUDIENCE`                                        | Chosen issuer and audience identifiers matched during token signing and verification.                                                                                      |
+| `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`                       | Credentials for `npm run db:seed:admin`. Passwords must be 15–128 Unicode characters; quote `.env` values containing `#` or intentional leading/trailing spaces.           |
+| `SMTP_HOST`, `SMTP_PORT`, `MAIL_FROM`                               | Optional SMTP host, port, and sender address.                                                                                                                              |
+| `SMTP_SECURE`                                                       | `true` for implicit TLS (port 465); `false` for plain/STARTTLS.                                                                                                            |
+| `SMTP_REQUIRE_TLS`                                                  | Require STARTTLS when `SMTP_SECURE=false`. Production requires `SMTP_SECURE=true` or `SMTP_REQUIRE_TLS=true`. Certificate verification is never disabled.                  |
+| `SMTP_USER`, `SMTP_PASSWORD`                                        | Both set, or both empty for unauthenticated local mail catchers.                                                                                                           |
+| `LOGIN_RATE_LIMIT`, `LOGIN_RATE_WINDOW_SECONDS`                     | Login requests allowed per IP/window.                                                                                                                                      |
+| `RECOVERY_RATE_LIMIT`, `RECOVERY_RATE_WINDOW_SECONDS`               | Forgotten-password requests allowed per IP/window.                                                                                                                         |
+| `REFRESH_RATE_LIMIT`, `REFRESH_RATE_WINDOW_SECONDS`                 | Refresh requests and a separate logout budget allowed per IP/window.                                                                                                       |
+| `CHANGE_PASSWORD_RATE_LIMIT`, `CHANGE_PASSWORD_RATE_WINDOW_SECONDS` | Password-change requests allowed per IP/window.                                                                                                                            |
+| `RESET_PASSWORD_RATE_LIMIT`, `RESET_PASSWORD_RATE_WINDOW_SECONDS`   | Password-reset submissions allowed per IP/window.                                                                                                                          |
+| `PORT`, `CLIENT_ORIGIN`, `ADMIN_ORIGIN`, `DEVELOPER_ORIGIN`         | API port and exact allowed origins (local default `CLIENT_ORIGIN=http://localhost:5173`; `ADMIN_ORIGIN` defaults to `CLIENT_ORIGIN`; `https://` required in `production`). |
+| `DEVELOPER_ACCESS_KEY`                                              | Optional locally (`12`–`256` chars); required in `production` when `DEVELOPER_ORIGIN` is set.                                                                              |
+| `DS_API_KEY`                                                        | Optional read-only key (`16`–`256` chars, no whitespace) allowing DS/AI `GET` and CSV export access via `X-API-Key` or `Authorization: Bearer`.                            |
+| `TRUST_PROXY`                                                       | Reverse-proxy hops (`false` locally; `1`–`10` behind Caddy/Nginx).                                                                                                         |
+| `VITE_API_BASE_URL`                                                 | Public API base URL in `apps/web/.env`, including `/api/v1` (local default: `http://localhost:3000/api/v1`).                                                               |
 
 Rate limits must be positive integers up to `100000`, with windows between `1` and `86400` seconds. Exceeded budgets return HTTP `429` with `Retry-After` and a Bahasa Indonesia warning. Approved token lifetimes are validated in `.env.example`: `ACCESS_TOKEN_TTL_SECONDS=900`, `REFRESH_TOKEN_TTL_SECONDS=604800`, and `PASSWORD_RESET_TTL_SECONDS=1800`.
 
@@ -63,7 +66,7 @@ npm run db:migrate:up
 npm run db:seed:admin
 ```
 
-- Migrations live under `apps/api/src/db/migrations` and record history in `pgmigrations` using advisory locks. Server startup never runs migrations automatically.
+- Migrations live under `apps/api/src/db/migrations` and record history in `pgmigrations` using advisory locks (`migrate.ts` ignores `*.map` and `*.d.ts` files). Server startup never runs migrations automatically.
 - `npm run db:migrate:down` rolls back only the latest migration and deletes affected tables/rows.
 - `npm run db:seed:admin` hashes `ADMIN_PASSWORD` with Argon2id and inserts the admin only if the normalized email does not exist; re-running it never overwrites an existing account's name or password.
 
@@ -71,7 +74,7 @@ npm run db:seed:admin
 
 ## Auth API contract (`/api/v1/auth`)
 
-Every `POST` requires `X-CSRF-Protection: 1` and an allowed `Origin` (`CLIENT_ORIGIN`). Cookie endpoints require `withCredentials: true`. All auth responses set `Cache-Control: no-store`.
+Every `POST` requires `X-CSRF-Protection: 1`, an allowed `Origin` (`CLIENT_ORIGIN`, `ADMIN_ORIGIN`, or `DEVELOPER_ORIGIN` when configured), and a non-empty `Origin` header whenever `NODE_ENV=production`. Cookie endpoints require `withCredentials: true`. All auth responses set `Cache-Control: no-store`.
 
 | Method & path           | Body or authentication                                            | Success                                                       |
 | ----------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -83,12 +86,14 @@ Every `POST` requires `X-CSRF-Protection: 1` and an allowed `Origin` (`CLIENT_OR
 | `POST /forgot-password` | `{ email }`                                                       | `202`; neutral acknowledgement (or `503` if SMTP disabled)    |
 | `POST /reset-password`  | `{ token, newPassword, confirmPassword }`                         | `200`; password replaced, all sessions/reset links revoked    |
 
-### Reusable admin middleware (`src/middleware/admin-auth.ts`)
+### Reusable admin middleware (`src/middleware/admin-auth.ts` & `admin-router.ts`)
 
-Protected admin modules (`/api/v1/admin/*`, starting with [Product & Store Settings](product-settings.md)) share `createAdminAuthMiddleware(authService, clientOrigin)`:
+Protected admin modules (`/api/v1/admin/*`, starting with [Product & Store Settings](product-settings.md)) mount via `createAdminRouter(middleware, rateLimitConfig)` (`limiter` → `requireAdminAuth` → `requireCsrf`, with `Cache-Control: no-store`), backed by `createAdminAuthMiddleware(authService, allowedOrigins, dsApiKey?, nodeEnv?)`:
 
-- `requireCsrf`: Enforces `X-CSRF-Protection: 1` and validates `Origin === CLIENT_ORIGIN` (when an `Origin` header is present) on `POST`, `PUT`, `PATCH`, and `DELETE`, rejecting violations with `403 FORBIDDEN_ORIGIN`.
-- `requireAdminAuth`: Extracts `Authorization: Bearer <token>`, verifies JWT claims and active database session via `authService.authenticate`, checks `user.role === 'admin'`, and populates `res.locals.auth`.
+- `requireAdminAuth`:
+  1. If `DS_API_KEY` is configured and matches `X-API-Key` or `Authorization: Bearer <token>` (constant-time SHA-256 `timingSafeEqual`), permits `GET` requests with synthetic `res.locals.auth` (`role: 'ds_reader'`, `id: 'ds-service'`) and rejects mutating verbs with `403 READ_ONLY_API_KEY`.
+  2. Otherwise extracts `Authorization: Bearer <token>`, verifies JWT claims and active database session via `authService.authenticate`, checks `user.role === 'admin'`, and populates `res.locals.auth`.
+- `requireCsrf`: Enforces `X-CSRF-Protection: 1`, requires a non-empty `Origin` in `production`, and validates `Origin` against the configured allowlist (`CLIENT_ORIGIN`, `ADMIN_ORIGIN`, `DEVELOPER_ORIGIN`) on `POST`, `PUT`, `PATCH`, and `DELETE`, rejecting violations with `403 FORBIDDEN_ORIGIN`. CORS (`src/app.ts`) explicitly allows `Content-Type`, `Authorization`, `X-CSRF-Protection`, and `X-API-Key`.
 
 ---
 

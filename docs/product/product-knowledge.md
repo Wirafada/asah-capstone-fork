@@ -39,17 +39,17 @@ Admins also control how much sellable stock is available for the product through
 
 When a transaction occurs, an admin records it in the application with these values:
 
-| Information         | Description                                                                                                                |
-| ------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Transaction date    | Date of the sale.                                                                                                          |
-| Number of fish sold | Actual integer headcount of fish sold.                                                                                     |
-| Weight of fish sold | Actual weighed kilograms sold (`0.01 kg` precision).                                                                       |
-| Price per kilogram  | Whole-Rupiah (`IDR`) price per kg, pre-filled from the current product price and editable per deal.                        |
-| Cash inflow         | Whole-Rupiah (`IDR`) amount automatically calculated on the server as `ROUND(weight_kg × price_per_kg)`.                   |
-| Pickup method       | `Pick up at store` (buyer collects at pond/store), `COD` (cash paid upon delivery handover), or `Deliver` (sent to buyer). |
-| Buyer name & notes  | Optional customer name and transaction notes (also used to generate a 1-click WhatsApp receipt summary).                   |
+| Information         | Description                                                                                                               |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Transaction date    | Date of the sale.                                                                                                         |
+| Number of fish sold | Actual integer headcount of fish sold.                                                                                    |
+| Weight of fish sold | Actual weighed kilograms sold (`0.01 kg` precision).                                                                      |
+| Price per kilogram  | Whole-Rupiah (`IDR`) price per kg, pre-filled from the current product price and editable per deal.                       |
+| Cash inflow         | Whole-Rupiah (`IDR`) amount automatically calculated on the server as `ROUND(berat_kg × harga_per_kg_rp)`.                |
+| Pickup method       | `Ambil di Lokasi` (buyer collects at pond/store), `COD` (cash paid upon delivery handover), or `Diantar` (sent to buyer). |
+| Buyer name & notes  | Optional customer name and transaction notes (also used to generate a 1-click WhatsApp receipt summary).                  |
 
-Recording a transaction automatically decreases sellable inventory (`weight_kg` and `fish_count`) and fails if either exceeds current available stock—requiring the admin to restock or apply a stock correction first. If an admin records a transaction by mistake, the transaction can be **voided** with a reason, which excludes it from revenue totals and automatically restores the deducted stock via a reversal entry.
+Recording a transaction automatically decreases sellable inventory (`berat_kg` and `jumlah_ekor`) and fails if either exceeds current available stock—requiring the admin to restock or apply a stock correction first. If an admin records a transaction by mistake, the transaction can be **voided** with a reason, which excludes it from revenue totals and automatically restores the deducted stock via a reversal entry.
 
 ## Harvests
 
@@ -60,7 +60,7 @@ During harvest time, an admin records a standalone operational harvest note:
 - Weight of fish harvested (`0.01 kg` precision).
 - Optional pond/source location and sorting/condition notes.
 
-Recording, editing, or deleting a harvest records who logged and last updated the entry, and never automatically increases or changes available product inventory. Admins may open a manual restock form from a harvest record as a convenience—entering only the sorted fish quantity and weight that are actually ready for sale—and cancelling or closing that dialog returns cleanly to Harvests without changing stock.
+Recording, editing, or deleting a harvest records who logged and last updated the entry, and never automatically increases or changes available product inventory. Admins may open a manual restock form from a harvest record as a convenience—pre-filling the harvest reference (`id_panen`) and entering only the sorted fish quantity and weight that are actually ready for sale (enforced not to exceed the referenced harvest's totals)—and cancelling or closing that dialog returns cleanly to Harvests without changing stock.
 
 ## Inventory
 

@@ -71,8 +71,8 @@ The `Capstone Project Front-End UI` Wonder file currently contains artboards acr
 ### 7. Phase 3 Inventory dialogs, low-stock banner & filter/pagination states (`/dashboard/inventory`)
 
 - **Wonder Design gap:** `04 Stok` covers the main desktop and mobile ledger view with static 6-row sample data, but has no artboards for:
-  - The opened action dialogs/sheets (**Tambah Stok Jual**, **Catat Ikan Mati** with `avgFishPerKg` estimator, and **Koreksi Stok** with `Target Stok Aktual` vs `Penyesuaian (+/-)` mode toggle and mandatory reconciliation notes) or `409 INSUFFICIENT_INVENTORY` form alerts.
-  - Low-stock warning `Alert` banner (`availableWeightKg <= lowStockThresholdKg`) and zero-stock `Rata-rata Aktual` fallback (`— kg/ekor`).
+  - The opened action dialogs/sheets (**Tambah Stok Jual**, **Catat Ikan Mati** with `rata_ikan_per_kg` estimator, and **Koreksi Stok** with `Target Stok Aktual` vs `Penyesuaian (+/-)` mode toggle and mandatory reconciliation notes) or `409 INSUFFICIENT_INVENTORY` form alerts.
+  - Low-stock warning `Alert` banner (`saldo_kg <= batas_stok_menipis_kg`) and zero-stock `Rata-rata Aktual` fallback (`— kg/ekor`).
   - Opened reason/date-range filter controls, empty ledger state, and pagination bar.
   - Note: `"Unduh CSV"` in `04 Stok` is now active in Phase 7 via `GET /api/v1/admin/exports/inventory-movements.csv`.
 - **Current implementation:** Built in `apps/web/src/components/inventory-dialog.tsx` and `apps/web/src/pages/inventory-page.tsx` using `ActionSheet`, `Alert`, `UnitInput`, and `src/index.css` semantic tokens.
@@ -91,10 +91,10 @@ The `Capstone Project Front-End UI` Wonder file currently contains artboards acr
 ### 9. Phase 5 Transactions UI differences, inline stock alert & conflict flows (`/dashboard/transactions`)
 
 - **Wonder Design gap & intentional divergences:** `06 Transaksi` and `06 Struk Dan Pembatalan` cover the main creation form, table/cards, WA receipt preview, and void confirmation sheet, with the following differences and code-only states:
-  - **Intentional divergence — voided rows hide `"Salin Struk WA"`:** `06 Transaksi` draws a `"Salin Struk"` action button on voided rows, whereas `TransactionsPage` intentionally hides `"Salin Struk WA"` once `status === 'voided'` (showing `"Stok dipulihkan"` and `voidReason` instead) to prevent copying invalidated receipts.
-  - **Added summary card:** `TransactionsPage` keeps a `Total Kas Masuk Selesai` period summary card (`ekor • kg`, `completedCount`) above filters, following `05 Panen`'s pattern (not drawn separately on `06 Transaksi`).
+  - **Intentional divergence — voided rows hide `"Salin Struk WA"`:** `06 Transaksi` draws a `"Salin Struk"` action button on voided rows, whereas `TransactionsPage` intentionally hides `"Salin Struk WA"` once `status === 'dibatalkan'` (showing `"Stok dipulihkan"` and `alasan_pembatalan` instead) to prevent copying invalidated receipts.
+  - **Added summary card:** `TransactionsPage` keeps a `Total Kas Masuk Selesai` period summary card (`ekor • kg`, `jumlah_selesai`) above filters, following `05 Panen`'s pattern (not drawn separately on `06 Transaksi`).
   - **Enabled CSV exports:** `"Unduh CSV"` in `06 Transaksi` is now active in Phase 7 via `GET /api/v1/admin/exports/transactions.csv`.
-  - **Code-first error & edge states:** Inline stock-exceeded `Alert` with one-tap **Tambah Stok** and **Koreksi Stok** opening Phase 3's `InventoryDialog` modal without clearing entered fields, `VoidTransactionDialog` `409 ALREADY_VOIDED` conflict refresh state, `WhatsappReceiptDialog` manual-copy fallback warning (plus omitting `createdAt` WIB time when `transactionDate` differs from `createdAt`'s Jakarta calendar date), `<fieldset>`/`<legend>` pickup radios, filter/empty states, and pagination.
+  - **Code-first error & edge states:** Inline stock-exceeded `Alert` with one-tap **Tambah Stok** and **Koreksi Stok** opening Phase 3's `InventoryDialog` modal without clearing entered fields, `VoidTransactionDialog` `409 ALREADY_VOIDED` conflict refresh state, `WhatsappReceiptDialog` manual-copy fallback warning (plus omitting `waktu_dicatat` WIB time when `tanggal_transaksi` differs from `waktu_dicatat`'s Jakarta calendar date), `<fieldset>`/`<legend>` pickup radios, filter/empty states, and pagination.
 - **Current implementation:** Built in `apps/web/src/components/transaction-form.tsx`, `apps/web/src/components/transaction-dialogs.tsx`, and `apps/web/src/pages/transactions-page.tsx`.
 - **Resolution path:** Reconcile `06 Transaksi` (hide `"Salin Struk"` on voided rows, add summary card and inline insufficient-stock/void-conflict states).
 
@@ -117,26 +117,22 @@ The `Capstone Project Front-End UI` Wonder file currently contains artboards acr
 
 ## Backend & infrastructure tech debt
 
-### 1. Reverse-proxy `trust proxy` & distributed rate limiting (`apps/api`)
+### 1. Distributed rate-limiting store (`apps/api`) _(Partially resolved — `TRUST_PROXY` implemented)_
 
-- **Gap:** `createApp` (`apps/api/src/app.ts`) does not configure `app.set('trust proxy', ...)` yet, and admin routers (`createAdminRouter` in `apps/api/src/middleware/admin-router.ts`) use `express-rate-limit` with its default in-memory store keyed by `req.ip` before `requireAdminAuth`.
-- **Impact:**
-  - If deployed behind a reverse proxy / load balancer (Nginx, Caddy, Cloudflare, PaaS) without `trust proxy`, `req.ip` resolves to the proxy address for all clients, causing them to share a single rate-limit bucket.
-  - If deployed directly without a proxy, `trust proxy` must stay disabled (`false`) so clients cannot spoof `X-Forwarded-For`.
-  - Multi-instance deployments do not share in-memory rate-limit counters.
-- **Resolution path:** Introduce a validated `TRUST_PROXY` env var (default `false`; set to `1` or trusted proxy CIDRs when behind a reverse proxy), apply `app.set('trust proxy', config.TRUST_PROXY)` in `createApp`, and adopt a shared store (e.g., Redis/PostgreSQL) plus per-admin user rate limiting once deployment topology is finalized.
+- **Resolved:** Validated `TRUST_PROXY` (`false` locally, `1`–`10` hops behind reverse proxies such as Caddy/Nginx) was implemented in `apps/api/src/config/env.ts` and applied via `app.set('trust proxy', ...)` in `createApp`.
+- **Remaining gap:** Admin and auth routers (`createAdminRouter` in `apps/api/src/middleware/admin-router.ts` and `createAuthHttp` in `apps/api/src/routes/auth.ts`) still use `express-rate-limit` with its default in-memory store keyed by `req.ip` before `requireAdminAuth`.
+- **Impact:** Multi-instance deployments do not share in-memory rate-limit counters.
+- **Resolution path:** Adopt a shared store (e.g., Redis/PostgreSQL) plus per-admin user rate limiting if scaling horizontally beyond a single API container.
 
-### 2. Unvalidated foreign key (`NOT VALID`) for legacy `inventory_movements` rows (`apps/api`)
+### 2. Unvalidated foreign key (`NOT VALID`) for legacy `inventory_movements` rows _(Retired)_
 
-- **Gap:** Migration `1795132800005_transactions.ts` adds `inventory_movements_transaction_id_fkey` with `NOT VALID` so pre-existing unlinked `sale`/`void_reversal` rows in local development databases remain preserved without blocking migration `up`/`down`, while all new inserts and updates are still validated against `transactions(id)`.
-- **Impact:** Pre-existing orphaned rows (created before Phase 5's `transactions` table and `down()` guard existed) remain unvalidated against `transactions`, so `pg_constraint.convalidated` stays `false` until those legacy rows are reconciled.
-- **Resolution path:** On fresh staging/production databases (or after backfilling/cleaning legacy dev ledger rows), run `ALTER TABLE inventory_movements VALIDATE CONSTRAINT inventory_movements_transaction_id_fkey;` as a follow-up operational step.
+- **Status:** Retired — migration `1795132800006_align_domain_schema.ts` ran `ALTER TABLE inventory_movements VALIDATE CONSTRAINT inventory_movements_transaction_id_fkey;`.
 
-### 3. Dedicated export pool & idle timeout for long-lived CSV cursor streams (`apps/api`)
+### 3. Dedicated export pool for long-lived CSV cursor streams (`apps/api`) _(Partially resolved — `statement_timeout` added)_
 
-- **Gap:** `streamPgCursor` (`apps/api/src/db/pool.ts`) checks out a client from the shared application `Pool` (`max: 10`) inside a `BEGIN READ ONLY` transaction for the full duration of a streamed CSV download (`/api/v1/admin/exports/*.csv`).
-- **Impact:** While normal `drain` backpressure and `req.on('close')` / `res.on('close')` cleanup release connections promptly when clients finish or disconnect, many concurrent slow-network downloads on large datasets could saturate the shared 10-connection pool and delay interactive API queries.
-- **Resolution path:** Add a per-transaction `SET LOCAL statement_timeout` / idle-in-transaction timeout or isolate CSV export streams onto a dedicated read-only pool (or read replica) as dataset sizes and concurrency grow.
+- **Resolved:** `streamPgCursor` (`apps/api/src/db/pool.ts`) now applies `SET LOCAL statement_timeout` (`30_000` ms default, bounded `1_000`–`300_000` ms) inside its `BEGIN READ ONLY` transaction.
+- **Remaining gap:** `streamPgCursor` still checks out a client from the shared application `Pool` (`max: 10`) for the duration of a streamed CSV download (`/api/v1/admin/exports/*.csv`), so many concurrent slow-network downloads on large datasets could compete with interactive API queries.
+- **Resolution path:** Isolate CSV export streams onto a dedicated read-only pool (or read replica) as dataset sizes and concurrency grow.
 
 ---
 

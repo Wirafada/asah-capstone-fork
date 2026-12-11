@@ -26,6 +26,7 @@ RUN npm ci --omit=dev --workspace @fullstack/api --include-workspace-root \
   && npm cache clean --force
 
 COPY --from=build /app/apps/api/dist ./apps/api/dist
+COPY data/sintetis/produk_toko.csv ./data/sintetis/produk_toko.csv
 
 USER node
 

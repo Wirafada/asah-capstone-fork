@@ -7,6 +7,7 @@ export interface Environment {
   ADMIN_ORIGIN: string;
   DEVELOPER_ORIGIN?: string;
   DEVELOPER_ACCESS_KEY?: string;
+  DS_API_KEY?: string;
   TRUST_PROXY: boolean | number;
 }
 
@@ -53,6 +54,7 @@ const environmentSchema = Joi.object<Environment>({
   ADMIN_ORIGIN: originSchema.empty(''),
   DEVELOPER_ORIGIN: originSchema.empty(''),
   DEVELOPER_ACCESS_KEY: Joi.string().min(12).max(256).empty(''),
+  DS_API_KEY: Joi.string().pattern(/^\S+$/).min(16).max(256).empty(''),
   TRUST_PROXY: trustProxySchema,
 }).unknown(true);
 
@@ -80,6 +82,9 @@ export function parseEnvironment(input: NodeJS.ProcessEnv): Environment {
   }
   if (value.DEVELOPER_ACCESS_KEY) {
     result.DEVELOPER_ACCESS_KEY = value.DEVELOPER_ACCESS_KEY;
+  }
+  if (value.DS_API_KEY) {
+    result.DS_API_KEY = value.DS_API_KEY;
   }
   return result;
 }

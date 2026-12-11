@@ -35,7 +35,7 @@ export function createAdminRouter(
     res.set('Cache-Control', 'no-store');
     next();
   });
-  router.use(limiter, middleware.requireCsrf, middleware.requireAdminAuth);
+  router.use(limiter, middleware.requireAdminAuth, middleware.requireCsrf);
 
   return router;
 }

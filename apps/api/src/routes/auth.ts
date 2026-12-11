@@ -30,8 +30,11 @@ export function createAuthHttp(
   );
   const csrf: RequestHandler = (req, _res, next) => {
     const requestOrigin = req.get('Origin');
+    const missingOriginInProd =
+      environment.NODE_ENV === 'production' && !requestOrigin;
     if (
       req.get('X-CSRF-Protection') !== '1' ||
+      missingOriginInProd ||
       (requestOrigin && !allowedOrigins.has(requestOrigin))
     ) {
       throw new HttpError(

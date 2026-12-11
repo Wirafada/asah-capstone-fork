@@ -28,6 +28,7 @@ describe('environment configuration', () => {
         ADMIN_ORIGIN: 'https://admin.usahagurame.example',
         DEVELOPER_ORIGIN: 'https://developer.usahagurame.example',
         DEVELOPER_ACCESS_KEY: 'dev-secret-key-1234',
+        DS_API_KEY: 'ds-read-only-secret-key-1234',
         TRUST_PROXY: '1',
       }),
     ).toMatchObject({
@@ -35,6 +36,7 @@ describe('environment configuration', () => {
       ADMIN_ORIGIN: 'https://admin.usahagurame.example',
       DEVELOPER_ORIGIN: 'https://developer.usahagurame.example',
       DEVELOPER_ACCESS_KEY: 'dev-secret-key-1234',
+      DS_API_KEY: 'ds-read-only-secret-key-1234',
       TRUST_PROXY: 1,
     });
     expect(parseEnvironment({ TRUST_PROXY: 'true' }).TRUST_PROXY).toBe(true);
@@ -48,6 +50,15 @@ describe('environment configuration', () => {
     expect(() =>
       parseEnvironment({ DEVELOPER_ACCESS_KEY: 'too-short' }),
     ).toThrow(/DEVELOPER_ACCESS_KEY/);
+    expect(() => parseEnvironment({ DS_API_KEY: 'too-short' })).toThrow(
+      /DS_API_KEY/,
+    );
+    expect(() => parseEnvironment({ DS_API_KEY: '                ' })).toThrow(
+      /DS_API_KEY/,
+    );
+    expect(() =>
+      parseEnvironment({ DS_API_KEY: 'ds-key-with space-1234' }),
+    ).toThrow(/DS_API_KEY/);
   });
 
   it.each(['0', '65536', '3000.5', 'abc', ''])(

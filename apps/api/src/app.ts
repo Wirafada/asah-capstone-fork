@@ -38,6 +38,12 @@ export function createApp(
     cors({
       origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowedOrigins,
       credentials: true,
+      allowedHeaders: [
+        'Content-Type',
+        'Authorization',
+        'X-CSRF-Protection',
+        'X-API-Key',
+      ],
       exposedHeaders: ['Content-Disposition'],
     }),
   );

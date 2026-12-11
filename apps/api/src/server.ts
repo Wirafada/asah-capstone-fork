@@ -54,6 +54,8 @@ const adminAllowedOrigins = [
 const adminMiddleware = createAdminAuthMiddleware(
   authService,
   adminAllowedOrigins,
+  config.DS_API_KEY,
+  config.NODE_ENV,
 );
 const developerAuthService = createDeveloperAuthService({
   ...authConfig,

@@ -71,7 +71,7 @@
       "has": [
         {
           "type": "host",
-          "value": "example.com"
+          "value": "kanvaz.web.id"
         }
       ],
       "headers": [
@@ -85,37 +85,37 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://api.example.com/api/:path*"
+      "destination": "https://api.kanvaz.web.id/api/:path*"
     },
     {
       "source": "/robots.txt",
       "has": [
         {
           "type": "host",
-          "value": "example.com"
+          "value": "kanvaz.web.id"
         }
       ],
-      "destination": "https://api.example.com/api/v1/seo/robots.txt"
+      "destination": "https://api.kanvaz.web.id/api/v1/seo/robots.txt"
     },
     {
       "source": "/sitemap.xml",
       "has": [
         {
           "type": "host",
-          "value": "example.com"
+          "value": "kanvaz.web.id"
         }
       ],
-      "destination": "https://api.example.com/api/v1/seo/sitemap.xml"
+      "destination": "https://api.kanvaz.web.id/api/v1/seo/sitemap.xml"
     },
     {
       "source": "/llms.txt",
       "has": [
         {
           "type": "host",
-          "value": "example.com"
+          "value": "kanvaz.web.id"
         }
       ],
-      "destination": "https://api.example.com/api/v1/seo/llms.txt"
+      "destination": "https://api.kanvaz.web.id/api/v1/seo/llms.txt"
     },
     {
       "source": "/robots.txt",

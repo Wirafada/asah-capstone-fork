@@ -13,7 +13,7 @@ export function createHarvestController(service: HarvestService) {
     const result = await service.createHarvest(adminUserId, payload);
     res.status(201).json({
       data: {
-        harvest: result.harvest,
+        panen: result.panen,
         message: result.message,
       },
     });
@@ -24,9 +24,9 @@ export function createHarvestController(service: HarvestService) {
     const result = await service.listHarvests(query);
     res.json({
       data: {
-        harvests: result.harvests,
-        summary: result.summary,
-        pagination: result.pagination,
+        panen: result.panen,
+        ringkasan: result.ringkasan,
+        paginasi: result.paginasi,
       },
     });
   };
@@ -38,7 +38,7 @@ export function createHarvestController(service: HarvestService) {
     const result = await service.updateHarvest(id, adminUserId, payload);
     res.json({
       data: {
-        harvest: result.harvest,
+        panen: result.panen,
         message: result.message,
       },
     });
@@ -49,7 +49,7 @@ export function createHarvestController(service: HarvestService) {
     const result = await service.deleteHarvest(id);
     res.json({
       data: {
-        deletedId: result.deletedId,
+        id_terhapus: result.id_terhapus,
         message: result.message,
       },
     });

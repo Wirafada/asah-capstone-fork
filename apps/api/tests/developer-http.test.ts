@@ -71,6 +71,15 @@ describe('developer portal HTTP routes', () => {
     );
     expect(spec.body.openapi).toBe('3.1.0');
     expect(spec.body.paths['/health']).toBeDefined();
+    expect(spec.body.components.securitySchemes.cookieAuth).toBeDefined();
+    expect(
+      spec.body.paths['/admin/dashboard/summary'].get.description,
+    ).toContain('1827');
+    expect(spec.body.paths['/admin/transactions'].post.parameters).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: 'X-CSRF-Protection', in: 'header' }),
+      ]),
+    );
   });
 
   it('enforces DEVELOPER_ACCESS_KEY gate, unlocks via HttpOnly cookie, and locks on logout', async () => {

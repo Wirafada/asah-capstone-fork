@@ -3,6 +3,7 @@ import { Pool } from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { migrate } from '../../src/db/migrate.js';
 import { HttpError } from '../../src/middleware/error-handler.js';
+import { createHarvestService } from '../../src/services/harvest.service.js';
 import { createInventoryService } from '../../src/services/inventory.service.js';
 import { seedAdmin } from '../../src/services/seed-admin.js';
 import { seedProduct } from '../../src/services/seed-product.js';
@@ -36,7 +37,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await pool.query('TRUNCATE inventory_movements, products, users CASCADE');
   await seedAdmin(pool, {
-    ADMIN_NAME: 'Fathir',
+    ADMIN_NAME: 'Pemilik',
     ADMIN_EMAIL: 'admin@example.test',
     ADMIN_PASSWORD: 'correct horse battery staple',
   });
@@ -61,7 +62,7 @@ describe('PostgreSQL inventory integration', () => {
     await migrate(pool, 'down', schema);
     await migrate(pool, 'up', schema);
     await seedAdmin(pool, {
-      ADMIN_NAME: 'Fathir',
+      ADMIN_NAME: 'Pemilik',
       ADMIN_EMAIL: 'admin@example.test',
       ADMIN_PASSWORD: 'correct horse battery staple',
     });
@@ -79,8 +80,8 @@ describe('PostgreSQL inventory integration', () => {
     await expect(
       pool.query(
         `INSERT INTO inventory_movements
-         (id, product_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-         VALUES ($1, $2, 'restock', -1.00, 5, 1.00, 5, '', $3)`,
+         (id, product_id, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+         VALUES ($1, $2, 'masuk', -1.00, 5, 1.00, 5, '', $3)`,
         [randomUUID(), productId, adminId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
@@ -88,8 +89,8 @@ describe('PostgreSQL inventory integration', () => {
     await expect(
       pool.query(
         `INSERT INTO inventory_movements
-         (id, product_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-         VALUES ($1, $2, 'correction', 0.00, 0, 1.00, 5, '', $3)`,
+         (id, product_id, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+         VALUES ($1, $2, 'koreksi', 0.00, 0, 1.00, 5, '', $3)`,
         [randomUUID(), productId, adminId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
@@ -97,61 +98,75 @@ describe('PostgreSQL inventory integration', () => {
     await expect(
       pool.query(
         `INSERT INTO inventory_movements
-         (id, product_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-         VALUES ($1, $2, 'mortality', -1.00, -2, -1.00, 0, '', $3)`,
+         (id, product_id, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+         VALUES ($1, $2, 'kematian', -1.00, -2, -1.00, 0, '', $3)`,
         [randomUUID(), productId, adminId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
   });
 
-  it('records restock, mortality, and correction atomically with accurate balance snapshots', async () => {
+  it('records masuk, kematian, and koreksi atomically with accurate balance snapshots', async () => {
+    const harvestService = createHarvestService(pool);
     const service = createInventoryService(pool);
 
-    const restock = await service.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 30,
-      fishCount: 80,
-      notes: 'Sortir Kolam A1',
-    });
-    expect(restock.product).toMatchObject({
-      availableWeightKg: 30,
-      availableFishCount: 80,
-    });
-    expect(restock.movement).toMatchObject({
-      reason: 'restock',
-      deltaWeightKg: 30,
-      deltaFishCount: 80,
-      balanceWeightKg: 30,
-      balanceFishCount: 80,
-      createdByName: 'Fathir',
+    const harvest = await harvestService.createHarvest(adminId, {
+      tanggal_panen: '2026-11-24',
+      jumlah_ekor: 100,
+      berat_kg: 40,
+      kolam: 'Kolam Budidaya 1',
+      catatan: 'Panen untuk sortir',
     });
 
-    const correction = await service.recordMovement(adminId, {
-      reason: 'correction',
-      deltaWeightKg: -0.3,
-      deltaFishCount: 0,
-      notes: 'Susut bobot',
+    const restock = await service.recordMovement(adminId, {
+      jenis: 'masuk',
+      berat_kg: 30,
+      jumlah_ekor: 80,
+      id_referensi: harvest.panen.id_panen,
+      keterangan: 'Sortir Kolam Budidaya 1',
     });
-    expect(correction.product).toMatchObject({
-      availableWeightKg: 29.7,
-      availableFishCount: 80,
+    expect(restock.produk).toMatchObject({
+      saldo_kg: 30,
+      saldo_ekor: 80,
+    });
+    expect(restock.mutasi).toMatchObject({
+      jenis: 'masuk',
+      perubahan_kg: 30,
+      perubahan_ekor: 80,
+      saldo_kg: 30,
+      saldo_ekor: 80,
+      id_referensi: 'PN001',
+      admin: 'Pemilik',
+      sumber_data: 'sistem',
+    });
+    expect(restock.mutasi.id_mutasi).toMatch(/^MS\d{4,}$/);
+
+    const correction = await service.recordMovement(adminId, {
+      jenis: 'koreksi',
+      perubahan_kg: -0.3,
+      perubahan_ekor: 0,
+      keterangan: 'Susut bobot',
+    });
+    expect(correction.produk).toMatchObject({
+      saldo_kg: 29.7,
+      saldo_ekor: 80,
     });
 
     const mortality = await service.recordMovement(adminId, {
-      reason: 'mortality',
-      weightKg: 0.5,
-      fishCount: 2,
-      notes: 'Kolam jual',
+      jenis: 'kematian',
+      berat_kg: 0.5,
+      jumlah_ekor: 2,
+      keterangan: 'Kolam jual',
     });
-    expect(mortality.product).toMatchObject({
-      availableWeightKg: 29.2,
-      availableFishCount: 78,
+    expect(mortality.produk).toMatchObject({
+      saldo_kg: 29.2,
+      saldo_ekor: 78,
     });
-    expect(mortality.movement).toMatchObject({
-      deltaWeightKg: -0.5,
-      deltaFishCount: -2,
-      balanceWeightKg: 29.2,
-      balanceFishCount: 78,
+    expect(mortality.mutasi).toMatchObject({
+      perubahan_kg: -0.5,
+      perubahan_ekor: -2,
+      saldo_kg: 29.2,
+      saldo_ekor: 78,
+      id_referensi: null,
     });
   });
 
@@ -159,24 +174,24 @@ describe('PostgreSQL inventory integration', () => {
     const service = createInventoryService(pool);
 
     await service.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 5,
-      fishCount: 10,
-      notes: 'Stok awal uji konkurensi',
+      jenis: 'masuk',
+      berat_kg: 5,
+      jumlah_ekor: 10,
+      keterangan: 'Stok awal uji konkurensi',
     });
 
     const outcomes = await Promise.allSettled([
       service.recordMovement(adminId, {
-        reason: 'mortality',
-        weightKg: 3,
-        fishCount: 6,
-        notes: 'Kematian A',
+        jenis: 'kematian',
+        berat_kg: 3,
+        jumlah_ekor: 6,
+        keterangan: 'Kematian A',
       }),
       service.recordMovement(adminId, {
-        reason: 'mortality',
-        weightKg: 3,
-        fishCount: 6,
-        notes: 'Kematian B',
+        jenis: 'kematian',
+        berat_kg: 3,
+        jumlah_ekor: 6,
+        keterangan: 'Kematian B',
       }),
     ]);
 
@@ -190,80 +205,92 @@ describe('PostgreSQL inventory integration', () => {
     expect(err.status).toBe(409);
     expect(err.code).toBe('INSUFFICIENT_INVENTORY');
 
-    const listed = await service.listMovements({ page: 1, limit: 20 });
-    expect(listed.movements).toHaveLength(2);
-    expect(listed.movements[0]).toMatchObject({
-      reason: 'mortality',
-      balanceWeightKg: 2,
-      balanceFishCount: 4,
+    const listed = await service.listMovements({
+      halaman: 1,
+      batas: 20,
+      semua: false,
+    });
+    expect(listed.mutasi_stok).toHaveLength(2);
+    expect(listed.mutasi_stok[0]).toMatchObject({
+      jenis: 'kematian',
+      saldo_kg: 2,
+      saldo_ekor: 4,
     });
   });
 
-  it('filters movements by reason and Asia/Jakarta date range with pagination', async () => {
+  it('filters movements by jenis and Asia/Jakarta date range with pagination', async () => {
     const service = createInventoryService(pool);
 
     const m1 = await service.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 20,
-      fishCount: 50,
-      notes: 'Hari sebelumnya',
+      jenis: 'masuk',
+      berat_kg: 20,
+      jumlah_ekor: 50,
+      keterangan: 'Hari sebelumnya',
     });
     const m2 = await service.recordMovement(adminId, {
-      reason: 'mortality',
-      weightKg: 1,
-      fishCount: 2,
-      notes: 'Tengah malam WIB',
+      jenis: 'kematian',
+      berat_kg: 1,
+      jumlah_ekor: 2,
+      keterangan: 'Tengah malam WIB',
     });
 
-    // 2026-11-23 18:00:00Z == 2026-11-24 01:00:00 WIB (Asia/Jakarta)
     await pool.query(
-      'UPDATE inventory_movements SET created_at = $2 WHERE id = $1',
-      [m1.movement.id, '2026-11-23T16:30:00.000Z'], // 2026-11-23 23:30 WIB
+      'UPDATE inventory_movements SET waktu = $2 WHERE id = $1',
+      [m1.mutasi.id, '2026-11-23T16:30:00.000Z'],
     );
     await pool.query(
-      'UPDATE inventory_movements SET created_at = $2 WHERE id = $1',
-      [m2.movement.id, '2026-11-23T18:00:00.000Z'], // 2026-11-24 01:00 WIB
+      'UPDATE inventory_movements SET waktu = $2 WHERE id = $1',
+      [m2.mutasi.id, '2026-11-23T18:00:00.000Z'],
     );
 
     const nov24 = await service.listMovements({
-      dateFrom: '2026-11-24',
-      dateTo: '2026-11-24',
-      page: 1,
-      limit: 10,
+      tanggal_mulai: '2026-11-24',
+      tanggal_akhir: '2026-11-24',
+      halaman: 1,
+      batas: 10,
+      semua: false,
     });
-    expect(nov24.pagination.total).toBe(1);
-    expect(nov24.movements[0]?.id).toBe(m2.movement.id);
+    expect(nov24.paginasi.total).toBe(1);
+    expect(nov24.mutasi_stok[0]?.id).toBe(m2.mutasi.id);
 
     const onlyRestock = await service.listMovements({
-      reason: 'restock',
-      page: 1,
-      limit: 1,
+      jenis: 'masuk',
+      halaman: 1,
+      batas: 1,
+      semua: false,
     });
-    expect(onlyRestock.pagination).toEqual({
-      page: 1,
-      limit: 1,
+    expect(onlyRestock.paginasi).toEqual({
+      halaman: 1,
+      batas: 1,
       total: 1,
-      totalPages: 1,
+      total_halaman: 1,
     });
-    expect(onlyRestock.movements[0]?.id).toBe(m1.movement.id);
+    expect(onlyRestock.mutasi_stok[0]?.id).toBe(m1.mutasi.id);
+
+    const allMovements = await service.listMovements({
+      halaman: 1,
+      batas: 1,
+      semua: true,
+    });
+    expect(allMovements.mutasi_stok).toHaveLength(2);
   });
 
   it('rejects negative corrections below zero and missing product configurations', async () => {
     const service = createInventoryService(pool);
 
     await service.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 2,
-      fishCount: 4,
-      notes: 'Stok uji koreksi',
+      jenis: 'masuk',
+      berat_kg: 2,
+      jumlah_ekor: 4,
+      keterangan: 'Stok uji koreksi',
     });
 
     await expect(
       service.recordMovement(adminId, {
-        reason: 'correction',
-        deltaWeightKg: -2.5,
-        deltaFishCount: 0,
-        notes: 'Koreksi melebihi stok',
+        jenis: 'koreksi',
+        perubahan_kg: -2.5,
+        perubahan_ekor: 0,
+        keterangan: 'Koreksi melebihi stok',
       }),
     ).rejects.toMatchObject({
       status: 409,
@@ -274,14 +301,82 @@ describe('PostgreSQL inventory integration', () => {
 
     await expect(
       service.recordMovement(adminId, {
-        reason: 'restock',
-        weightKg: 1,
-        fishCount: 2,
-        notes: 'Tanpa produk',
+        jenis: 'masuk',
+        berat_kg: 1,
+        jumlah_ekor: 2,
+        keterangan: 'Tanpa produk',
       }),
     ).rejects.toMatchObject({
       status: 404,
       code: 'PRODUCT_NOT_FOUND',
+    });
+  });
+
+  it('validates id_referensi harvest existence and cumulative restock bounds for masuk', async () => {
+    const harvestService = createHarvestService(pool);
+    const service = createInventoryService(pool);
+
+    const harvest = await harvestService.createHarvest(adminId, {
+      tanggal_panen: '2026-11-24',
+      jumlah_ekor: 50,
+      berat_kg: 20,
+      kolam: 'Kolam Budidaya 1',
+      catatan: 'Panen uji batas sortir',
+    });
+
+    await expect(
+      service.recordMovement(adminId, {
+        jenis: 'masuk',
+        berat_kg: 5,
+        jumlah_ekor: 10,
+        id_referensi: 'INVALID-REF',
+        keterangan: 'Format salah',
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'VALIDATION_ERROR',
+    });
+
+    await expect(
+      service.recordMovement(adminId, {
+        jenis: 'masuk',
+        berat_kg: 5,
+        jumlah_ekor: 10,
+        id_referensi: 'PN999',
+        keterangan: 'Panen tidak ada',
+      }),
+    ).rejects.toMatchObject({
+      status: 404,
+      code: 'HARVEST_NOT_FOUND',
+    });
+
+    await service.recordMovement(adminId, {
+      jenis: 'masuk',
+      berat_kg: 15,
+      jumlah_ekor: 40,
+      id_referensi: harvest.panen.id_panen,
+      keterangan: 'Sortir tahap 1',
+    });
+
+    await expect(
+      service.recordMovement(adminId, {
+        jenis: 'masuk',
+        berat_kg: 6,
+        jumlah_ekor: 5,
+        id_referensi: harvest.panen.id_panen,
+        keterangan: 'Melebihi berat panen',
+      }),
+    ).rejects.toMatchObject({
+      status: 409,
+      code: 'HARVEST_RESTOCK_EXCEEDED',
+    });
+
+    await service.recordMovement(adminId, {
+      jenis: 'masuk',
+      berat_kg: 5,
+      jumlah_ekor: 10,
+      id_referensi: harvest.panen.id_panen,
+      keterangan: 'Sortir tahap 2 pas batas',
     });
   });
 });

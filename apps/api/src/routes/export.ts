@@ -15,7 +15,7 @@ import { validate } from '../validation/validate.js';
 export function createExportHttp(
   service: ExportService,
   middleware: AdminMiddleware,
-  rateLimitConfig?: RateLimitConfig,
+  rateLimitConfig: RateLimitConfig = { windowMs: 60_000, limit: 20 },
 ) {
   const controller = createExportController(service);
   const router = createAdminRouter(middleware, rateLimitConfig);

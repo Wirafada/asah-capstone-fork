@@ -14,45 +14,87 @@ function sanitizeDownloadFilename(filename: string): string {
   return filename.replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
+async function waitForDrain(
+  res: Response,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (signal.aborted || res.writableEnded) return false;
+  try {
+    await once(res, 'drain', { signal });
+    return !signal.aborted && !res.writableEnded;
+  } catch (error) {
+    if (error instanceof Error && error.name === 'AbortError') {
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function sendCsvStream(
   req: Request,
   res: Response,
   result: CsvExportStream,
 ) {
   const safeFilename = sanitizeDownloadFilename(result.filename);
-  res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-  res.setHeader(
-    'Content-Disposition',
-    `attachment; filename="${safeFilename}"`,
-  );
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.flushHeaders();
-
   const iterator = result.chunks[Symbol.asyncIterator]();
+  const closeController = new AbortController();
   let clientClosed = false;
+  let iteratorClosed = false;
+  const closeIterator = async () => {
+    if (iteratorClosed) return;
+    iteratorClosed = true;
+    await iterator.return?.().catch(() => undefined);
+  };
+
   const onClose = () => {
     if (!res.writableFinished) {
       clientClosed = true;
+      closeController.abort();
     }
   };
   req.on('close', onClose);
   res.on('close', onClose);
 
   try {
-    while (!clientClosed && !res.writableEnded) {
-      const { value, done } = await iterator.next();
-      if (done) break;
-      if (clientClosed || res.writableEnded) break;
-      const canContinue = res.write(value, 'utf8');
-      if (!canContinue && !clientClosed) {
-        await once(res, 'drain');
+    // Pull first chunk before sending headers so initial DB/query errors return JSON 500 instead of truncated 200 CSV.
+    const first = await iterator.next();
+    if (clientClosed) {
+      await closeIterator();
+      return;
+    }
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader(
+      'Content-Disposition',
+      `attachment; filename="${safeFilename}"`,
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.flushHeaders();
+
+    if (!first.done && !clientClosed && !res.writableEnded) {
+      const canContinue = res.write(first.value, 'utf8');
+      if (!canContinue && !(await waitForDrain(res, closeController.signal))) {
+        return;
+      }
+
+      while (!clientClosed && !res.writableEnded) {
+        const { value, done } = await iterator.next();
+        if (done) break;
+        if (clientClosed || res.writableEnded) break;
+        const nextCanContinue = res.write(value, 'utf8');
+        if (
+          !nextCanContinue &&
+          !(await waitForDrain(res, closeController.signal))
+        ) {
+          break;
+        }
       }
     }
-    if (!res.writableEnded) {
+    if (!clientClosed && !res.writableEnded) {
       res.end();
     }
   } catch (error) {
-    await iterator.return?.().catch(() => undefined);
+    await closeIterator();
     if (!res.headersSent) {
       throw error;
     }
@@ -61,7 +103,7 @@ async function sendCsvStream(
     req.off('close', onClose);
     res.off('close', onClose);
     if (clientClosed) {
-      await iterator.return?.().catch(() => undefined);
+      await closeIterator();
     }
   }
 }

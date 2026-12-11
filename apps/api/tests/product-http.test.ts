@@ -18,42 +18,45 @@ const environment = {
 };
 
 const samplePublic: PublicProduct = {
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  availableWeightKg: 26.9,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12, Bogor',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 47500,
+  rata_ikan_per_kg: 3.9,
+  minimal_pemesanan_kg: 1,
+  saldo_kg: 26.9,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sintetis',
+  ref_sumber: 'data contoh',
 };
 
 const sampleAdmin: AdminProduct = {
   ...samplePublic,
   id: '11111111-1111-4111-8111-111111111111',
   slug: 'gurame-segar',
-  availableFishCount: 73,
-  lowStockThresholdKg: 10,
-  isActive: true,
-  updatedAt: '2026-11-24T12:00:00.000Z',
+  saldo_ekor: 73,
+  batas_stok_menipis_kg: 10,
+  aktif: true,
+  diperbarui_pada: '2026-11-24T19:00:00+07:00',
 };
 
 const validPayload = {
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 48000,
-  avgFishPerKg: 2.4,
-  minOrderKg: 1.5,
-  lowStockThresholdKg: 12,
-  imageUrl: '',
-  whatsappNumber: '+62 812-3456-7890',
-  storeAddress: 'Jl. Kolam Baru No. 8, Bogor',
-  operatingHours: '07.00–17.00 WIB',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 48000,
+  rata_ikan_per_kg: 3.9,
+  minimal_pemesanan_kg: 1.5,
+  batas_stok_menipis_kg: 12,
+  url_foto: '',
+  nomor_whatsapp: '+62 812-3456-7890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: '07.00–17.00 WIB',
 };
 
-function setup(authenticated = true) {
+function setup(authenticated = true, dsApiKey?: string) {
   const authService: Pick<AuthService, 'authenticate'> = {
     authenticate: authenticated
       ? vi.fn().mockResolvedValue({
@@ -79,13 +82,17 @@ function setup(authenticated = true) {
     updateAdminProduct: vi.fn().mockImplementation(async (input) => ({
       ...sampleAdmin,
       ...input,
-      updatedAt: '2026-11-24T13:00:00.000Z',
+      sumber_data: 'sistem',
+      ref_sumber: '',
+      tanggal_update: '2026-11-24',
+      diperbarui_pada: '2026-11-24T20:00:00+07:00',
     })),
   };
 
   const middleware = createAdminAuthMiddleware(
     authService,
     environment.CLIENT_ORIGIN,
+    dsApiKey,
   );
   const productRouters = createProductHttp(productService, middleware);
   const app = createApp(environment, undefined, productRouters);
@@ -108,9 +115,48 @@ describe('product HTTP contract', () => {
   it('returns active public product details without internal admin fields', async () => {
     const { app } = setup();
     const response = await request(app).get('/api/v1/product').expect(200);
-    expect(response.body).toEqual({ data: { product: samplePublic } });
-    expect(response.body.data.product.lowStockThresholdKg).toBeUndefined();
-    expect(response.body.data.product.availableFishCount).toBeUndefined();
+    expect(response.body).toEqual({ data: { produk: samplePublic } });
+    expect(response.body.data.produk.batas_stok_menipis_kg).toBeUndefined();
+    expect(response.body.data.produk.saldo_ekor).toBeUndefined();
+  });
+
+  it('allows read-only DS_API_KEY on GET /admin/product and rejects it on PUT /admin/product', async () => {
+    const dsKey = 'ds-api-key-1234567890';
+    const { app } = setup(false, dsKey);
+
+    const viaHeader = await request(app)
+      .get('/api/v1/admin/product')
+      .set('X-API-Key', dsKey)
+      .expect(200);
+    expect(viaHeader.body.data.produk.slug).toBe('gurame-segar');
+
+    await request(app)
+      .get('/api/v1/admin/product')
+      .set('Authorization', `Bearer ${dsKey}`)
+      .expect(200);
+
+    await request(app)
+      .put('/api/v1/admin/product')
+      .set('X-API-Key', dsKey)
+      .set(csrf)
+      .send(validPayload)
+      .expect(403);
+
+    await request(app)
+      .put('/api/v1/admin/product')
+      .set('Authorization', `Bearer ${dsKey}`)
+      .set(csrf)
+      .send(validPayload)
+      .expect(403);
+
+    await request(app)
+      .put('/api/v1/admin/product')
+      .set('X-API-Key', dsKey)
+      .send(validPayload)
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.code).toBe('READ_ONLY_API_KEY');
+      });
   });
 
   it('rejects unauthenticated requests to admin product endpoints', async () => {
@@ -182,10 +228,10 @@ describe('product HTTP contract', () => {
     expect(response.headers['cache-control']).toBe('no-store');
     expect(productService.updateAdminProduct).toHaveBeenCalledWith({
       ...validPayload,
-      imageUrl: null,
-      whatsappNumber: '6281234567890',
+      url_foto: null,
+      nomor_whatsapp: '6281234567890',
     });
-    expect(response.body.data.product.whatsappNumber).toBe('6281234567890');
+    expect(response.body.data.produk.nomor_whatsapp).toBe('6281234567890');
     expect(response.body.data.message).toBe(
       'Pengaturan produk dan toko berhasil disimpan.',
     );
@@ -199,20 +245,39 @@ describe('product HTTP contract', () => {
       .set(csrf)
       .send({
         ...validPayload,
-        pricePerKgIdr: 0,
-        avgFishPerKg: 0.001,
-        whatsappNumber: 'abc',
-        availableWeightKg: 999,
+        harga_per_kg_rp: 0,
+        rata_ikan_per_kg: 0.001,
+        nomor_whatsapp: 'abc',
+        saldo_kg: 999,
       })
       .expect(400);
 
     expect(invalidResponse.body.error.code).toBe('VALIDATION_ERROR');
     expect(invalidResponse.body.error.details).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ path: 'body.pricePerKgIdr' }),
-        expect.objectContaining({ path: 'body.avgFishPerKg' }),
-        expect.objectContaining({ path: 'body.whatsappNumber' }),
-        expect.objectContaining({ path: 'body.availableWeightKg' }),
+        expect.objectContaining({ path: 'body.harga_per_kg_rp' }),
+        expect.objectContaining({ path: 'body.rata_ikan_per_kg' }),
+        expect.objectContaining({ path: 'body.nomor_whatsapp' }),
+        expect.objectContaining({ path: 'body.saldo_kg' }),
+      ]),
+    );
+    expect(productService.updateAdminProduct).not.toHaveBeenCalled();
+
+    const decimalOverflow = await request(app)
+      .put('/api/v1/admin/product')
+      .set('Authorization', 'Bearer valid-token')
+      .set(csrf)
+      .send({
+        ...validPayload,
+        rata_ikan_per_kg: 1.239,
+        harga_per_kg_rp: 1_000_000_001,
+      })
+      .expect(400);
+
+    expect(decimalOverflow.body.error.details).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'body.rata_ikan_per_kg' }),
+        expect.objectContaining({ path: 'body.harga_per_kg_rp' }),
       ]),
     );
     expect(productService.updateAdminProduct).not.toHaveBeenCalled();

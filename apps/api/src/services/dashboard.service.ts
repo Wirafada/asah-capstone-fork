@@ -18,60 +18,60 @@ import {
   type PickupMethod,
 } from '../validation/transaction.js';
 
-export type SeriesGranularity = 'day' | 'week' | 'month';
+export type SeriesGranularity = 'hari' | 'minggu' | 'bulan';
 
 export interface DashboardPickupBreakdownItem {
-  pickupMethod: PickupMethod;
-  count: number;
-  percentage: number;
-  weightKg: number;
-  cashInflowIdr: number;
+  metode_pengambilan: PickupMethod;
+  jumlah: number;
+  persentase: number;
+  berat_kg: number;
+  total_rp: number;
 }
 
 export interface DashboardCashInflowPoint {
-  key: string;
+  kunci: string;
   label: string;
-  shortLabel: string;
-  compactLabel: string;
-  dateFrom: string;
-  dateTo: string;
-  cashInflowIdr: number;
-  transactionCount: number;
+  label_singkat: string;
+  label_ringkas: string;
+  tanggal_mulai: string;
+  tanggal_akhir: string;
+  total_rp: number;
+  jumlah_transaksi: number;
 }
 
 export interface DashboardSummary {
-  period: {
-    dateFrom: string;
-    dateTo: string;
-    seriesGranularity: SeriesGranularity;
+  periode: {
+    tanggal_mulai: string;
+    tanggal_akhir: string;
+    granularitas_seri: SeriesGranularity;
   };
-  stockSnapshot: {
-    availableWeightKg: number;
-    availableFishCount: number;
-    lowStockThresholdKg: number;
-    isLowStock: boolean;
-    currentPricePerKgIdr: number;
+  ringkasan_stok: {
+    saldo_kg: number;
+    saldo_ekor: number;
+    batas_stok_menipis_kg: number;
+    stok_menipis: boolean;
+    harga_per_kg_rp: number;
   };
-  sales: {
-    completedCount: number;
-    totalCashInflowIdr: number;
-    totalSoldWeightKg: number;
-    totalSoldFishCount: number;
-    avgRealizedPricePerKgIdr: number;
-    pickupBreakdown: DashboardPickupBreakdownItem[];
-    cashInflowSeries: DashboardCashInflowPoint[];
+  penjualan: {
+    jumlah_selesai: number;
+    total_rp: number;
+    total_berat_kg: number;
+    total_ekor: number;
+    rata_harga_per_kg_rp: number;
+    rincian_metode_pengambilan: DashboardPickupBreakdownItem[];
+    seri_kas_masuk: DashboardCashInflowPoint[];
   };
-  mortality: {
-    eventCount: number;
-    mortalityWeightKg: number;
-    mortalityFishCount: number;
-    estimatedMortalityLossIdr: number;
+  kematian: {
+    jumlah_kejadian: number;
+    berat_kg: number;
+    jumlah_ekor: number;
+    estimasi_kerugian_rp: number;
   };
-  harvestVsRestock: {
-    harvestedWeightKg: number;
-    harvestedFishCount: number;
-    restockedWeightKg: number;
-    restockedFishCount: number;
+  panen_vs_stok_masuk: {
+    panen_berat_kg: number;
+    panen_ekor: number;
+    masuk_berat_kg: number;
+    masuk_ekor: number;
   };
 }
 
@@ -165,18 +165,18 @@ function buildPickupBreakdown(
   rows: DashboardPickupAggRow[],
   completedCount: number,
 ): DashboardPickupBreakdownItem[] {
-  const byMethod = new Map(rows.map((row) => [row.pickupMethod, row]));
+  const byMethod = new Map(rows.map((row) => [row.metode_pengambilan, row]));
   const items = PICKUP_METHODS.map((method) => {
     const row = byMethod.get(method);
-    const count = row?.count ?? 0;
-    const weightHundredths = parseSafeWhole(row?.weightHundredths ?? '0');
-    const cashInflowIdr = parseSafeWhole(row?.cashInflowIdr ?? '0');
+    const jumlah = row?.jumlah ?? 0;
+    const weightHundredths = parseSafeWhole(row?.weight_hundredths ?? '0');
+    const totalRp = parseSafeWhole(row?.total_rp ?? '0');
     return {
-      pickupMethod: method,
-      count,
-      percentage: 0,
-      weightKg: weightHundredths / 100,
-      cashInflowIdr,
+      metode_pengambilan: method,
+      jumlah,
+      persentase: 0,
+      berat_kg: weightHundredths / 100,
+      total_rp: totalRp,
     };
   });
 
@@ -185,7 +185,7 @@ function buildPickupBreakdown(
   }
 
   const exact = items.map((item, idx) => {
-    const raw = (item.count * 100) / completedCount;
+    const raw = (item.jumlah * 100) / completedCount;
     const floor = Math.floor(raw);
     return { idx, floor, remainder: raw - floor };
   });
@@ -197,69 +197,70 @@ function buildPickupBreakdown(
     remaining -= 1;
   }
   for (const entry of exact) {
-    items[entry.idx]!.percentage = entry.floor;
+    items[entry.idx]!.persentase = entry.floor;
   }
   return items;
 }
 
 function buildCashInflowSeries(
   dailyRows: DashboardDailySeriesAggRow[],
-  dateFrom: string,
-  dateTo: string,
+  tanggalMulai: string,
+  tanggalAkhir: string,
 ): {
-  seriesGranularity: SeriesGranularity;
-  cashInflowSeries: DashboardCashInflowPoint[];
+  granularitas_seri: SeriesGranularity;
+  seri_kas_masuk: DashboardCashInflowPoint[];
 } {
-  const spanDays = diffCalendarDaysInclusive(dateFrom, dateTo);
+  const spanDays = diffCalendarDaysInclusive(tanggalMulai, tanggalAkhir);
   if (spanDays <= 14) {
     const dailyMap = new Map<
       string,
-      { cashInflowIdr: number; count: number }
+      { total_rp: number; jumlah_transaksi: number }
     >();
     for (const row of dailyRows) {
-      dailyMap.set(row.date, {
-        cashInflowIdr: parseSafeWhole(row.cashInflowIdr),
-        count: row.transactionCount,
+      dailyMap.set(row.tanggal, {
+        total_rp: parseSafeWhole(row.total_rp),
+        jumlah_transaksi: row.jumlah_transaksi,
       });
     }
 
     const points: DashboardCashInflowPoint[] = [];
     for (let i = 0; i < spanDays; i++) {
-      const ymd = addDaysYmd(dateFrom, i);
+      const ymd = addDaysYmd(tanggalMulai, i);
       const entry = dailyMap.get(ymd);
       const dayNumber = String(Number(ymd.slice(8, 10)));
       points.push({
-        key: ymd,
+        kunci: ymd,
         label: formatDayFull(ymd),
-        shortLabel: formatDayShort(ymd),
-        compactLabel: dayNumber,
-        dateFrom: ymd,
-        dateTo: ymd,
-        cashInflowIdr: entry?.cashInflowIdr ?? 0,
-        transactionCount: entry?.count ?? 0,
+        label_singkat: formatDayShort(ymd),
+        label_ringkas: dayNumber,
+        tanggal_mulai: ymd,
+        tanggal_akhir: ymd,
+        total_rp: entry?.total_rp ?? 0,
+        jumlah_transaksi: entry?.jumlah_transaksi ?? 0,
       });
     }
-    return { seriesGranularity: 'day', cashInflowSeries: points };
+    return { granularitas_seri: 'hari', seri_kas_masuk: points };
   }
 
   if (spanDays <= 90) {
     const weekBuckets = new Map<
       number,
-      { cashInflowIdr: number; count: number }
+      { total_rp: number; jumlah_transaksi: number }
     >();
     for (const row of dailyRows) {
-      if (row.date < dateFrom || row.date > dateTo) continue;
-      const offsetDays = diffCalendarDaysInclusive(dateFrom, row.date) - 1;
+      if (row.tanggal < tanggalMulai || row.tanggal > tanggalAkhir) continue;
+      const offsetDays =
+        diffCalendarDaysInclusive(tanggalMulai, row.tanggal) - 1;
       const weekIndex = Math.floor(offsetDays / 7);
       const existing = weekBuckets.get(weekIndex);
-      const rowInflow = parseSafeWhole(row.cashInflowIdr);
+      const rowInflow = parseSafeWhole(row.total_rp);
       if (existing) {
-        existing.cashInflowIdr += rowInflow;
-        existing.count += row.transactionCount;
+        existing.total_rp += rowInflow;
+        existing.jumlah_transaksi += row.jumlah_transaksi;
       } else {
         weekBuckets.set(weekIndex, {
-          cashInflowIdr: rowInflow,
-          count: row.transactionCount,
+          total_rp: rowInflow,
+          jumlah_transaksi: row.jumlah_transaksi,
         });
       }
     }
@@ -267,48 +268,48 @@ function buildCashInflowSeries(
     const bucketCount = Math.ceil(spanDays / 7);
     const points: DashboardCashInflowPoint[] = [];
     for (let weekIndex = 0; weekIndex < bucketCount; weekIndex++) {
-      const bucketStart = addDaysYmd(dateFrom, weekIndex * 7);
+      const bucketStart = addDaysYmd(tanggalMulai, weekIndex * 7);
       const rawEnd = addDaysYmd(bucketStart, 6);
-      const bucketEnd = rawEnd <= dateTo ? rawEnd : dateTo;
+      const bucketEnd = rawEnd <= tanggalAkhir ? rawEnd : tanggalAkhir;
       const bucket = weekBuckets.get(weekIndex);
       points.push({
-        key: `${bucketStart}_${bucketEnd}`,
+        kunci: `${bucketStart}_${bucketEnd}`,
         label: `${formatRangeShort(bucketStart, bucketEnd)} ${bucketEnd.slice(0, 4)}`,
-        shortLabel: formatRangeShort(bucketStart, bucketEnd),
-        compactLabel: `M${weekIndex + 1}`,
-        dateFrom: bucketStart,
-        dateTo: bucketEnd,
-        cashInflowIdr: bucket?.cashInflowIdr ?? 0,
-        transactionCount: bucket?.count ?? 0,
+        label_singkat: formatRangeShort(bucketStart, bucketEnd),
+        label_ringkas: `M${weekIndex + 1}`,
+        tanggal_mulai: bucketStart,
+        tanggal_akhir: bucketEnd,
+        total_rp: bucket?.total_rp ?? 0,
+        jumlah_transaksi: bucket?.jumlah_transaksi ?? 0,
       });
     }
-    return { seriesGranularity: 'week', cashInflowSeries: points };
+    return { granularitas_seri: 'minggu', seri_kas_masuk: points };
   }
 
   const monthBuckets = new Map<
     string,
-    { cashInflowIdr: number; count: number }
+    { total_rp: number; jumlah_transaksi: number }
   >();
   for (const row of dailyRows) {
-    if (row.date < dateFrom || row.date > dateTo) continue;
-    const monthKey = row.date.slice(0, 7);
+    if (row.tanggal < tanggalMulai || row.tanggal > tanggalAkhir) continue;
+    const monthKey = row.tanggal.slice(0, 7);
     const existing = monthBuckets.get(monthKey);
-    const rowInflow = parseSafeWhole(row.cashInflowIdr);
+    const rowInflow = parseSafeWhole(row.total_rp);
     if (existing) {
-      existing.cashInflowIdr += rowInflow;
-      existing.count += row.transactionCount;
+      existing.total_rp += rowInflow;
+      existing.jumlah_transaksi += row.jumlah_transaksi;
     } else {
       monthBuckets.set(monthKey, {
-        cashInflowIdr: rowInflow,
-        count: row.transactionCount,
+        total_rp: rowInflow,
+        jumlah_transaksi: row.jumlah_transaksi,
       });
     }
   }
 
-  const startYear = Number(dateFrom.slice(0, 4));
-  const startMonth = Number(dateFrom.slice(5, 7));
-  const endYear = Number(dateTo.slice(0, 4));
-  const endMonth = Number(dateTo.slice(5, 7));
+  const startYear = Number(tanggalMulai.slice(0, 4));
+  const startMonth = Number(tanggalMulai.slice(5, 7));
+  const endYear = Number(tanggalAkhir.slice(0, 4));
+  const endMonth = Number(tanggalAkhir.slice(5, 7));
   const points: DashboardCashInflowPoint[] = [];
 
   let year = startYear;
@@ -317,23 +318,23 @@ function buildCashInflowSeries(
     const monthKey = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}`;
     const bucketStart =
       year === startYear && month === startMonth
-        ? dateFrom
+        ? tanggalMulai
         : formatYmdFromParts(year, month, 1);
     const bucketEnd =
       year === endYear && month === endMonth
-        ? dateTo
+        ? tanggalAkhir
         : formatYmdFromParts(year, month, daysInUtcMonth(year, month));
     const bucket = monthBuckets.get(monthKey);
     const monthLabel = SHORT_MONTHS_ID[month - 1] ?? String(month);
     points.push({
-      key: monthKey,
+      kunci: monthKey,
       label: `${monthLabel} ${year}`,
-      shortLabel: `${monthLabel} ${year}`,
-      compactLabel: monthLabel,
-      dateFrom: bucketStart,
-      dateTo: bucketEnd,
-      cashInflowIdr: bucket?.cashInflowIdr ?? 0,
-      transactionCount: bucket?.count ?? 0,
+      label_singkat: `${monthLabel} ${year}`,
+      label_ringkas: monthLabel,
+      tanggal_mulai: bucketStart,
+      tanggal_akhir: bucketEnd,
+      total_rp: bucket?.total_rp ?? 0,
+      jumlah_transaksi: bucket?.jumlah_transaksi ?? 0,
     });
     if (month === 12) {
       year += 1;
@@ -342,57 +343,60 @@ function buildCashInflowSeries(
       month += 1;
     }
   }
-  return { seriesGranularity: 'month', cashInflowSeries: points };
+  return { granularitas_seri: 'bulan', seri_kas_masuk: points };
 }
 
 function resolvePeriodBounds(query: DashboardSummaryQuery): {
-  dateFrom: string;
-  dateTo: string;
+  tanggal_mulai: string;
+  tanggal_akhir: string;
 } {
   const today = getTodayJakartaYmd();
-  if (!query.dateFrom && !query.dateTo) {
+  if (!query.tanggal_mulai && !query.tanggal_akhir) {
     return {
-      dateFrom: addDaysYmd(today, -6),
-      dateTo: today,
+      tanggal_mulai: addDaysYmd(today, -6),
+      tanggal_akhir: today,
     };
   }
-  const dateFrom = query.dateFrom ?? query.dateTo!;
-  const dateTo = query.dateTo ?? today;
-  if (dateFrom < MIN_DASHBOARD_DATE || dateTo < MIN_DASHBOARD_DATE) {
+  const tanggalMulai = query.tanggal_mulai ?? query.tanggal_akhir!;
+  const tanggalAkhir = query.tanggal_akhir ?? today;
+  if (tanggalMulai < MIN_DASHBOARD_DATE || tanggalAkhir < MIN_DASHBOARD_DATE) {
     throw new HttpError(
       400,
       'VALIDATION_ERROR',
       `Tanggal filter tidak boleh sebelum ${MIN_DASHBOARD_DATE}.`,
     );
   }
-  if (dateFrom > today || dateTo > today) {
+  if (tanggalMulai > today || tanggalAkhir > today) {
     throw new HttpError(
       400,
       'VALIDATION_ERROR',
       'Tanggal filter tidak boleh melebihi hari ini.',
     );
   }
-  if (dateFrom > dateTo) {
+  if (tanggalMulai > tanggalAkhir) {
     throw new HttpError(
       400,
       'VALIDATION_ERROR',
       'Tanggal mulai tidak boleh melebihi tanggal akhir.',
     );
   }
-  if (diffCalendarDaysInclusive(dateFrom, dateTo) > MAX_DASHBOARD_SPAN_DAYS) {
+  if (
+    diffCalendarDaysInclusive(tanggalMulai, tanggalAkhir) >
+    MAX_DASHBOARD_SPAN_DAYS
+  ) {
     throw new HttpError(
       400,
       'VALIDATION_ERROR',
       `Rentang tanggal dasbor maksimal ${MAX_DASHBOARD_SPAN_DAYS} hari (5 tahun).`,
     );
   }
-  return { dateFrom, dateTo };
+  return { tanggal_mulai: tanggalMulai, tanggal_akhir: tanggalAkhir };
 }
 
 export function createDashboardService(pool: Pool): DashboardService {
   return {
     async getSummary(query) {
-      const { dateFrom, dateTo } = resolvePeriodBounds(query);
+      const { tanggal_mulai, tanggal_akhir } = resolvePeriodBounds(query);
       const productRepo = new ProductRepository(pool);
       const product = await productRepo.findPrimaryAdmin();
       if (!product) {
@@ -406,28 +410,28 @@ export function createDashboardService(pool: Pool): DashboardService {
       const dashboardRepo = new DashboardRepository(pool);
       const agg = await dashboardRepo.getSummaryAggregates({
         productId: product.id,
-        dateFrom,
-        dateTo,
+        tanggalMulai: tanggal_mulai,
+        tanggalAkhir: tanggal_akhir,
+        ...(query.sumber_data ? { sumberData: query.sumber_data } : {}),
       });
 
-      const totalCashInflowIdr = parseSafeWhole(agg.sales.totalCashInflowIdr);
+      const totalRp = parseSafeWhole(agg.penjualan.total_rp);
       const totalSoldWeightHundredths = computeBigIntWholeFromString(
-        agg.sales.totalSoldWeightHundredths,
+        agg.penjualan.total_weight_hundredths,
       );
-      const avgRealizedPricePerKgIdr =
+      const rataHargaPerKgRp =
         totalSoldWeightHundredths > 0n
           ? Number(
-              (BigInt(totalCashInflowIdr) * 100n +
-                totalSoldWeightHundredths / 2n) /
+              (BigInt(totalRp) * 100n + totalSoldWeightHundredths / 2n) /
                 totalSoldWeightHundredths,
             )
           : 0;
 
       const mortalityWeightHundredths = computeBigIntWholeFromString(
-        agg.mortality.mortalityWeightHundredths,
+        agg.kematian.mortality_weight_hundredths,
       );
       const estimatedMortalityLossBigInt =
-        (mortalityWeightHundredths * BigInt(product.pricePerKgIdr) + 50n) /
+        (mortalityWeightHundredths * BigInt(product.harga_per_kg_rp) + 50n) /
         100n;
       if (estimatedMortalityLossBigInt > BigInt(Number.MAX_SAFE_INTEGER)) {
         throw new Error(
@@ -435,52 +439,54 @@ export function createDashboardService(pool: Pool): DashboardService {
         );
       }
 
-      const { seriesGranularity, cashInflowSeries } = buildCashInflowSeries(
-        agg.dailySeries,
-        dateFrom,
-        dateTo,
+      const { granularitas_seri, seri_kas_masuk } = buildCashInflowSeries(
+        agg.seri_harian,
+        tanggal_mulai,
+        tanggal_akhir,
       );
 
       return {
-        period: {
-          dateFrom,
-          dateTo,
-          seriesGranularity,
+        periode: {
+          tanggal_mulai,
+          tanggal_akhir,
+          granularitas_seri,
         },
-        stockSnapshot: {
-          availableWeightKg: product.availableWeightKg,
-          availableFishCount: product.availableFishCount,
-          lowStockThresholdKg: product.lowStockThresholdKg,
-          isLowStock: product.availableWeightKg <= product.lowStockThresholdKg,
-          currentPricePerKgIdr: product.pricePerKgIdr,
+        ringkasan_stok: {
+          saldo_kg: product.saldo_kg,
+          saldo_ekor: product.saldo_ekor,
+          batas_stok_menipis_kg: product.batas_stok_menipis_kg,
+          stok_menipis: product.saldo_kg <= product.batas_stok_menipis_kg,
+          harga_per_kg_rp: product.harga_per_kg_rp,
         },
-        sales: {
-          completedCount: agg.sales.completedCount,
-          totalCashInflowIdr,
-          totalSoldWeightKg: Number(totalSoldWeightHundredths) / 100,
-          totalSoldFishCount: agg.sales.totalSoldFishCount,
-          avgRealizedPricePerKgIdr,
-          pickupBreakdown: buildPickupBreakdown(
-            agg.pickupBreakdown,
-            agg.sales.completedCount,
+        penjualan: {
+          jumlah_selesai: agg.penjualan.jumlah_selesai,
+          total_rp: totalRp,
+          total_berat_kg: Number(totalSoldWeightHundredths) / 100,
+          total_ekor: agg.penjualan.total_ekor,
+          rata_harga_per_kg_rp: rataHargaPerKgRp,
+          rincian_metode_pengambilan: buildPickupBreakdown(
+            agg.rincian_metode_pengambilan,
+            agg.penjualan.jumlah_selesai,
           ),
-          cashInflowSeries,
+          seri_kas_masuk,
         },
-        mortality: {
-          eventCount: agg.mortality.eventCount,
-          mortalityWeightKg: Number(mortalityWeightHundredths) / 100,
-          mortalityFishCount: agg.mortality.mortalityFishCount,
-          estimatedMortalityLossIdr: Number(estimatedMortalityLossBigInt),
+        kematian: {
+          jumlah_kejadian: agg.kematian.jumlah_kejadian,
+          berat_kg: Number(mortalityWeightHundredths) / 100,
+          jumlah_ekor: agg.kematian.jumlah_ekor,
+          estimasi_kerugian_rp: Number(estimatedMortalityLossBigInt),
         },
-        harvestVsRestock: {
-          harvestedWeightKg:
-            parseSafeWhole(agg.harvestVsRestock.harvestedWeightHundredths) /
-            100,
-          harvestedFishCount: agg.harvestVsRestock.harvestedFishCount,
-          restockedWeightKg:
-            parseSafeWhole(agg.harvestVsRestock.restockedWeightHundredths) /
-            100,
-          restockedFishCount: agg.harvestVsRestock.restockedFishCount,
+        panen_vs_stok_masuk: {
+          panen_berat_kg:
+            parseSafeWhole(
+              agg.panen_vs_stok_masuk.harvested_weight_hundredths,
+            ) / 100,
+          panen_ekor: agg.panen_vs_stok_masuk.panen_ekor,
+          masuk_berat_kg:
+            parseSafeWhole(
+              agg.panen_vs_stok_masuk.restocked_weight_hundredths,
+            ) / 100,
+          masuk_ekor: agg.panen_vs_stok_masuk.masuk_ekor,
         },
       };
     },

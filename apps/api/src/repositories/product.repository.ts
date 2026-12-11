@@ -1,51 +1,62 @@
 import type { Pool, PoolClient } from 'pg';
+import {
+  formatJakartaIsoTimestamp,
+  type SumberData,
+} from '../validation/common.js';
 import type { UpdateProductInput } from '../validation/product.js';
 
 export interface PublicProduct {
-  name: string;
-  description: string;
-  pricePerKgIdr: number;
-  avgFishPerKg: number;
-  minOrderKg: number;
-  availableWeightKg: number;
-  imageUrl: string | null;
-  whatsappNumber: string;
-  storeAddress: string;
-  operatingHours: string;
+  nama_produk: string;
+  deskripsi: string;
+  harga_per_kg_rp: number;
+  rata_ikan_per_kg: number;
+  minimal_pemesanan_kg: number;
+  saldo_kg: number;
+  url_foto: string | null;
+  nomor_whatsapp: string;
+  alamat: string;
+  jam_operasional: string;
+  tanggal_update: string;
+  sumber_data: SumberData;
+  ref_sumber: string;
 }
 
 export interface AdminProduct extends PublicProduct {
   id: string;
   slug: string;
-  availableFishCount: number;
-  lowStockThresholdKg: number;
-  isActive: boolean;
-  updatedAt: string;
+  saldo_ekor: number;
+  batas_stok_menipis_kg: number;
+  aktif: boolean;
+  diperbarui_pada: string;
 }
 
 export interface DbProductRow {
   id: string;
   slug: string;
-  name: string;
-  description: string;
-  price_per_kg_idr: string | number;
-  avg_fish_per_kg: string | number;
-  min_order_kg: string | number;
-  low_stock_threshold_kg: string | number;
-  available_weight_kg: string | number;
-  available_fish_count: number;
-  image_url: string | null;
-  whatsapp_number: string;
-  store_address: string;
-  operating_hours: string;
-  is_active: boolean;
+  nama_produk: string;
+  deskripsi: string;
+  harga_per_kg_rp: string | number;
+  rata_ikan_per_kg: string | number;
+  minimal_pemesanan_kg: string | number;
+  batas_stok_menipis_kg: string | number;
+  saldo_kg: string | number;
+  saldo_ekor: number;
+  url_foto: string | null;
+  nomor_whatsapp: string;
+  alamat: string;
+  jam_operasional: string;
+  aktif: boolean;
+  tanggal_update: string;
+  sumber_data: SumberData;
+  ref_sumber: string;
   updated_at: Date;
 }
 
-export const PRODUCT_ADMIN_COLUMNS = `id, slug, name, description, price_per_kg_idr, avg_fish_per_kg,
-              min_order_kg, low_stock_threshold_kg, available_weight_kg,
-              available_fish_count, image_url, whatsapp_number, store_address,
-              operating_hours, is_active, updated_at`;
+export const PRODUCT_ADMIN_COLUMNS = `id, slug, nama_produk, deskripsi, harga_per_kg_rp, rata_ikan_per_kg,
+              minimal_pemesanan_kg, batas_stok_menipis_kg, saldo_kg,
+              saldo_ekor, url_foto, nomor_whatsapp, alamat,
+              jam_operasional, aktif, to_char(tanggal_update, 'YYYY-MM-DD') AS tanggal_update,
+              sumber_data, ref_sumber, updated_at`;
 
 export function parseNumericKg(value: string | number): number {
   const parsed = typeof value === 'number' ? value : Number(value);
@@ -64,35 +75,42 @@ export function mapAdminProduct(row: DbProductRow): AdminProduct {
   return {
     id: row.id,
     slug: row.slug,
-    name: row.name,
-    description: row.description,
-    pricePerKgIdr: parseSafeRupiah(row.price_per_kg_idr),
-    avgFishPerKg: parseNumericKg(row.avg_fish_per_kg),
-    minOrderKg: parseNumericKg(row.min_order_kg),
-    lowStockThresholdKg: parseNumericKg(row.low_stock_threshold_kg),
-    availableWeightKg: parseNumericKg(row.available_weight_kg),
-    availableFishCount: row.available_fish_count,
-    imageUrl: row.image_url,
-    whatsappNumber: row.whatsapp_number,
-    storeAddress: row.store_address,
-    operatingHours: row.operating_hours,
-    isActive: row.is_active,
-    updatedAt: row.updated_at.toISOString(),
+    nama_produk: row.nama_produk,
+    deskripsi: row.deskripsi,
+    harga_per_kg_rp: parseSafeRupiah(row.harga_per_kg_rp),
+    rata_ikan_per_kg: parseNumericKg(row.rata_ikan_per_kg),
+    minimal_pemesanan_kg: parseNumericKg(row.minimal_pemesanan_kg),
+    batas_stok_menipis_kg: parseNumericKg(row.batas_stok_menipis_kg),
+    saldo_kg: parseNumericKg(row.saldo_kg),
+    saldo_ekor: row.saldo_ekor,
+    url_foto: row.url_foto,
+    nomor_whatsapp: row.nomor_whatsapp,
+    alamat: row.alamat,
+    jam_operasional: row.jam_operasional,
+    aktif: row.aktif,
+    tanggal_update: row.tanggal_update,
+    sumber_data: row.sumber_data,
+    ref_sumber: row.ref_sumber,
+    diperbarui_pada:
+      formatJakartaIsoTimestamp(row.updated_at) ?? row.updated_at.toISOString(),
   };
 }
 
 function mapPublicProduct(row: DbProductRow): PublicProduct {
   return {
-    name: row.name,
-    description: row.description,
-    pricePerKgIdr: parseSafeRupiah(row.price_per_kg_idr),
-    avgFishPerKg: parseNumericKg(row.avg_fish_per_kg),
-    minOrderKg: parseNumericKg(row.min_order_kg),
-    availableWeightKg: parseNumericKg(row.available_weight_kg),
-    imageUrl: row.image_url,
-    whatsappNumber: row.whatsapp_number,
-    storeAddress: row.store_address,
-    operatingHours: row.operating_hours,
+    nama_produk: row.nama_produk,
+    deskripsi: row.deskripsi,
+    harga_per_kg_rp: parseSafeRupiah(row.harga_per_kg_rp),
+    rata_ikan_per_kg: parseNumericKg(row.rata_ikan_per_kg),
+    minimal_pemesanan_kg: parseNumericKg(row.minimal_pemesanan_kg),
+    saldo_kg: parseNumericKg(row.saldo_kg),
+    url_foto: row.url_foto,
+    nomor_whatsapp: row.nomor_whatsapp,
+    alamat: row.alamat,
+    jam_operasional: row.jam_operasional,
+    tanggal_update: row.tanggal_update,
+    sumber_data: row.sumber_data,
+    ref_sumber: row.ref_sumber,
   };
 }
 
@@ -101,10 +119,12 @@ export class ProductRepository {
 
   async findActivePublic(): Promise<PublicProduct | undefined> {
     const result = await this.db.query<DbProductRow>(
-      `SELECT name, description, price_per_kg_idr, avg_fish_per_kg, min_order_kg,
-              available_weight_kg, image_url, whatsapp_number, store_address, operating_hours
+      `SELECT nama_produk, deskripsi, harga_per_kg_rp, rata_ikan_per_kg, minimal_pemesanan_kg,
+              saldo_kg, url_foto, nomor_whatsapp, alamat, jam_operasional,
+              to_char(tanggal_update, 'YYYY-MM-DD') AS tanggal_update,
+              sumber_data, ref_sumber, updated_at
        FROM products
-       WHERE is_active = true
+       WHERE aktif = true
        ORDER BY (slug = 'gurame-segar') DESC, created_at ASC, id ASC
        LIMIT 1`,
     );
@@ -152,16 +172,19 @@ export class ProductRepository {
   ): Promise<AdminProduct | undefined> {
     const result = await this.db.query<DbProductRow>(
       `UPDATE products
-       SET name = $1,
-           description = $2,
-           price_per_kg_idr = $3,
-           avg_fish_per_kg = $4,
-           min_order_kg = $5,
-           low_stock_threshold_kg = $6,
-           image_url = $7,
-           whatsapp_number = $8,
-           store_address = $9,
-           operating_hours = $10,
+       SET nama_produk = $1,
+           deskripsi = $2,
+           harga_per_kg_rp = $3,
+           rata_ikan_per_kg = $4,
+           minimal_pemesanan_kg = $5,
+           batas_stok_menipis_kg = $6,
+           url_foto = $7,
+           nomor_whatsapp = $8,
+           alamat = $9,
+           jam_operasional = $10,
+           tanggal_update = (now() AT TIME ZONE 'Asia/Jakarta')::date,
+           sumber_data = 'sistem',
+           ref_sumber = '',
            updated_at = now()
        WHERE id = (
          SELECT id
@@ -169,21 +192,18 @@ export class ProductRepository {
          ORDER BY (slug = 'gurame-segar') DESC, created_at ASC, id ASC
          LIMIT 1
        )
-       RETURNING id, slug, name, description, price_per_kg_idr, avg_fish_per_kg,
-                 min_order_kg, low_stock_threshold_kg, available_weight_kg,
-                 available_fish_count, image_url, whatsapp_number, store_address,
-                 operating_hours, is_active, updated_at`,
+       RETURNING ${PRODUCT_ADMIN_COLUMNS}`,
       [
-        input.name,
-        input.description,
-        input.pricePerKgIdr,
-        input.avgFishPerKg.toFixed(2),
-        input.minOrderKg.toFixed(2),
-        input.lowStockThresholdKg.toFixed(2),
-        input.imageUrl,
-        input.whatsappNumber,
-        input.storeAddress,
-        input.operatingHours,
+        input.nama_produk,
+        input.deskripsi,
+        input.harga_per_kg_rp,
+        input.rata_ikan_per_kg.toFixed(2),
+        input.minimal_pemesanan_kg.toFixed(2),
+        input.batas_stok_menipis_kg.toFixed(2),
+        input.url_foto,
+        input.nomor_whatsapp,
+        input.alamat,
+        input.jam_operasional,
       ],
     );
     const row = result.rows[0];

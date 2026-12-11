@@ -42,7 +42,7 @@ beforeEach(async () => {
     'TRUNCATE harvests, inventory_movements, transactions, products, users CASCADE',
   );
   await seedAdmin(pool, {
-    ADMIN_NAME: 'Fathir',
+    ADMIN_NAME: 'Pemilik',
     ADMIN_EMAIL: 'admin@example.test',
     ADMIN_PASSWORD: 'correct horse battery staple',
   });
@@ -63,7 +63,7 @@ afterAll(async () => {
 });
 
 describe('PostgreSQL dashboard KPIs & CSV exports integration', () => {
-  it('excludes voided transactions, computes mortality loss and harvest vs restock accurately, and buckets long ranges', async () => {
+  it('excludes dibatalkan transactions, computes mortality loss and harvest vs masuk accurately, and buckets long ranges', async () => {
     const inventoryService = createInventoryService(pool);
     const harvestService = createHarvestService(pool);
     const transactionService = createTransactionService(pool);
@@ -71,163 +71,175 @@ describe('PostgreSQL dashboard KPIs & CSV exports integration', () => {
 
     // 1. Log pond harvests (decoupled from stock)
     await harvestService.createHarvest(adminId, {
-      harvestDate: '2026-11-18',
-      fishCount: 120,
-      weightKg: 45.0,
-      pondLocation: 'Kolam A1',
-      notes: 'Panen pagi',
+      tanggal_panen: '2026-11-18',
+      jumlah_ekor: 120,
+      berat_kg: 45.0,
+      kolam: 'Kolam Budidaya 1',
+      catatan: 'Panen pagi',
     });
     await harvestService.createHarvest(adminId, {
-      harvestDate: '2026-11-20',
-      fishCount: 80,
-      weightKg: 30.0,
-      pondLocation: 'Kolam B2',
-      notes: 'Panen sore',
+      tanggal_panen: '2026-11-20',
+      jumlah_ekor: 80,
+      berat_kg: 30.0,
+      kolam: 'Kolam Budidaya 2',
+      catatan: 'Panen sore',
     });
 
-    // 2. Restock 50 kg / 130 ekor (2026-11-19 01:00 WIB = 2026-11-18 18:00 UTC)
+    // 2. Restock 50 kg / 130 ekor across PN001 (30/80) + PN002 (20/50)
     await inventoryService.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 50,
-      fishCount: 130,
-      notes: 'Sortir Kolam A1',
+      jenis: 'masuk',
+      berat_kg: 30,
+      jumlah_ekor: 80,
+      id_referensi: 'PN001',
+      keterangan: 'Sortir Kolam Budidaya 1',
+    });
+    await inventoryService.recordMovement(adminId, {
+      jenis: 'masuk',
+      berat_kg: 20,
+      jumlah_ekor: 50,
+      id_referensi: 'PN002',
+      keterangan: 'Sortir Kolam Budidaya 2',
     });
     await pool.query(
       `UPDATE inventory_movements
-       SET created_at = '2026-11-18T18:00:00.000Z'::timestamptz
-       WHERE reason = 'restock'`,
+       SET waktu = '2026-11-18T18:00:00.000Z'::timestamptz
+       WHERE jenis = 'masuk'`,
     );
 
     // 3. Completed sales + 1 voided sale
     await transactionService.createTransaction(adminId, {
-      transactionDate: '2026-11-19',
-      fishCount: 10,
-      weightKg: 4.0,
-      pricePerKgIdr: 45000,
-      pickupMethod: 'pickup_at_store',
-      buyerName: 'Siti',
-      notes: '',
+      tanggal_transaksi: '2026-11-19',
+      jumlah_ekor: 10,
+      berat_kg: 4.0,
+      harga_per_kg_rp: 45000,
+      metode_pengambilan: 'lokasi',
+      nama_pembeli: 'Siti',
+      catatan: '',
     });
     await transactionService.createTransaction(adminId, {
-      transactionDate: '2026-11-20',
-      fishCount: 15,
-      weightKg: 6.0,
-      pricePerKgIdr: 50000,
-      pickupMethod: 'cod',
-      buyerName: 'Budi',
-      notes: '',
+      tanggal_transaksi: '2026-11-20',
+      jumlah_ekor: 15,
+      berat_kg: 6.0,
+      harga_per_kg_rp: 50000,
+      metode_pengambilan: 'cod',
+      nama_pembeli: 'Budi',
+      catatan: '',
     });
     const mistaken = await transactionService.createTransaction(adminId, {
-      transactionDate: '2026-11-20',
-      fishCount: 5,
-      weightKg: 2.0,
-      pricePerKgIdr: 45000,
-      pickupMethod: 'deliver',
-      buyerName: 'Salah',
-      notes: '',
+      tanggal_transaksi: '2026-11-20',
+      jumlah_ekor: 5,
+      berat_kg: 2.0,
+      harga_per_kg_rp: 45000,
+      metode_pengambilan: 'antar',
+      nama_pembeli: 'Salah',
+      catatan: '',
     });
-    await transactionService.voidTransaction(mistaken.transaction.id, adminId, {
-      voidReason: 'Salah input berat',
+    await transactionService.voidTransaction(mistaken.transaksi.id, adminId, {
+      alasan_pembatalan: 'Salah input berat',
     });
 
     // 4. Mortality inside Asia/Jakarta window (2026-11-20 00:30 WIB = 2026-11-19 17:30 UTC)
-    // and one outside window (2026-11-17 23:30 WIB = 2026-11-17 16:30 UTC)
     const mortIn = await inventoryService.recordMovement(adminId, {
-      reason: 'mortality',
-      weightKg: 1.5,
-      fishCount: 4,
-      notes: 'Kolam jual',
+      jenis: 'kematian',
+      berat_kg: 1.5,
+      jumlah_ekor: 4,
+      keterangan: 'Kolam jual',
     });
     await pool.query(
       `UPDATE inventory_movements
-       SET created_at = '2026-11-19T17:30:00.000Z'::timestamptz
+       SET waktu = '2026-11-19T17:30:00.000Z'::timestamptz
        WHERE id = $1`,
-      [mortIn.movement.id],
+      [mortIn.mutasi.id],
     );
     const mortOut = await inventoryService.recordMovement(adminId, {
-      reason: 'mortality',
-      weightKg: 1.0,
-      fishCount: 2,
-      notes: 'Luar periode',
+      jenis: 'kematian',
+      berat_kg: 1.0,
+      jumlah_ekor: 2,
+      keterangan: 'Luar periode',
     });
     await pool.query(
       `UPDATE inventory_movements
-       SET created_at = '2026-11-17T16:30:00.000Z'::timestamptz
+       SET waktu = '2026-11-17T16:30:00.000Z'::timestamptz
        WHERE id = $1`,
-      [mortOut.movement.id],
+      [mortOut.mutasi.id],
     );
 
     const summary = await dashboardService.getSummary({
-      dateFrom: '2026-11-18',
-      dateTo: '2026-11-24',
+      tanggal_mulai: '2026-11-18',
+      tanggal_akhir: '2026-11-24',
     });
 
-    expect(summary.period.seriesGranularity).toBe('day');
-    expect(summary.sales.completedCount).toBe(2);
-    expect(summary.sales.totalCashInflowIdr).toBe(180000 + 300000);
-    expect(summary.sales.totalSoldWeightKg).toBe(10);
-    expect(summary.sales.totalSoldFishCount).toBe(25);
-    expect(summary.sales.avgRealizedPricePerKgIdr).toBe(48000);
-    expect(summary.sales.cashInflowSeries).toHaveLength(7);
+    expect(summary.periode.granularitas_seri).toBe('hari');
+    expect(summary.penjualan.jumlah_selesai).toBe(2);
+    expect(summary.penjualan.total_rp).toBe(180000 + 300000);
+    expect(summary.penjualan.total_berat_kg).toBe(10);
+    expect(summary.penjualan.total_ekor).toBe(25);
+    expect(summary.penjualan.rata_harga_per_kg_rp).toBe(48000);
+    expect(summary.penjualan.seri_kas_masuk).toHaveLength(7);
     expect(
-      summary.sales.cashInflowSeries.find((p) => p.key === '2026-11-19')
-        ?.cashInflowIdr,
+      summary.penjualan.seri_kas_masuk.find((p) => p.kunci === '2026-11-19')
+        ?.total_rp,
     ).toBe(180000);
     expect(
-      summary.sales.cashInflowSeries.find((p) => p.key === '2026-11-20')
-        ?.cashInflowIdr,
+      summary.penjualan.seri_kas_masuk.find((p) => p.kunci === '2026-11-20')
+        ?.total_rp,
     ).toBe(300000);
 
-    const pickupPctSum = summary.sales.pickupBreakdown.reduce(
-      (sum, item) => sum + item.percentage,
+    const pickupPctSum = summary.penjualan.rincian_metode_pengambilan.reduce(
+      (sum, item) => sum + item.persentase,
       0,
     );
     expect(pickupPctSum).toBe(100);
     expect(
-      summary.sales.pickupBreakdown.find((p) => p.pickupMethod === 'deliver')
-        ?.count,
+      summary.penjualan.rincian_metode_pengambilan.find(
+        (p) => p.metode_pengambilan === 'antar',
+      )?.jumlah,
     ).toBe(0);
 
-    // Only mortIn (1.5 kg * default 45000 = 67500) falls in 2026-11-18..2026-11-24 WIB
-    expect(summary.mortality).toEqual({
-      eventCount: 1,
-      mortalityWeightKg: 1.5,
-      mortalityFishCount: 4,
-      estimatedMortalityLossIdr: 67500,
+    // Only mortIn (1.5 kg * default 47500 = 71250) falls in 2026-11-18..2026-11-24 WIB
+    expect(summary.kematian).toEqual({
+      jumlah_kejadian: 1,
+      berat_kg: 1.5,
+      jumlah_ekor: 4,
+      estimasi_kerugian_rp: 71250,
     });
 
-    expect(summary.harvestVsRestock).toEqual({
-      harvestedWeightKg: 75,
-      harvestedFishCount: 200,
-      restockedWeightKg: 50,
-      restockedFishCount: 130,
+    expect(summary.panen_vs_stok_masuk).toEqual({
+      panen_berat_kg: 75,
+      panen_ekor: 200,
+      masuk_berat_kg: 50,
+      masuk_ekor: 130,
     });
 
-    // Weekly grouping (> 14 days, <= 90 days)
     const weekly = await dashboardService.getSummary({
-      dateFrom: '2026-10-25',
-      dateTo: '2026-11-24',
+      tanggal_mulai: '2026-10-25',
+      tanggal_akhir: '2026-11-24',
     });
-    expect(weekly.period.seriesGranularity).toBe('week');
-    expect(weekly.sales.cashInflowSeries.length).toBe(5);
+    expect(weekly.periode.granularitas_seri).toBe('minggu');
+    expect(weekly.penjualan.seri_kas_masuk.length).toBe(5);
 
-    // Monthly grouping (> 90 days)
     const monthly = await dashboardService.getSummary({
-      dateFrom: '2026-08-01',
-      dateTo: '2026-11-24',
+      tanggal_mulai: '2026-08-01',
+      tanggal_akhir: '2026-11-24',
     });
-    expect(monthly.period.seriesGranularity).toBe('month');
-    expect(monthly.sales.cashInflowSeries.length).toBe(4);
+    expect(monthly.periode.granularitas_seri).toBe('bulan');
+    expect(monthly.penjualan.seri_kas_masuk.length).toBe(4);
 
-    // Guardrail: reject > 5-year range even if only dateFrom is provided
     await expect(
       dashboardService.getSummary({
-        dateFrom: '2015-01-01',
+        tanggal_mulai: '1969-12-31',
+        tanggal_akhir: '1970-01-05',
+      }),
+    ).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
+
+    await expect(
+      dashboardService.getSummary({
+        tanggal_mulai: '2015-01-01',
       }),
     ).rejects.toMatchObject({ status: 400, code: 'VALIDATION_ERROR' });
   });
 
-  it('streams transactions, harvests, and movements CSV across batches with UTF-8 BOM, formula escaping, and filter parity', async () => {
+  it('streams transactions, harvests, and movements CSV matching aligned CSV columns, UTF-8 BOM, formula escaping, and filter parity', async () => {
     async function collectCsv(stream: { chunks: AsyncIterable<string> }) {
       let text = '';
       const chunkList: string[] = [];
@@ -243,59 +255,83 @@ describe('PostgreSQL dashboard KPIs & CSV exports integration', () => {
     const transactionService = createTransactionService(pool);
     const exportService = createExportService(pool);
 
-    await inventoryService.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 25,
-      fishCount: 60,
-      notes: '=SUM(A1:A5)',
+    const harvest = await harvestService.createHarvest(adminId, {
+      tanggal_panen: '2026-11-24',
+      jumlah_ekor: 70,
+      berat_kg: 30.0,
+      kolam: 'Kolam Budidaya 1',
+      catatan: '@IMPORTXML("x")',
     });
 
-    await harvestService.createHarvest(adminId, {
-      harvestDate: '2026-11-24',
-      fishCount: 40,
-      weightKg: 16.0,
-      pondLocation: 'Kolam A1',
-      notes: '@IMPORTXML("x")',
+    await inventoryService.recordMovement(adminId, {
+      jenis: 'masuk',
+      berat_kg: 25,
+      jumlah_ekor: 60,
+      id_referensi: harvest.panen.id_panen,
+      keterangan: '=SUM(A1:A5)',
     });
 
     const tx = await transactionService.createTransaction(adminId, {
-      transactionDate: '2026-11-24',
-      fishCount: 5,
-      weightKg: 2.5,
-      pricePerKgIdr: 45000,
-      pickupMethod: 'cod',
-      buyerName: '+Budi',
-      notes: 'Normal note',
+      tanggal_transaksi: '2026-11-24',
+      jumlah_ekor: 5,
+      berat_kg: 2.5,
+      harga_per_kg_rp: 45000,
+      metode_pengambilan: 'cod',
+      nama_pembeli: '+Budi',
+      catatan: 'Normal note',
     });
 
     const txCsv = await collectCsv(
       await exportService.exportTransactionsCsv({
-        dateFrom: '2026-11-24',
-        dateTo: '2026-11-24',
-        pickupMethod: 'cod',
+        tanggal_mulai: '2026-11-24',
+        tanggal_akhir: '2026-11-24',
+        metode_pengambilan: 'cod',
       }),
     );
     expect(txCsv.text.startsWith(UTF8_BOM)).toBe(true);
+    expect(txCsv.text).toContain(
+      'id_transaksi,tanggal_transaksi,waktu_dicatat,nama_pembeli,berat_kg,jumlah_ekor,harga_per_kg_rp,total_rp,metode_pengambilan,status,alasan_pembatalan,waktu_dibatalkan,catatan,sumber_data',
+    );
+    expect(txCsv.text).toContain(tx.transaksi.id_transaksi);
     expect(txCsv.text).toContain("'+Budi");
-    expect(txCsv.text).toContain(',112500,COD,');
+    expect(txCsv.text).toContain(',112500,cod,selesai,');
+    expect(txCsv.text).toContain(',sistem');
 
     const harvestCsv = await collectCsv(
       await exportService.exportHarvestsCsv({
-        pondLocation: 'kolam a1',
+        kolam: 'kolam budidaya 1',
       }),
     );
     expect(harvestCsv.text.startsWith(UTF8_BOM)).toBe(true);
+    expect(harvestCsv.text).toContain(
+      'id_panen,tanggal_panen,kolam,jumlah_ekor,berat_kg,catatan,sumber_data',
+    );
     expect(harvestCsv.text).toContain(`"'@IMPORTXML(""x"")"`);
 
-    // batchSize = 1 proves cursor streaming yields header + per-batch chunks
+    const productRow = await pool.query<{ id: string }>(
+      'SELECT id FROM products LIMIT 1',
+    );
+    await pool.query(
+      `INSERT INTO inventory_movements
+       (id, product_id, id_referensi, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by, admin, sumber_data)
+       VALUES ($1, $2, '=HYPERLINK("http://evil.example","click")', 'masuk', 5.00, 10, 27.50, 65, 'Uji sanitasi referensi', $3, 'Pemilik', 'sistem')`,
+      [randomUUID(), productRow.rows[0]!.id, adminId],
+    );
+
     const movementsCsv = await collectCsv(
       await exportService.exportInventoryMovementsCsv({}, 1),
     );
     expect(movementsCsv.chunkList.length).toBeGreaterThanOrEqual(3);
     expect(movementsCsv.text.startsWith(UTF8_BOM)).toBe(true);
+    expect(movementsCsv.text).toContain(
+      'id_mutasi,waktu,jenis,perubahan_kg,perubahan_ekor,saldo_kg,saldo_ekor,id_referensi,keterangan,admin,sumber_data',
+    );
     expect(movementsCsv.text).toContain("'=SUM(A1:A5)");
-    // Numeric negative delta from sale stays unprefixed (-2.50, -5)
-    expect(movementsCsv.text).toContain(',-2.50,-5,');
-    expect(movementsCsv.text).toContain(tx.transaction.id);
+    expect(movementsCsv.text).toContain(
+      `"'=HYPERLINK(""http://evil.example"",""click"")"`,
+    );
+    expect(movementsCsv.text).toContain(',terjual,-2.50,-5,');
+    expect(movementsCsv.text).toContain(tx.transaksi.id_transaksi);
+    expect(movementsCsv.text).toContain(harvest.panen.id_panen);
   });
 });

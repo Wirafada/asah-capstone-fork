@@ -17,35 +17,41 @@ const environment = {
 const sampleProduct: AdminProduct = {
   id: '11111111-1111-4111-8111-111111111111',
   slug: 'gurame-segar',
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  lowStockThresholdKg: 10,
-  availableWeightKg: 30,
-  availableFishCount: 80,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12, Bogor',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
-  isActive: true,
-  updatedAt: '2026-11-24T07:30:00.000Z',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 47500,
+  rata_ikan_per_kg: 3.9,
+  minimal_pemesanan_kg: 1,
+  batas_stok_menipis_kg: 10,
+  saldo_kg: 30,
+  saldo_ekor: 80,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  aktif: true,
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sistem',
+  ref_sumber: '',
+  diperbarui_pada: '2026-11-24T14:30:00+07:00',
 };
 
 const sampleMovement: InventoryMovement = {
   id: '22222222-2222-4222-8222-222222222222',
-  productId: sampleProduct.id,
-  transactionId: null,
-  reason: 'restock',
-  deltaWeightKg: 30,
-  deltaFishCount: 80,
-  balanceWeightKg: 30,
-  balanceFishCount: 80,
-  notes: 'Sortir Kolam A1',
-  createdBy: 'admin-1',
-  createdByName: 'Fathir',
-  createdAt: '2026-11-24T00:30:00.000Z',
+  id_mutasi: 'MS0001',
+  id_produk: sampleProduct.id,
+  id_transaksi_ref: null,
+  waktu: '2026-11-24T07:30:00+07:00',
+  jenis: 'masuk',
+  perubahan_kg: 30,
+  perubahan_ekor: 80,
+  saldo_kg: 30,
+  saldo_ekor: 80,
+  id_referensi: 'PN001',
+  keterangan: 'Sortir Kolam Budidaya 1',
+  dibuat_oleh: 'admin-1',
+  admin: 'Pemilik',
+  sumber_data: 'sistem',
 };
 
 const csrf = { 'X-CSRF-Protection': '1', Origin: environment.CLIENT_ORIGIN };
@@ -53,13 +59,14 @@ const csrf = { 'X-CSRF-Protection': '1', Origin: environment.CLIENT_ORIGIN };
 function setup(
   authenticated = true,
   rateLimitConfig?: { windowMs: number; limit: number },
+  dsApiKey?: string,
 ) {
   const authService: Pick<AuthService, 'authenticate'> = {
     authenticate: authenticated
       ? vi.fn().mockResolvedValue({
           user: {
             id: 'admin-1',
-            name: 'Fathir',
+            name: 'Pemilik',
             email: 'admin@example.test',
             role: 'admin' as const,
           },
@@ -75,19 +82,20 @@ function setup(
 
   const inventoryService: InventoryService = {
     recordMovement: vi.fn().mockResolvedValue({
-      product: sampleProduct,
-      movement: sampleMovement,
+      produk: sampleProduct,
+      mutasi: sampleMovement,
       message: 'Stok siap jual berhasil ditambahkan.',
     }),
     listMovements: vi.fn().mockResolvedValue({
-      movements: [sampleMovement],
-      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      mutasi_stok: [sampleMovement],
+      paginasi: { halaman: 1, batas: 20, total: 1, total_halaman: 1 },
     }),
   };
 
   const middleware = createAdminAuthMiddleware(
     authService,
     environment.CLIENT_ORIGIN,
+    dsApiKey,
   );
   const inventoryRouter = createInventoryHttp(
     inventoryService,
@@ -106,18 +114,33 @@ describe('inventory HTTP contract', () => {
     await request(app)
       .post('/api/v1/admin/inventory/movements')
       .set(csrf)
-      .send({ reason: 'restock', weightKg: 5, fishCount: 12 })
+      .send({ jenis: 'masuk', berat_kg: 5, jumlah_ekor: 12 })
       .expect(401);
 
     const authed = setup(true);
     await request(authed.app)
       .post('/api/v1/admin/inventory/movements')
       .set('Authorization', 'Bearer valid-token')
-      .send({ reason: 'restock', weightKg: 5, fishCount: 12 })
+      .send({ jenis: 'masuk', berat_kg: 5, jumlah_ekor: 12 })
       .expect(403);
+
+    const dsKey = 'ds-inventory-key-123456';
+    const dsEnabled = setup(false, undefined, dsKey);
+    await request(dsEnabled.app)
+      .get('/api/v1/admin/inventory/movements?sumber_data=sistem')
+      .set('X-API-Key', dsKey)
+      .expect(200);
+    await request(dsEnabled.app)
+      .post('/api/v1/admin/inventory/movements')
+      .set('X-API-Key', dsKey)
+      .send({ jenis: 'masuk', berat_kg: 5, jumlah_ekor: 12 })
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.code).toBe('READ_ONLY_API_KEY');
+      });
   });
 
-  it('records restock, mortality, and correction movements', async () => {
+  it('records masuk, kematian, and koreksi movements', async () => {
     const { app, inventoryService } = setup();
 
     const restockRes = await request(app)
@@ -125,19 +148,21 @@ describe('inventory HTTP contract', () => {
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
       .send({
-        reason: 'restock',
-        weightKg: 30,
-        fishCount: 80,
-        notes: '  Sortir Kolam A1  ',
+        jenis: 'masuk',
+        berat_kg: 30,
+        jumlah_ekor: 80,
+        id_referensi: ' PN001 ',
+        keterangan: '  Sortir Kolam Budidaya 1  ',
       })
       .expect(201);
 
     expect(restockRes.headers['cache-control']).toBe('no-store');
     expect(inventoryService.recordMovement).toHaveBeenCalledWith('admin-1', {
-      reason: 'restock',
-      weightKg: 30,
-      fishCount: 80,
-      notes: 'Sortir Kolam A1',
+      jenis: 'masuk',
+      berat_kg: 30,
+      jumlah_ekor: 80,
+      id_referensi: 'PN001',
+      keterangan: 'Sortir Kolam Budidaya 1',
     });
     expect(restockRes.body.data.message).toBe(
       'Stok siap jual berhasil ditambahkan.',
@@ -148,19 +173,19 @@ describe('inventory HTTP contract', () => {
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
       .send({
-        reason: 'mortality',
-        weightKg: 0.5,
-        fishCount: 2,
+        jenis: 'kematian',
+        berat_kg: 0.5,
+        jumlah_ekor: 2,
       })
       .expect(201);
 
     expect(inventoryService.recordMovement).toHaveBeenLastCalledWith(
       'admin-1',
       {
-        reason: 'mortality',
-        weightKg: 0.5,
-        fishCount: 2,
-        notes: '',
+        jenis: 'kematian',
+        berat_kg: 0.5,
+        jumlah_ekor: 2,
+        keterangan: '',
       },
     );
 
@@ -169,20 +194,20 @@ describe('inventory HTTP contract', () => {
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
       .send({
-        reason: 'correction',
-        deltaWeightKg: -0.3,
-        deltaFishCount: 0,
-        notes: 'Susut bobot',
+        jenis: 'koreksi',
+        perubahan_kg: -0.3,
+        perubahan_ekor: 0,
+        keterangan: 'Susut bobot',
       })
       .expect(201);
 
     expect(inventoryService.recordMovement).toHaveBeenLastCalledWith(
       'admin-1',
       {
-        reason: 'correction',
-        deltaWeightKg: -0.3,
-        deltaFishCount: 0,
-        notes: 'Susut bobot',
+        jenis: 'koreksi',
+        perubahan_kg: -0.3,
+        perubahan_ekor: 0,
+        keterangan: 'Susut bobot',
       },
     );
   });
@@ -194,14 +219,14 @@ describe('inventory HTTP contract', () => {
       .post('/api/v1/admin/inventory/movements')
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
-      .send({ reason: 'restock', weightKg: 0, fishCount: 0 })
+      .send({ jenis: 'masuk', berat_kg: 0, jumlah_ekor: 0 })
       .expect(400);
 
     expect(zeroRestock.body.error.code).toBe('VALIDATION_ERROR');
     expect(zeroRestock.body.error.details).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ path: 'body.weightKg' }),
-        expect.objectContaining({ path: 'body.fishCount' }),
+        expect.objectContaining({ path: 'body.berat_kg' }),
+        expect.objectContaining({ path: 'body.jumlah_ekor' }),
       ]),
     );
 
@@ -210,10 +235,10 @@ describe('inventory HTTP contract', () => {
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
       .send({
-        reason: 'correction',
-        deltaWeightKg: 0,
-        deltaFishCount: 0,
-        notes: 'Kosong',
+        jenis: 'koreksi',
+        perubahan_kg: 0,
+        perubahan_ekor: 0,
+        keterangan: 'Kosong',
       })
       .expect(400);
 
@@ -224,15 +249,17 @@ describe('inventory HTTP contract', () => {
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
       .send({
-        reason: 'correction',
-        deltaWeightKg: -0.3,
-        deltaFishCount: 0,
-        notes: '   ',
+        jenis: 'koreksi',
+        perubahan_kg: -0.3,
+        perubahan_ekor: 0,
+        keterangan: '   ',
       })
       .expect(400);
 
     expect(correctionWithoutNotes.body.error.details).toEqual(
-      expect.arrayContaining([expect.objectContaining({ path: 'body.notes' })]),
+      expect.arrayContaining([
+        expect.objectContaining({ path: 'body.keterangan' }),
+      ]),
     );
 
     const threeDecimals = await request(app)
@@ -240,22 +267,22 @@ describe('inventory HTTP contract', () => {
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
       .send({
-        reason: 'restock',
-        weightKg: 12.345,
-        fishCount: 10,
+        jenis: 'masuk',
+        berat_kg: 12.345,
+        jumlah_ekor: 10,
       })
       .expect(400);
 
     expect(threeDecimals.body.error.details).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ path: 'body.weightKg' }),
+        expect.objectContaining({ path: 'body.berat_kg' }),
       ]),
     );
 
     const badDateRange = await request(app)
       .get('/api/v1/admin/inventory/movements')
       .set('Authorization', 'Bearer valid-token')
-      .query({ dateFrom: '2026-11-25', dateTo: '2026-11-20' })
+      .query({ tanggal_mulai: '2026-11-25', tanggal_akhir: '2026-11-20' })
       .expect(400);
 
     expect(badDateRange.body.error.code).toBe('VALIDATION_ERROR');
@@ -270,21 +297,22 @@ describe('inventory HTTP contract', () => {
       .get('/api/v1/admin/inventory/movements')
       .set('Authorization', 'Bearer valid-token')
       .query({
-        reason: 'mortality',
-        dateFrom: '2026-11-18',
-        dateTo: '2026-11-24',
-        page: '2',
-        limit: '10',
+        jenis: 'kematian',
+        tanggal_mulai: '2026-11-18',
+        tanggal_akhir: '2026-11-24',
+        halaman: '2',
+        batas: '10',
       })
       .expect(200);
 
     expect(listRes.headers['cache-control']).toBe('no-store');
     expect(inventoryService.listMovements).toHaveBeenCalledWith({
-      reason: 'mortality',
-      dateFrom: '2026-11-18',
-      dateTo: '2026-11-24',
-      page: 2,
-      limit: 10,
+      jenis: 'kematian',
+      tanggal_mulai: '2026-11-18',
+      tanggal_akhir: '2026-11-24',
+      halaman: 2,
+      batas: 10,
+      semua: false,
     });
 
     vi.mocked(inventoryService.recordMovement).mockRejectedValueOnce(
@@ -299,7 +327,7 @@ describe('inventory HTTP contract', () => {
       .post('/api/v1/admin/inventory/movements')
       .set('Authorization', 'Bearer valid-token')
       .set(csrf)
-      .send({ reason: 'mortality', weightKg: 2, fishCount: 5 })
+      .send({ jenis: 'kematian', berat_kg: 2, jumlah_ekor: 5 })
       .expect(409);
 
     expect(conflictRes.body.error.code).toBe('INSUFFICIENT_INVENTORY');

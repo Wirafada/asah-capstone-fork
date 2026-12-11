@@ -4,48 +4,53 @@ import {
   MAX_WEIGHT_KG,
   parseCalendarDate,
   sharedValidationMessages,
+  SUMBER_DATA_VALUES,
   validateDateRange,
   validateMaxTwoDecimals,
+  type SumberData,
 } from './common.js';
 
 export const INVENTORY_REASONS = [
-  'restock',
-  'mortality',
-  'correction',
-  'sale',
-  'void_reversal',
+  'masuk',
+  'kematian',
+  'koreksi',
+  'terjual',
+  'batal_transaksi',
 ] as const;
 
 export type InventoryReason = (typeof INVENTORY_REASONS)[number];
 
-export type ManualMovementReason = 'restock' | 'mortality' | 'correction';
+export type ManualMovementReason = 'masuk' | 'kematian' | 'koreksi';
 
 export type RecordMovementInput =
   | {
-      reason: 'restock';
-      weightKg: number;
-      fishCount: number;
-      notes: string;
+      jenis: 'masuk';
+      berat_kg: number;
+      jumlah_ekor: number;
+      id_referensi?: string | null;
+      keterangan: string;
     }
   | {
-      reason: 'mortality';
-      weightKg: number;
-      fishCount: number;
-      notes: string;
+      jenis: 'kematian';
+      berat_kg: number;
+      jumlah_ekor: number;
+      keterangan: string;
     }
   | {
-      reason: 'correction';
-      deltaWeightKg: number;
-      deltaFishCount: number;
-      notes: string;
+      jenis: 'koreksi';
+      perubahan_kg: number;
+      perubahan_ekor: number;
+      keterangan: string;
     };
 
 export interface ListMovementsQuery {
-  reason?: InventoryReason;
-  dateFrom?: string;
-  dateTo?: string;
-  page: number;
-  limit: number;
+  jenis?: InventoryReason;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  sumber_data?: SumberData;
+  halaman: number;
+  batas: number;
+  semua: boolean;
 }
 
 const messages = {
@@ -59,14 +64,28 @@ const optionalNotesSchema = Joi.string()
   .allow('')
   .max(500)
   .default('')
-  .label('Catatan');
+  .label('Keterangan');
 
 const requiredCorrectionNotesSchema = Joi.string()
   .trim()
   .min(1)
   .max(500)
   .required()
-  .label('Catatan koreksi');
+  .label('Keterangan koreksi');
+
+const optionalReferenceIdSchema = Joi.custom((value: unknown, helpers) => {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'string') return helpers.error('string.base');
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  if (trimmed.length > 64) {
+    return helpers.error('string.max', { limit: 64 });
+  }
+  return trimmed;
+})
+  .allow(null)
+  .default(null)
+  .label('ID referensi');
 
 const positiveWeightSchema = Joi.number()
   .min(0.01)
@@ -83,47 +102,48 @@ const positiveFishSchema = Joi.number()
   .label('Jumlah ikan (ekor)');
 
 const restockSchema = Joi.object({
-  reason: Joi.string().valid('restock').required().label('Jenis mutasi'),
-  weightKg: positiveWeightSchema,
-  fishCount: positiveFishSchema,
-  notes: optionalNotesSchema,
+  jenis: Joi.string().valid('masuk').required().label('Jenis mutasi'),
+  berat_kg: positiveWeightSchema,
+  jumlah_ekor: positiveFishSchema,
+  id_referensi: optionalReferenceIdSchema,
+  keterangan: optionalNotesSchema,
 })
   .required()
   .unknown(false)
   .messages(messages);
 
 const mortalitySchema = Joi.object({
-  reason: Joi.string().valid('mortality').required().label('Jenis mutasi'),
-  weightKg: positiveWeightSchema,
-  fishCount: positiveFishSchema,
-  notes: optionalNotesSchema,
+  jenis: Joi.string().valid('kematian').required().label('Jenis mutasi'),
+  berat_kg: positiveWeightSchema,
+  jumlah_ekor: positiveFishSchema,
+  keterangan: optionalNotesSchema,
 })
   .required()
   .unknown(false)
   .messages(messages);
 
 const correctionSchema = Joi.object({
-  reason: Joi.string().valid('correction').required().label('Jenis mutasi'),
-  deltaWeightKg: Joi.number()
+  jenis: Joi.string().valid('koreksi').required().label('Jenis mutasi'),
+  perubahan_kg: Joi.number()
     .min(-MAX_WEIGHT_KG)
     .max(MAX_WEIGHT_KG)
     .custom(validateMaxTwoDecimals)
     .required()
     .label('Perubahan berat (kg)'),
-  deltaFishCount: Joi.number()
+  perubahan_ekor: Joi.number()
     .integer()
     .min(-MAX_FISH_COUNT)
     .max(MAX_FISH_COUNT)
     .required()
     .label('Perubahan jumlah ikan (ekor)'),
-  notes: requiredCorrectionNotesSchema,
+  keterangan: requiredCorrectionNotesSchema,
 })
   .required()
   .unknown(false)
   .custom(
-    (value: { deltaWeightKg: number; deltaFishCount: number }, helpers) => {
-      const roundedWeight = Math.round(value.deltaWeightKg * 100);
-      if (roundedWeight === 0 && value.deltaFishCount === 0) {
+    (value: { perubahan_kg: number; perubahan_ekor: number }, helpers) => {
+      const roundedWeight = Math.round(value.perubahan_kg * 100);
+      if (roundedWeight === 0 && value.perubahan_ekor === 0) {
         return helpers.error('correction.emptyDelta');
       }
       return value;
@@ -132,8 +152,8 @@ const correctionSchema = Joi.object({
   .messages(messages);
 
 const fallbackReasonSchema = Joi.object({
-  reason: Joi.string()
-    .valid('restock', 'mortality', 'correction')
+  jenis: Joi.string()
+    .valid('masuk', 'kematian', 'koreksi')
     .required()
     .label('Jenis mutasi'),
 })
@@ -142,33 +162,48 @@ const fallbackReasonSchema = Joi.object({
   .messages(messages);
 
 export const recordMovementSchema = Joi.alternatives()
-  .conditional('.reason', {
+  .conditional('.jenis', {
     switch: [
-      { is: 'restock', then: restockSchema },
-      { is: 'mortality', then: mortalitySchema },
-      { is: 'correction', then: correctionSchema },
+      { is: 'masuk', then: restockSchema },
+      { is: 'kematian', then: mortalitySchema },
+      { is: 'koreksi', then: correctionSchema },
     ],
     otherwise: fallbackReasonSchema,
   })
   .messages(messages);
 
 export const listMovementsQuerySchema = Joi.object<ListMovementsQuery>({
-  reason: Joi.string()
+  jenis: Joi.string()
     .valid(...INVENTORY_REASONS)
     .optional()
-    .label('Alasan mutasi'),
-  dateFrom: Joi.string()
+    .label('Jenis mutasi'),
+  tanggal_mulai: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal mulai'),
-  dateTo: Joi.string()
+  tanggal_akhir: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal akhir'),
-  page: Joi.number().integer().min(1).max(100000).default(1).label('Halaman'),
-  limit: Joi.number().integer().min(1).max(100).default(20).label('Batas data'),
+  sumber_data: Joi.string()
+    .valid(...SUMBER_DATA_VALUES)
+    .optional()
+    .label('Sumber data'),
+  halaman: Joi.number()
+    .integer()
+    .min(1)
+    .max(100000)
+    .default(1)
+    .label('Halaman'),
+  batas: Joi.number()
+    .integer()
+    .min(1)
+    .max(1000)
+    .default(20)
+    .label('Batas data'),
+  semua: Joi.boolean().default(false).label('Semua data'),
 })
   .unknown(false)
   .custom(validateDateRange)

@@ -41,8 +41,13 @@ export async function* streamPgCursor<Row extends QueryResultRow>(
   sql: string,
   values: unknown[],
   batchSize = 500,
+  statementTimeoutMs = 30_000,
 ): AsyncGenerator<Row[], void, void> {
   const safeBatchSize = Math.max(1, Math.trunc(batchSize));
+  const safeTimeoutMs = Math.max(
+    1_000,
+    Math.min(300_000, Math.trunc(statementTimeoutMs)),
+  );
   const ownClient = isPool(db);
   const client = ownClient ? await db.connect() : db;
   let inTx = false;
@@ -52,6 +57,7 @@ export async function* streamPgCursor<Row extends QueryResultRow>(
     if (ownClient) {
       await client.query('BEGIN READ ONLY');
       inTx = true;
+      await client.query(`SET LOCAL statement_timeout = ${safeTimeoutMs}`);
     }
     await client.query(
       `DECLARE csv_export_cursor NO SCROLL CURSOR FOR ${sql}`,

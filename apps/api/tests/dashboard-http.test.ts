@@ -16,71 +16,71 @@ const environment = {
 };
 
 const sampleSummary: DashboardSummary = {
-  period: {
-    dateFrom: '2026-11-18',
-    dateTo: '2026-11-24',
-    seriesGranularity: 'day',
+  periode: {
+    tanggal_mulai: '2026-11-18',
+    tanggal_akhir: '2026-11-24',
+    granularitas_seri: 'hari',
   },
-  stockSnapshot: {
-    availableWeightKg: 26.9,
-    availableFishCount: 73,
-    lowStockThresholdKg: 10,
-    isLowStock: false,
-    currentPricePerKgIdr: 45000,
+  ringkasan_stok: {
+    saldo_kg: 26.9,
+    saldo_ekor: 73,
+    batas_stok_menipis_kg: 10,
+    stok_menipis: false,
+    harga_per_kg_rp: 45000,
   },
-  sales: {
-    completedCount: 38,
-    totalCashInflowIdr: 4860000,
-    totalSoldWeightKg: 108,
-    totalSoldFishCount: 274,
-    avgRealizedPricePerKgIdr: 45000,
-    pickupBreakdown: [
+  penjualan: {
+    jumlah_selesai: 38,
+    total_rp: 4860000,
+    total_berat_kg: 108,
+    total_ekor: 274,
+    rata_harga_per_kg_rp: 45000,
+    rincian_metode_pengambilan: [
       {
-        pickupMethod: 'pickup_at_store',
-        count: 20,
-        percentage: 53,
-        weightKg: 57,
-        cashInflowIdr: 2565000,
+        metode_pengambilan: 'lokasi',
+        jumlah: 20,
+        persentase: 53,
+        berat_kg: 57,
+        total_rp: 2565000,
       },
       {
-        pickupMethod: 'cod',
-        count: 12,
-        percentage: 31,
-        weightKg: 34,
-        cashInflowIdr: 1530000,
+        metode_pengambilan: 'cod',
+        jumlah: 12,
+        persentase: 31,
+        berat_kg: 34,
+        total_rp: 1530000,
       },
       {
-        pickupMethod: 'deliver',
-        count: 6,
-        percentage: 16,
-        weightKg: 17,
-        cashInflowIdr: 765000,
+        metode_pengambilan: 'antar',
+        jumlah: 6,
+        persentase: 16,
+        berat_kg: 17,
+        total_rp: 765000,
       },
     ],
-    cashInflowSeries: [
+    seri_kas_masuk: [
       {
-        key: '2026-11-18',
+        kunci: '2026-11-18',
         label: '18 Nov 2026',
-        shortLabel: '18 Nov',
-        compactLabel: '18',
-        dateFrom: '2026-11-18',
-        dateTo: '2026-11-18',
-        cashInflowIdr: 540000,
-        transactionCount: 4,
+        label_singkat: '18 Nov',
+        label_ringkas: '18',
+        tanggal_mulai: '2026-11-18',
+        tanggal_akhir: '2026-11-18',
+        total_rp: 540000,
+        jumlah_transaksi: 4,
       },
     ],
   },
-  mortality: {
-    eventCount: 2,
-    mortalityWeightKg: 4.2,
-    mortalityFishCount: 11,
-    estimatedMortalityLossIdr: 189000,
+  kematian: {
+    jumlah_kejadian: 2,
+    berat_kg: 4.2,
+    jumlah_ekor: 11,
+    estimasi_kerugian_rp: 189000,
   },
-  harvestVsRestock: {
-    harvestedWeightKg: 165,
-    harvestedFishCount: 420,
-    restockedWeightKg: 124.5,
-    restockedFishCount: 310,
+  panen_vs_stok_masuk: {
+    panen_berat_kg: 165,
+    panen_ekor: 420,
+    masuk_berat_kg: 124.5,
+    masuk_ekor: 310,
   },
 };
 
@@ -90,6 +90,7 @@ function setup(
   authenticated = true,
   role: 'admin' | 'customer' = 'admin',
   rateLimitConfig?: { windowMs: number; limit: number },
+  dsApiKey?: string,
 ) {
   const authService: Pick<AuthService, 'authenticate'> = {
     authenticate: authenticated
@@ -116,7 +117,7 @@ function setup(
 
   const router = createDashboardHttp(
     dashboardService,
-    createAdminAuthMiddleware(authService, environment.CLIENT_ORIGIN),
+    createAdminAuthMiddleware(authService, environment.CLIENT_ORIGIN, dsApiKey),
     rateLimitConfig,
   );
   const app = createApp(
@@ -146,11 +147,26 @@ describe('Dashboard HTTP API', () => {
       .expect(403);
   });
 
+  it('allows DS_API_KEY read-only access to summary', async () => {
+    const dsKey = 'ds-dashboard-key-1234';
+    const { app } = setup(false, 'admin', undefined, dsKey);
+
+    await request(app)
+      .get('/api/v1/admin/dashboard/summary?sumber_data=sistem')
+      .set('X-API-Key', dsKey)
+      .expect(200);
+
+    await request(app)
+      .get('/api/v1/admin/dashboard/summary')
+      .set('Authorization', `Bearer ${dsKey}`)
+      .expect(200);
+  });
+
   it('returns summary metrics and passes validated date filters', async () => {
     const { app, dashboardService } = setup();
     const res = await request(app)
       .get(
-        '/api/v1/admin/dashboard/summary?dateFrom=2026-11-18&dateTo=2026-11-24',
+        '/api/v1/admin/dashboard/summary?tanggal_mulai=2026-11-18&tanggal_akhir=2026-11-24',
       )
       .set(authHeader)
       .expect(200);
@@ -158,8 +174,8 @@ describe('Dashboard HTTP API', () => {
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body.data).toEqual(sampleSummary);
     expect(dashboardService.getSummary).toHaveBeenCalledWith({
-      dateFrom: '2026-11-18',
-      dateTo: '2026-11-24',
+      tanggal_mulai: '2026-11-18',
+      tanggal_akhir: '2026-11-24',
     });
   });
 
@@ -167,7 +183,7 @@ describe('Dashboard HTTP API', () => {
     const { app, dashboardService } = setup();
     const res = await request(app)
       .get(
-        '/api/v1/admin/dashboard/summary?dateFrom=2026-11-25&dateTo=2026-11-24',
+        '/api/v1/admin/dashboard/summary?tanggal_mulai=2026-11-25&tanggal_akhir=2026-11-24',
       )
       .set(authHeader)
       .expect(400);
@@ -177,14 +193,26 @@ describe('Dashboard HTTP API', () => {
 
     await request(app)
       .get(
-        '/api/v1/admin/dashboard/summary?dateFrom=2026-01-01&dateTo=9999-12-31',
+        '/api/v1/admin/dashboard/summary?tanggal_mulai=2026-01-01&tanggal_akhir=9999-12-31',
       )
       .set(authHeader)
       .expect(400);
 
     await request(app)
       .get(
-        '/api/v1/admin/dashboard/summary?dateFrom=2015-01-01&dateTo=2026-11-24',
+        '/api/v1/admin/dashboard/summary?tanggal_mulai=1969-12-31&tanggal_akhir=1970-01-10',
+      )
+      .set(authHeader)
+      .expect(400);
+
+    await request(app)
+      .get('/api/v1/admin/dashboard/summary?tanggal_mulai=2015-01-01')
+      .set(authHeader)
+      .expect(400);
+
+    await request(app)
+      .get(
+        '/api/v1/admin/dashboard/summary?tanggal_mulai=2015-01-01&tanggal_akhir=2026-11-24',
       )
       .set(authHeader)
       .expect(400);

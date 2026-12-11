@@ -2,8 +2,13 @@ import Joi from 'joi';
 
 export const MAX_WEIGHT_KG = 99999999.99;
 export const MAX_FISH_COUNT = 2147483647;
+export const MAX_PRICE_PER_KG_IDR = 1_000_000_000;
+export const MAX_UNPAGINATED_ROWS = 2000;
 export const MIN_DASHBOARD_DATE = '1970-01-01';
 export const MAX_DASHBOARD_SPAN_DAYS = 1827;
+
+export const SUMBER_DATA_VALUES = ['sintetis', 'asli', 'sistem'] as const;
+export type SumberData = (typeof SUMBER_DATA_VALUES)[number];
 
 const JAKARTA_YMD_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   timeZone: 'Asia/Jakarta',
@@ -12,8 +17,31 @@ const JAKARTA_YMD_FORMATTER = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
+const JAKARTA_ISO_FORMATTER = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jakarta',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+});
+
 export function getTodayJakartaYmd(now: Date = new Date()): string {
   return JAKARTA_YMD_FORMATTER.format(now);
+}
+
+export function formatJakartaIsoTimestamp(
+  value: Date | string | null,
+): string | null {
+  if (value === null) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = JAKARTA_ISO_FORMATTER.formatToParts(date);
+  const pick = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? '00';
+  return `${pick('year')}-${pick('month')}-${pick('day')}T${pick('hour')}:${pick('minute')}:${pick('second')}+07:00`;
 }
 
 export const sharedValidationMessages = {
@@ -21,8 +49,11 @@ export const sharedValidationMessages = {
   'any.only': '{{#label}} tidak valid.',
   'string.empty': '{{#label}} wajib diisi.',
   'string.base': '{{#label}} harus berupa teks.',
+  'string.min': '{{#label}} minimal {{#limit}} karakter.',
   'string.max': '{{#label}} maksimal {{#limit}} karakter.',
+  'string.pattern.base': '{{#label}} tidak sesuai format yang diharapkan.',
   'string.guid': '{{#label}} harus berupa UUID yang valid.',
+  'boolean.base': '{{#label}} harus berupa nilai boolean (true atau false).',
   'number.base': '{{#label}} harus berupa angka.',
   'number.integer': '{{#label}} harus berupa bilangan bulat.',
   'number.min': '{{#label}} tidak boleh kurang dari {{#limit}}.',
@@ -86,20 +117,24 @@ export function validatePastOrTodayJakartaDate(
 }
 
 export function validateDateRange<
-  T extends { dateFrom?: string; dateTo?: string },
+  T extends { tanggal_mulai?: string; tanggal_akhir?: string },
 >(value: T, helpers: Joi.CustomHelpers): T | Joi.ErrorReport {
-  if (value.dateFrom && value.dateTo && value.dateFrom > value.dateTo) {
+  if (
+    value.tanggal_mulai &&
+    value.tanggal_akhir &&
+    value.tanggal_mulai > value.tanggal_akhir
+  ) {
     return helpers.error('date.range');
   }
   return value;
 }
 
 export function diffCalendarDaysInclusive(
-  dateFrom: string,
-  dateTo: string,
+  tanggalMulai: string,
+  tanggalAkhir: string,
 ): number {
-  const [fy, fm, fd] = dateFrom.split('-').map(Number);
-  const [ty, tm, td] = dateTo.split('-').map(Number);
+  const [fy, fm, fd] = tanggalMulai.split('-').map(Number);
+  const [ty, tm, td] = tanggalAkhir.split('-').map(Number);
   const fromDt = new Date(0);
   fromDt.setUTCFullYear(fy!, fm! - 1, fd!);
   fromDt.setUTCHours(0, 0, 0, 0);

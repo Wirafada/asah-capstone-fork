@@ -14,9 +14,9 @@ export function createTransactionController(service: TransactionService) {
     const result = await service.createTransaction(adminUserId, payload);
     res.status(201).json({
       data: {
-        transaction: result.transaction,
-        product: result.product,
-        movement: result.movement,
+        transaksi: result.transaksi,
+        produk: result.produk,
+        mutasi: result.mutasi,
         message: result.message,
       },
     });
@@ -27,9 +27,9 @@ export function createTransactionController(service: TransactionService) {
     const result = await service.listTransactions(query);
     res.json({
       data: {
-        transactions: result.transactions,
-        summary: result.summary,
-        pagination: result.pagination,
+        transaksi: result.transaksi,
+        ringkasan: result.ringkasan,
+        paginasi: result.paginasi,
       },
     });
   };
@@ -41,9 +41,9 @@ export function createTransactionController(service: TransactionService) {
     const result = await service.voidTransaction(id, adminUserId, payload);
     res.json({
       data: {
-        transaction: result.transaction,
-        product: result.product,
-        movement: result.movement,
+        transaksi: result.transaksi,
+        produk: result.produk,
+        mutasi: result.mutasi,
         message: result.message,
       },
     });

@@ -1,3 +1,8 @@
+import {
+  MAX_DASHBOARD_SPAN_DAYS,
+  MIN_DASHBOARD_DATE,
+} from '../validation/common.js';
+
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export type EndpointAuthType = 'public' | 'admin' | 'cookie';
@@ -84,7 +89,7 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
     slug: 'architecture-and-auth',
     title: 'Architecture & Auth Model',
     summary:
-      'Subdomain routing, Express 5 + PostgreSQL API layering, JWT + rotating refresh cookies, and CSRF protection.',
+      'Subdomain routing, Express 5 + PostgreSQL API layering, JWT + rotating refresh cookies, read-only DS_API_KEY access, and CSRF protection.',
     sections: [
       {
         heading: 'Monorepo & Subdomain Topology',
@@ -119,10 +124,10 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
         },
       },
       {
-        heading: 'Authentication & CSRF Protection',
+        heading: 'Authentication, Read-Only DS API Key & CSRF Protection',
         paragraphs: [
           'Admin sessions use short-lived HS256 Bearer JWT access tokens (15 minutes) held in memory, paired with a rotating HttpOnly refresh token cookie (admin_refresh, scoped to /api/v1/auth, 7 days).',
-          'All mutating endpoints (POST, PUT, DELETE) on /api/v1/auth/* and /api/v1/admin/* enforce X-CSRF-Protection: 1 alongside Origin allowlist verification.',
+          'For Data Science & AI pipelines, GET endpoints and CSV exports under /api/v1/admin/* also accept a read-only DS_API_KEY via X-API-Key or Authorization: Bearer <DS_API_KEY>. Mutating endpoints (POST, PUT, DELETE) strictly reject DS_API_KEY and require an Admin Bearer JWT plus X-CSRF-Protection: 1 and Origin allowlist verification.',
         ],
         callout: {
           tone: 'warning',
@@ -133,7 +138,7 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
       {
         heading: 'Uniform Response Envelopes',
         paragraphs: [
-          'Every JSON response wraps success payloads inside { "data": ... } and errors inside { "error": { "code", "message", "details"?, "meta"? } }. CSV export endpoints stream UTF-8 text/csv with formula-injection protection.',
+          'Every JSON response wraps success payloads inside { "data": ... } and errors inside { "error": { "code", "message", "details"?, "meta"? } }. All domain keys, summary aggregations, and pagination envelopes use Indonesian snake_case aligned with the DS feature datasets, and operational timestamps are formatted in Asia/Jakarta ISO 8601 (+07:00).',
         ],
         codeBlock: {
           language: 'json',
@@ -145,7 +150,7 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
                 message: 'Data yang dikirim tidak valid.',
                 details: [
                   {
-                    path: 'weightKg',
+                    path: 'body.berat_kg',
                     message: 'Berat (kg) tidak boleh kurang dari 0.01.',
                   },
                 ],
@@ -162,23 +167,23 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
     slug: 'domain-and-business-rules',
     title: 'Domain & Business Rules',
     summary:
-      'How pond harvests, sellable inventory ledger, and off-site sales transactions stay strictly separated.',
+      'How pond harvests, sellable inventory ledger, and off-site sales transactions align with DS feature columns.',
     sections: [
       {
         heading: 'Three-Module Operational Boundary',
         paragraphs: [
-          'Usaha Gurame separates pond harvest logs from sellable stock and sales records so operational notes never corrupt financial or inventory balances.',
+          'Usaha Gurame separates pond harvest logs from sellable stock and sales records so operational notes never corrupt financial or inventory balances. Live records written via the web/API carry sumber_data = "sistem".',
         ],
         bullets: [
-          'Pond Harvests (/admin/harvests): Operational records of fish harvested from ponds. Editing or deleting a harvest note never alters sellable stock.',
-          'Sellable Inventory (/admin/inventory/movements): Append-only ledger tracking restock (+), mortality (-), correction (+/-), sale (-), and void_reversal (+). Product stock balances update atomically under PostgreSQL row locking.',
-          'Sales Transactions (/admin/transactions): Off-site sale records (pickup_at_store, cod, deliver). Creating a transaction atomically deducts sellable stock; voiding a completed transaction atomically restores stock via a void_reversal movement.',
+          'Pond Harvests (/admin/harvests): Operational records of fish harvested from ponds (id_panen PN001+). Editing or deleting a harvest note never alters sellable stock.',
+          'Sellable Inventory (/admin/inventory/movements): Append-only ledger (id_mutasi MS0001+) tracking masuk (+), kematian (-), koreksi (+/-), terjual (-), and batal_transaksi (+) with optional id_referensi linkage and stored admin operator name. Product stock balances (saldo_kg, saldo_ekor) update atomically under PostgreSQL row locking.',
+          'Sales Transactions (/admin/transactions): Off-site sale records (id_transaksi TRX0001+, metode_pengambilan: lokasi, cod, antar). Creating a transaction atomically deducts sellable stock; voiding a completed transaction atomically restores stock via a batal_transaksi movement.',
         ],
       },
       {
         heading: 'Calendar, Timezone & Unit Conventions',
         paragraphs: [
-          'All business dates (harvestDate, transactionDate, and dashboard reporting buckets) operate in Asia/Jakarta (WIB, UTC+7) using YYYY-MM-DD strings and reject future dates.',
+          'All business dates (tanggal_panen, tanggal_transaksi, tanggal_update, and dashboard reporting buckets) operate in Asia/Jakarta (WIB, UTC+7) using YYYY-MM-DD strings and reject future dates. Operational timestamps (waktu, waktu_dicatat, waktu_dibatalkan) use ISO 8601 with +07:00 offset.',
           'Weights are stored and validated up to 2 decimal places in kilograms (kg), fish counts are whole integers (ekor), and prices/revenues are whole Indonesian Rupiah (IDR) integers.',
         ],
       },
@@ -188,7 +193,7 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
     slug: 'quickstart-and-environments',
     title: 'Quickstart & Environments',
     summary:
-      'Local development commands, environment variables, and production deployment notes.',
+      'Local development commands, environment variables, and DS/AI integration notes.',
     sections: [
       {
         heading: 'Local Development Workflow',
@@ -208,9 +213,9 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
         },
       },
       {
-        heading: 'Environment Variables for Developer Subdomain',
+        heading: 'Environment Variables for Developer Portal & DS/AI Access',
         paragraphs: [
-          'Set these variables in deploy/.env (production) or apps/api/.env + apps/web/.env when enabling the dedicated developer.<domain> host.',
+          'Set these variables in deploy/.env (production) or apps/api/.env + apps/web/.env when enabling the dedicated developer.<domain> host or DS/AI pipeline API key.',
         ],
         table: {
           headers: ['Variable', 'Workspace', 'Description'],
@@ -234,6 +239,11 @@ export const PROJECT_GUIDES: ProjectGuideDoc[] = [
               'DEVELOPER_ACCESS_KEY',
               'apps/api',
               'Shared secret (min 12 chars) verified on POST /api/v1/developer/auth.',
+            ],
+            [
+              'DS_API_KEY',
+              'apps/api',
+              'Optional read-only key (min 16 chars) allowing DS/AI GET & CSV export requests via X-API-Key or Bearer token.',
             ],
           ],
         },
@@ -272,7 +282,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/product',
     summary: 'Get public Gurame storefront product',
     description:
-      'Returns the active Gurame product pricing, live sellable stock availability, store address, operating hours, and normalized WhatsApp contact details.',
+      'Returns the active Gurame product pricing, live sellable stock availability (saldo_kg), store address, operating hours, source metadata, and normalized WhatsApp contact details.',
     auth: 'public',
     requiresCsrf: false,
     pathParams: [],
@@ -284,20 +294,20 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            product: {
-              slug: 'gurame-segar',
-              name: 'Ikan Gurame Segar',
-              description: 'Gurame segar langsung dari kolam budidaya.',
-              pricePerKgIdr: 48000,
-              avgFishPerKg: 2,
-              minOrderKg: 1,
-              availableWeightKg: 42.5,
-              availableFishCount: 85,
-              availabilityStatus: 'available',
-              imageUrl: null,
-              whatsappNumber: '6281234567890',
-              storeAddress: 'Jl. Kolam Raya No. 12, Bogor',
-              operatingHours: '07.00 - 17.00 WIB',
+            produk: {
+              nama_produk: 'Ikan Gurame Segar',
+              deskripsi: 'Gurame konsumsi dari kolam sendiri',
+              harga_per_kg_rp: 47500,
+              rata_ikan_per_kg: 3.9,
+              minimal_pemesanan_kg: 1,
+              saldo_kg: 23.02,
+              url_foto: null,
+              nomor_whatsapp: '6281234567890',
+              alamat: 'Kabupaten Jombang, Jawa Timur',
+              jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+              tanggal_update: '2026-12-23',
+              sumber_data: 'sintetis',
+              ref_sumber: 'data contoh',
             },
           },
         },
@@ -356,6 +366,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         example: {
           data: {
             accessToken: '<jwt-access-token>',
+            expiresIn: 900,
             user: {
               id: '550e8400-e29b-41d4-a716-446655440000',
               name: 'Admin Usaha Gurame',
@@ -406,6 +417,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         example: {
           data: {
             accessToken: '<new-jwt-access-token>',
+            expiresIn: 900,
             user: {
               id: '550e8400-e29b-41d4-a716-446655440000',
               name: 'Admin Usaha Gurame',
@@ -562,8 +574,8 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         description: 'Password policy or confirmation mismatch.',
       },
       {
-        status: 401,
-        code: 'INVALID_CREDENTIALS',
+        status: 400,
+        code: 'INCORRECT_PASSWORD',
         description: 'currentPassword does not match.',
       },
     ],
@@ -688,7 +700,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/product',
     summary: 'Get admin product & store settings',
     description:
-      'Returns full product configuration including lowStockThresholdKg and current sellable stock totals.',
+      'Returns full product configuration including batas_stok_menipis_kg and live sellable stock totals (saldo_kg, saldo_ekor). Accepts Admin Bearer JWT or read-only DS_API_KEY.',
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
@@ -700,21 +712,26 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            product: {
+            produk: {
               id: '550e8400-e29b-41d4-a716-446655440001',
               slug: 'gurame-segar',
-              name: 'Ikan Gurame Segar',
-              description: 'Gurame segar langsung dari kolam budidaya.',
-              pricePerKgIdr: 48000,
-              avgFishPerKg: 2,
-              minOrderKg: 1,
-              lowStockThresholdKg: 10,
-              availableWeightKg: 42.5,
-              availableFishCount: 85,
-              imageUrl: null,
-              whatsappNumber: '6281234567890',
-              storeAddress: 'Jl. Kolam Raya No. 12, Bogor',
-              operatingHours: '07.00 - 17.00 WIB',
+              nama_produk: 'Ikan Gurame Segar',
+              deskripsi: 'Gurame konsumsi dari kolam sendiri',
+              harga_per_kg_rp: 47500,
+              rata_ikan_per_kg: 3.9,
+              minimal_pemesanan_kg: 1,
+              batas_stok_menipis_kg: 10,
+              saldo_kg: 23.02,
+              saldo_ekor: 86,
+              url_foto: null,
+              nomor_whatsapp: '6281234567890',
+              alamat: 'Kabupaten Jombang, Jawa Timur',
+              jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+              aktif: true,
+              tanggal_update: '2026-12-23',
+              sumber_data: 'sintetis',
+              ref_sumber: 'data contoh',
+              diperbarui_pada: '2026-12-23T10:00:00+07:00',
             },
           },
         },
@@ -724,7 +741,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         status: 401,
         code: 'UNAUTHENTICATED',
-        description: 'Missing or expired admin Bearer JWT.',
+        description: 'Missing or expired admin Bearer JWT or DS_API_KEY.',
       },
     ],
   },
@@ -735,7 +752,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/product',
     summary: 'Update product & store settings',
     description:
-      'Updates pricing, average fish per kg, minimum order, low stock threshold, WhatsApp number, and store details. Stock quantities are managed separately via the inventory ledger.',
+      'Updates pricing, average fish per kg, minimum order, low stock threshold, WhatsApp number, and store details. Marks sumber_data as "sistem" and refreshes tanggal_update.',
     auth: 'admin',
     requiresCsrf: true,
     pathParams: [],
@@ -744,7 +761,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
       description: 'Full product settings payload.',
       fields: [
         {
-          name: 'name',
+          name: 'nama_produk',
           type: 'string',
           required: true,
           description: 'Display product name.',
@@ -752,31 +769,31 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
           example: 'Ikan Gurame Segar',
         },
         {
-          name: 'description',
+          name: 'deskripsi',
           type: 'string',
           required: true,
           description: 'Storefront description (empty string allowed).',
           constraints: '0-2000 chars',
-          example: 'Gurame segar langsung dari kolam budidaya.',
+          example: 'Gurame konsumsi dari kolam sendiri',
         },
         {
-          name: 'pricePerKgIdr',
+          name: 'harga_per_kg_rp',
           type: 'integer',
           required: true,
           description: 'Price per kg in IDR.',
           constraints: 'Positive integer',
-          example: 48000,
+          example: 47500,
         },
         {
-          name: 'avgFishPerKg',
+          name: 'rata_ikan_per_kg',
           type: 'number',
           required: true,
           description: 'Estimated fish headcount per kg.',
           constraints: '0.01 - 999.99 (max 2 decimals)',
-          example: 2,
+          example: 3.9,
         },
         {
-          name: 'minOrderKg',
+          name: 'minimal_pemesanan_kg',
           type: 'number',
           required: true,
           description: 'Minimum storefront order weight.',
@@ -784,7 +801,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
           example: 1,
         },
         {
-          name: 'lowStockThresholdKg',
+          name: 'batas_stok_menipis_kg',
           type: 'number',
           required: true,
           description: 'Threshold below which stock shows low-stock status.',
@@ -792,7 +809,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
           example: 10,
         },
         {
-          name: 'imageUrl',
+          name: 'url_foto',
           type: 'nullable-string',
           required: true,
           description: 'Optional HTTP(S) image URL or null.',
@@ -800,7 +817,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
           example: null,
         },
         {
-          name: 'whatsappNumber',
+          name: 'nomor_whatsapp',
           type: 'string',
           required: true,
           description: 'Indonesian WhatsApp number (08... or 628...).',
@@ -808,33 +825,33 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
           example: '6281234567890',
         },
         {
-          name: 'storeAddress',
+          name: 'alamat',
           type: 'string',
           required: true,
           description: 'Store pickup address.',
           constraints: '0-500 chars',
-          example: 'Jl. Kolam Raya No. 12, Bogor',
+          example: 'Kabupaten Jombang, Jawa Timur',
         },
         {
-          name: 'operatingHours',
+          name: 'jam_operasional',
           type: 'string',
           required: true,
           description: 'Store operating hours text.',
           constraints: '0-200 chars',
-          example: '07.00 - 17.00 WIB',
+          example: 'Senin–Minggu, 07.00–17.00 WIB',
         },
       ],
       example: {
-        name: 'Ikan Gurame Segar',
-        description: 'Gurame segar langsung dari kolam budidaya.',
-        pricePerKgIdr: 48000,
-        avgFishPerKg: 2,
-        minOrderKg: 1,
-        lowStockThresholdKg: 10,
-        imageUrl: null,
-        whatsappNumber: '6281234567890',
-        storeAddress: 'Jl. Kolam Raya No. 12, Bogor',
-        operatingHours: '07.00 - 17.00 WIB',
+        nama_produk: 'Ikan Gurame Segar',
+        deskripsi: 'Gurame konsumsi dari kolam sendiri',
+        harga_per_kg_rp: 47500,
+        rata_ikan_per_kg: 3.9,
+        minimal_pemesanan_kg: 1,
+        batas_stok_menipis_kg: 10,
+        url_foto: null,
+        nomor_whatsapp: '6281234567890',
+        alamat: 'Kabupaten Jombang, Jawa Timur',
+        jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
       },
     },
     responses: [
@@ -844,10 +861,11 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            product: {
+            produk: {
               slug: 'gurame-segar',
-              name: 'Ikan Gurame Segar',
-              pricePerKgIdr: 48000,
+              nama_produk: 'Ikan Gurame Segar',
+              harga_per_kg_rp: 47500,
+              sumber_data: 'sistem',
             },
             message: 'Pengaturan produk dan toko berhasil disimpan.',
           },
@@ -860,6 +878,11 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         code: 'VALIDATION_ERROR',
         description: 'Invalid field values or malformed WhatsApp number.',
       },
+      {
+        status: 404,
+        code: 'PRODUCT_NOT_FOUND',
+        description: 'Primary product row is missing (run db:seed:product).',
+      },
     ],
   },
   {
@@ -869,46 +892,61 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/inventory/movements',
     summary: 'List inventory ledger movements',
     description:
-      'Returns paginated stock ledger entries filtered optionally by reason and Jakarta calendar date range.',
+      'Returns paginated (or full via semua=true) stock ledger entries filtered optionally by jenis, sumber_data, and Jakarta calendar date range. Accepts Admin Bearer JWT or read-only DS_API_KEY.',
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
     queryParams: [
       {
-        name: 'reason',
+        name: 'jenis',
         type: 'string',
         required: false,
         description:
-          'Filter by movement reason: restock | mortality | correction | sale | void_reversal.',
-        example: 'restock',
+          'Filter by movement type: masuk | kematian | koreksi | terjual | batal_transaksi.',
+        example: 'masuk',
       },
       {
-        name: 'dateFrom',
+        name: 'tanggal_mulai',
         type: 'string',
         required: false,
         description: 'Start date in YYYY-MM-DD.',
         example: '2026-12-01',
       },
       {
-        name: 'dateTo',
+        name: 'tanggal_akhir',
         type: 'string',
         required: false,
         description: 'End date in YYYY-MM-DD.',
         example: '2026-12-05',
       },
       {
-        name: 'page',
+        name: 'sumber_data',
+        type: 'string',
+        required: false,
+        description: 'Filter by source label: sintetis | asli | sistem.',
+        example: 'sistem',
+      },
+      {
+        name: 'halaman',
         type: 'integer',
         required: false,
         description: 'Page number (default 1).',
         example: 1,
       },
       {
-        name: 'limit',
+        name: 'batas',
         type: 'integer',
         required: false,
-        description: 'Items per page (1-100, default 20).',
+        description: 'Items per page (1-1000, default 20).',
         example: 20,
+      },
+      {
+        name: 'semua',
+        type: 'boolean',
+        required: false,
+        description:
+          'When true, returns all matching rows up to 2,000 rows for DS/AI ingestion (use CSV export for larger datasets).',
+        example: false,
       },
     ],
     responses: [
@@ -918,8 +956,8 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            movements: [],
-            pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+            mutasi_stok: [],
+            paginasi: { halaman: 1, batas: 20, total: 0, total_halaman: 1 },
           },
         },
       },
@@ -939,67 +977,76 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/inventory/movements',
     summary: 'Record manual stock movement',
     description:
-      'Atomically records a restock (+), mortality (-), or correction (+/-) movement against sellable stock. Rejects adjustments that would make stock negative.',
+      'Atomically records a masuk (+), kematian (-), or koreksi (+/-) movement against sellable stock. Rejects adjustments that would make stock negative.',
     auth: 'admin',
     requiresCsrf: true,
     pathParams: [],
     queryParams: [],
     requestBody: {
       description:
-        'Use weightKg & fishCount for restock/mortality, or signed deltaWeightKg & deltaFishCount (with required notes) for correction.',
+        'Use berat_kg & jumlah_ekor (with optional id_referensi) for masuk/kematian, or signed perubahan_kg & perubahan_ekor (with required keterangan) for koreksi.',
       fields: [
         {
-          name: 'reason',
+          name: 'jenis',
           type: 'string',
           required: true,
-          description: 'restock | mortality | correction',
-          example: 'restock',
+          description: 'masuk | kematian | koreksi',
+          example: 'masuk',
         },
         {
-          name: 'weightKg',
+          name: 'berat_kg',
           type: 'number',
           required: false,
-          description: 'Required for restock or mortality (> 0).',
-          constraints: '0.01 - 999999.99',
+          description: 'Required for masuk or kematian (> 0).',
+          constraints: '0.01 - 99999999.99',
           example: 15.5,
         },
         {
-          name: 'fishCount',
+          name: 'jumlah_ekor',
           type: 'integer',
           required: false,
-          description: 'Required for restock or mortality (>= 1).',
+          description: 'Required for masuk or kematian (>= 1).',
           constraints: 'Positive integer',
           example: 30,
         },
         {
-          name: 'deltaWeightKg',
+          name: 'perubahan_kg',
           type: 'number',
           required: false,
-          description: 'Signed delta for correction.',
+          description: 'Signed delta for koreksi.',
           example: -0.5,
         },
         {
-          name: 'deltaFishCount',
+          name: 'perubahan_ekor',
           type: 'integer',
           required: false,
-          description: 'Signed delta for correction.',
+          description: 'Signed delta for koreksi.',
           example: -1,
         },
         {
-          name: 'notes',
-          type: 'string',
+          name: 'id_referensi',
+          type: 'nullable-string',
           required: false,
           description:
-            'Optional for restock/mortality; required for correction.',
+            'Optional reference code for masuk only (e.g. PN001). Must be omitted for kematian and koreksi.',
+          constraints: 'Max 64 chars',
+          example: 'PN001',
+        },
+        {
+          name: 'keterangan',
+          type: 'string',
+          required: false,
+          description: 'Optional for masuk/kematian; required for koreksi.',
           constraints: 'Max 500 chars',
-          example: 'Restock dari panen Kolam A',
+          example: 'Hasil sortir panen Kolam Budidaya 1',
         },
       ],
       example: {
-        reason: 'restock',
-        weightKg: 15.5,
-        fishCount: 30,
-        notes: 'Restock dari panen Kolam A',
+        jenis: 'masuk',
+        berat_kg: 15.5,
+        jumlah_ekor: 30,
+        id_referensi: 'PN001',
+        keterangan: 'Hasil sortir panen Kolam Budidaya 1',
       },
     },
     responses: [
@@ -1009,14 +1056,21 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            product: { availableWeightKg: 58, availableFishCount: 115 },
-            movement: {
+            produk: { saldo_kg: 58, saldo_ekor: 115 },
+            mutasi: {
               id: '550e8400-e29b-41d4-a716-446655440010',
-              reason: 'restock',
-              deltaWeightKg: 15.5,
-              deltaFishCount: 30,
+              id_mutasi: 'MS0001',
+              waktu: '2026-12-11T08:30:00+07:00',
+              jenis: 'masuk',
+              perubahan_kg: 15.5,
+              perubahan_ekor: 30,
+              saldo_kg: 58,
+              saldo_ekor: 115,
+              id_referensi: 'PN001',
+              admin: 'Pemilik',
+              sumber_data: 'sistem',
             },
-            message: 'Mutasi stok berhasil dicatat.',
+            message: 'Stok siap jual berhasil ditambahkan.',
           },
         },
       },
@@ -1024,7 +1078,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     errorCodes: [
       {
         status: 409,
-        code: 'INSUFFICIENT_STOCK',
+        code: 'INSUFFICIENT_INVENTORY',
         description:
           'Resulting sellable weight or fish count would be negative.',
       },
@@ -1037,45 +1091,60 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/harvests',
     summary: 'List pond harvest operational notes',
     description:
-      'Returns paginated pond harvest records and aggregate period summary. Harvest logs are operational notes separate from sellable inventory.',
+      'Returns paginated (or full via semua=true) pond harvest records and aggregate period summary. Accepts Admin Bearer JWT or read-only DS_API_KEY.',
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
     queryParams: [
       {
-        name: 'dateFrom',
+        name: 'tanggal_mulai',
         type: 'string',
         required: false,
         description: 'Start date in YYYY-MM-DD.',
         example: '2026-12-01',
       },
       {
-        name: 'dateTo',
+        name: 'tanggal_akhir',
         type: 'string',
         required: false,
         description: 'End date in YYYY-MM-DD.',
         example: '2026-12-05',
       },
       {
-        name: 'pondLocation',
+        name: 'kolam',
         type: 'string',
         required: false,
         description: 'Filter by pond location substring.',
-        example: 'Kolam A',
+        example: 'Kolam Budidaya 1',
       },
       {
-        name: 'page',
+        name: 'sumber_data',
+        type: 'string',
+        required: false,
+        description: 'Filter by source label: sintetis | asli | sistem.',
+        example: 'sistem',
+      },
+      {
+        name: 'halaman',
         type: 'integer',
         required: false,
         description: 'Page number (default 1).',
         example: 1,
       },
       {
-        name: 'limit',
+        name: 'batas',
         type: 'integer',
         required: false,
-        description: 'Page size (1-100, default 20).',
+        description: 'Page size (1-1000, default 20).',
         example: 20,
+      },
+      {
+        name: 'semua',
+        type: 'boolean',
+        required: false,
+        description:
+          'When true, returns all matching rows up to 2,000 rows for DS/AI ingestion (use CSV export for larger datasets).',
+        example: false,
       },
     ],
     responses: [
@@ -1085,9 +1154,9 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            harvests: [],
-            summary: { totalCount: 0, totalWeightKg: 0, totalFishCount: 0 },
-            pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+            panen: [],
+            ringkasan: { total_berat_kg: 0, total_ekor: 0 },
+            paginasi: { halaman: 1, batas: 20, total: 0, total_halaman: 1 },
           },
         },
       },
@@ -1110,35 +1179,35 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
       description: 'Harvest payload.',
       fields: [
         {
-          name: 'harvestDate',
+          name: 'tanggal_panen',
           type: 'string',
           required: true,
           description: 'YYYY-MM-DD (today or past in Asia/Jakarta).',
           example: '2026-12-05',
         },
         {
-          name: 'fishCount',
+          name: 'jumlah_ekor',
           type: 'integer',
           required: true,
           description: 'Number of harvested fish (ekor).',
           example: 40,
         },
         {
-          name: 'weightKg',
+          name: 'berat_kg',
           type: 'number',
           required: true,
           description: 'Total harvested weight (kg).',
           example: 20.5,
         },
         {
-          name: 'pondLocation',
+          name: 'kolam',
           type: 'string',
           required: false,
-          description: 'Pond identifier (e.g. Kolam A1).',
-          example: 'Kolam A1',
+          description: 'Pond identifier (e.g. Kolam Budidaya 1).',
+          example: 'Kolam Budidaya 1',
         },
         {
-          name: 'notes',
+          name: 'catatan',
           type: 'string',
           required: false,
           description: 'Operational notes.',
@@ -1146,11 +1215,11 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         },
       ],
       example: {
-        harvestDate: '2026-12-05',
-        fishCount: 40,
-        weightKg: 20.5,
-        pondLocation: 'Kolam A1',
-        notes: 'Panen pagi kualitas baik',
+        tanggal_panen: '2026-12-05',
+        jumlah_ekor: 40,
+        berat_kg: 20.5,
+        kolam: 'Kolam Budidaya 1',
+        catatan: 'Panen pagi kualitas baik',
       },
     },
     responses: [
@@ -1160,11 +1229,13 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            harvest: {
+            panen: {
               id: '550e8400-e29b-41d4-a716-446655440020',
-              harvestDate: '2026-12-05',
-              fishCount: 40,
-              weightKg: 20.5,
+              id_panen: 'PN001',
+              tanggal_panen: '2026-12-05',
+              jumlah_ekor: 40,
+              berat_kg: 20.5,
+              sumber_data: 'sistem',
             },
             message: 'Catatan panen berhasil disimpan.',
           },
@@ -1202,35 +1273,35 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
       description: 'Updated harvest fields.',
       fields: [
         {
-          name: 'harvestDate',
+          name: 'tanggal_panen',
           type: 'string',
           required: true,
           description: 'YYYY-MM-DD (today or past in Asia/Jakarta).',
           example: '2026-12-05',
         },
         {
-          name: 'fishCount',
+          name: 'jumlah_ekor',
           type: 'integer',
           required: true,
           description: 'Number of harvested fish (ekor).',
           example: 42,
         },
         {
-          name: 'weightKg',
+          name: 'berat_kg',
           type: 'number',
           required: true,
           description: 'Total harvested weight (kg).',
           example: 21.0,
         },
         {
-          name: 'pondLocation',
+          name: 'kolam',
           type: 'string',
           required: false,
           description: 'Pond identifier.',
-          example: 'Kolam A1',
+          example: 'Kolam Budidaya 1',
         },
         {
-          name: 'notes',
+          name: 'catatan',
           type: 'string',
           required: false,
           description: 'Operational notes.',
@@ -1238,11 +1309,11 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         },
       ],
       example: {
-        harvestDate: '2026-12-05',
-        fishCount: 42,
-        weightKg: 21.0,
-        pondLocation: 'Kolam A1',
-        notes: 'Pembaruan timbangan',
+        tanggal_panen: '2026-12-05',
+        jumlah_ekor: 42,
+        berat_kg: 21.0,
+        kolam: 'Kolam Budidaya 1',
+        catatan: 'Pembaruan timbangan',
       },
     },
     responses: [
@@ -1252,7 +1323,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            harvest: { id: '550e8400-e29b-41d4-a716-446655440020' },
+            panen: { id: '550e8400-e29b-41d4-a716-446655440020' },
             message: 'Catatan panen berhasil diperbarui.',
           },
         },
@@ -1293,7 +1364,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            deletedId: '550e8400-e29b-41d4-a716-446655440020',
+            id_terhapus: '550e8400-e29b-41d4-a716-446655440020',
             message: 'Catatan panen berhasil dihapus.',
           },
         },
@@ -1314,52 +1385,67 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/transactions',
     summary: 'List sales transactions',
     description:
-      'Returns paginated sales transactions filtered by date range, pickupMethod, or status along with summary totals.',
+      'Returns paginated (or full via semua=true) sales transactions filtered by date range, metode_pengambilan, status, or sumber_data along with summary totals. Accepts Admin Bearer JWT or read-only DS_API_KEY.',
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
     queryParams: [
       {
-        name: 'dateFrom',
+        name: 'tanggal_mulai',
         type: 'string',
         required: false,
         description: 'Start date YYYY-MM-DD.',
         example: '2026-12-01',
       },
       {
-        name: 'dateTo',
+        name: 'tanggal_akhir',
         type: 'string',
         required: false,
         description: 'End date YYYY-MM-DD.',
         example: '2026-12-05',
       },
       {
-        name: 'pickupMethod',
+        name: 'metode_pengambilan',
         type: 'string',
         required: false,
-        description: 'pickup_at_store | cod | deliver',
-        example: 'pickup_at_store',
+        description: 'lokasi | cod | antar',
+        example: 'lokasi',
       },
       {
         name: 'status',
         type: 'string',
         required: false,
-        description: 'completed | voided',
-        example: 'completed',
+        description: 'selesai | dibatalkan',
+        example: 'selesai',
       },
       {
-        name: 'page',
+        name: 'sumber_data',
+        type: 'string',
+        required: false,
+        description: 'Filter by source label: sintetis | asli | sistem.',
+        example: 'sistem',
+      },
+      {
+        name: 'halaman',
         type: 'integer',
         required: false,
         description: 'Page number (default 1).',
         example: 1,
       },
       {
-        name: 'limit',
+        name: 'batas',
         type: 'integer',
         required: false,
-        description: 'Items per page (1-100, default 20).',
+        description: 'Items per page (1-1000, default 20).',
         example: 20,
+      },
+      {
+        name: 'semua',
+        type: 'boolean',
+        required: false,
+        description:
+          'When true, returns all matching rows up to 2,000 rows for DS/AI ingestion (use CSV export for larger datasets).',
+        example: false,
       },
     ],
     responses: [
@@ -1369,14 +1455,14 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            transactions: [],
-            summary: {
-              completedCount: 0,
-              voidedCount: 0,
-              totalRevenueIdr: 0,
-              totalWeightKg: 0,
+            transaksi: [],
+            ringkasan: {
+              jumlah_selesai: 0,
+              total_rp: 0,
+              total_berat_kg: 0,
+              total_ekor: 0,
             },
-            pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+            paginasi: { halaman: 1, batas: 20, total: 0, total_halaman: 1 },
           },
         },
       },
@@ -1390,7 +1476,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/transactions',
     summary: 'Record sale transaction & deduct stock',
     description:
-      'Creates a completed sale transaction and atomically deducts sellable stock via a sale inventory movement.',
+      'Creates a completed (selesai) sale transaction and atomically deducts sellable stock via a terjual inventory movement.',
     auth: 'admin',
     requiresCsrf: true,
     pathParams: [],
@@ -1399,49 +1485,49 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
       description: 'Off-site sale transaction details.',
       fields: [
         {
-          name: 'transactionDate',
+          name: 'tanggal_transaksi',
           type: 'string',
           required: true,
           description: 'YYYY-MM-DD (today or past in Asia/Jakarta).',
           example: '2026-12-05',
         },
         {
-          name: 'fishCount',
+          name: 'jumlah_ekor',
           type: 'integer',
           required: true,
           description: 'Fish sold (ekor).',
           example: 4,
         },
         {
-          name: 'weightKg',
+          name: 'berat_kg',
           type: 'number',
           required: true,
           description: 'Weight sold (kg).',
           example: 2.0,
         },
         {
-          name: 'pricePerKgIdr',
+          name: 'harga_per_kg_rp',
           type: 'integer',
           required: true,
           description: 'Agreed price per kg in IDR.',
-          example: 48000,
+          example: 47500,
         },
         {
-          name: 'pickupMethod',
+          name: 'metode_pengambilan',
           type: 'string',
           required: true,
-          description: 'pickup_at_store | cod | deliver',
-          example: 'pickup_at_store',
+          description: 'lokasi | cod | antar',
+          example: 'lokasi',
         },
         {
-          name: 'buyerName',
+          name: 'nama_pembeli',
           type: 'string',
           required: false,
           description: 'Optional buyer name (max 120 chars).',
           example: 'Budi Santoso',
         },
         {
-          name: 'notes',
+          name: 'catatan',
           type: 'string',
           required: false,
           description: 'Optional transaction notes.',
@@ -1449,13 +1535,13 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         },
       ],
       example: {
-        transactionDate: '2026-12-05',
-        fishCount: 4,
-        weightKg: 2.0,
-        pricePerKgIdr: 48000,
-        pickupMethod: 'pickup_at_store',
-        buyerName: 'Budi Santoso',
-        notes: 'Pembayaran tunai',
+        tanggal_transaksi: '2026-12-05',
+        jumlah_ekor: 4,
+        berat_kg: 2.0,
+        harga_per_kg_rp: 47500,
+        metode_pengambilan: 'lokasi',
+        nama_pembeli: 'Budi Santoso',
+        catatan: 'Pembayaran tunai',
       },
     },
     responses: [
@@ -1465,23 +1551,42 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            transaction: {
+            transaksi: {
               id: '550e8400-e29b-41d4-a716-446655440030',
-              status: 'completed',
-              totalPriceIdr: 96000,
+              id_transaksi: 'TRX0001',
+              waktu_dicatat: '2026-12-05T08:30:00+07:00',
+              status: 'selesai',
+              total_rp: 95000,
+              sumber_data: 'sistem',
             },
-            product: { availableWeightKg: 40.5, availableFishCount: 81 },
-            movement: { reason: 'sale', deltaWeightKg: -2.0 },
-            message: 'Transaksi penjualan berhasil dicatat.',
+            produk: { saldo_kg: 21.02, saldo_ekor: 82 },
+            mutasi: {
+              id_mutasi: 'MS0002',
+              jenis: 'terjual',
+              perubahan_kg: -2.0,
+              id_referensi: 'TRX0001',
+            },
+            message: 'Transaksi penjualan berhasil disimpan.',
           },
         },
       },
     ],
     errorCodes: [
       {
+        status: 400,
+        code: 'VALIDATION_ERROR',
+        description: 'Invalid transaction date, quantity, weight, or price.',
+      },
+      {
+        status: 404,
+        code: 'PRODUCT_NOT_FOUND',
+        description: 'Primary product row is missing (run db:seed:product).',
+      },
+      {
         status: 409,
-        code: 'INSUFFICIENT_STOCK',
-        description: 'Requested weight or fishCount exceeds sellable stock.',
+        code: 'INSUFFICIENT_INVENTORY',
+        description:
+          'Requested berat_kg or jumlah_ekor exceeds sellable stock.',
       },
     ],
   },
@@ -1492,7 +1597,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/transactions/:id/void',
     summary: 'Void transaction and restore stock',
     description:
-      'Marks a completed transaction as voided with a required reason and atomically restores stock via a void_reversal movement.',
+      'Marks a completed transaction as dibatalkan with a required reason and atomically restores stock via a batal_transaksi movement.',
     auth: 'admin',
     requiresCsrf: true,
     pathParams: [
@@ -1509,15 +1614,15 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
       description: 'Void reason payload.',
       fields: [
         {
-          name: 'voidReason',
+          name: 'alasan_pembatalan',
           type: 'string',
           required: true,
           description: 'Reason for voiding the transaction (1-500 chars).',
-          example: 'Pesanan dibatalkan pembeli',
+          example: 'Pembeli batal mengambil',
         },
       ],
       example: {
-        voidReason: 'Pesanan dibatalkan pembeli',
+        alasan_pembatalan: 'Pembeli batal mengambil',
       },
     },
     responses: [
@@ -1527,13 +1632,20 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            transaction: {
+            transaksi: {
               id: '550e8400-e29b-41d4-a716-446655440030',
-              status: 'voided',
+              id_transaksi: 'TRX0001',
+              status: 'dibatalkan',
+              waktu_dibatalkan: '2026-12-05T09:00:00+07:00',
             },
-            product: { availableWeightKg: 42.5, availableFishCount: 85 },
-            movement: { reason: 'void_reversal', deltaWeightKg: 2.0 },
-            message: 'Transaksi berhasil dibatalkan dan stok dikembalikan.',
+            produk: { saldo_kg: 23.02, saldo_ekor: 86 },
+            mutasi: {
+              id_mutasi: 'MS0003',
+              jenis: 'batal_transaksi',
+              perubahan_kg: 2.0,
+              id_referensi: 'TRX0001',
+            },
+            message: 'Transaksi berhasil dibatalkan dan stok dipulihkan.',
           },
         },
       },
@@ -1557,25 +1669,32 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     method: 'GET',
     path: '/admin/dashboard/summary',
     summary: 'Get KPI summary & auto-bucketed trends',
-    description:
-      'Returns aggregated revenue, completed sales volume, average ticket, harvest totals, and time-series buckets for up to 366 days.',
+    description: `Returns stock snapshot, completed sales volume & cash inflow breakdown, mortality loss, harvest vs restock totals, and time-series buckets for up to ${MAX_DASHBOARD_SPAN_DAYS} days (5 years). Accepts Admin Bearer JWT or read-only DS_API_KEY.`,
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
     queryParams: [
       {
-        name: 'dateFrom',
+        name: 'tanggal_mulai',
         type: 'string',
         required: false,
-        description: 'Start date YYYY-MM-DD (>= 2020-01-01, <= today WIB).',
+        description: `Start date YYYY-MM-DD (>= ${MIN_DASHBOARD_DATE}, <= today WIB).`,
         example: '2026-11-05',
       },
       {
-        name: 'dateTo',
+        name: 'tanggal_akhir',
         type: 'string',
         required: false,
-        description: 'End date YYYY-MM-DD (max 366-day span).',
+        description: `End date YYYY-MM-DD (max ${MAX_DASHBOARD_SPAN_DAYS}-day span).`,
         example: '2026-12-05',
+      },
+      {
+        name: 'sumber_data',
+        type: 'string',
+        required: false,
+        description:
+          'Filter aggregations by sumber_data (sintetis | asli | sistem).',
+        example: 'sistem',
       },
     ],
     responses: [
@@ -1585,18 +1704,47 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         contentType: 'application/json',
         example: {
           data: {
-            period: {
-              dateFrom: '2026-11-05',
-              dateTo: '2026-12-05',
-              granularity: 'day',
+            periode: {
+              tanggal_mulai: '2026-11-05',
+              tanggal_akhir: '2026-12-05',
+              granularitas_seri: 'minggu',
             },
-            kpis: {
-              totalRevenueIdr: 4800000,
-              completedTransactions: 24,
-              soldWeightKg: 100,
-              harvestedWeightKg: 120,
+            ringkasan_stok: {
+              saldo_kg: 23.02,
+              saldo_ekor: 86,
+              batas_stok_menipis_kg: 10,
+              stok_menipis: false,
+              harga_per_kg_rp: 47500,
             },
-            series: [],
+            penjualan: {
+              jumlah_selesai: 24,
+              total_rp: 4800000,
+              total_berat_kg: 100,
+              total_ekor: 390,
+              rata_harga_per_kg_rp: 48000,
+              rincian_metode_pengambilan: [
+                {
+                  metode_pengambilan: 'lokasi',
+                  jumlah: 10,
+                  persentase: 42,
+                  berat_kg: 40,
+                  total_rp: 1900000,
+                },
+              ],
+              seri_kas_masuk: [],
+            },
+            kematian: {
+              jumlah_kejadian: 1,
+              berat_kg: 1.5,
+              jumlah_ekor: 5,
+              estimasi_kerugian_rp: 71250,
+            },
+            panen_vs_stok_masuk: {
+              panen_berat_kg: 120,
+              panen_ekor: 420,
+              masuk_berat_kg: 90,
+              masuk_ekor: 310,
+            },
           },
         },
       },
@@ -1605,7 +1753,12 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
       {
         status: 400,
         code: 'VALIDATION_ERROR',
-        description: 'Span exceeds 366 days or date precedes 2020-01-01.',
+        description: `Span exceeds ${MAX_DASHBOARD_SPAN_DAYS} days (5 years) or date precedes ${MIN_DASHBOARD_DATE}.`,
+      },
+      {
+        status: 404,
+        code: 'PRODUCT_NOT_FOUND',
+        description: 'Primary product row is missing (run db:seed:product).',
       },
     ],
   },
@@ -1616,38 +1769,45 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/exports/transactions.csv',
     summary: 'Export transactions CSV',
     description:
-      'Streams filtered sales transactions as a formula-safe UTF-8 CSV file.',
+      'Streams filtered sales transactions as a formula-safe UTF-8 CSV file matching DS transaksi.csv columns. Accepts Admin Bearer JWT or read-only DS_API_KEY.',
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
     queryParams: [
       {
-        name: 'dateFrom',
+        name: 'tanggal_mulai',
         type: 'string',
         required: false,
         description: 'Start date YYYY-MM-DD.',
         example: '2026-12-01',
       },
       {
-        name: 'dateTo',
+        name: 'tanggal_akhir',
         type: 'string',
         required: false,
         description: 'End date YYYY-MM-DD.',
         example: '2026-12-05',
       },
       {
-        name: 'pickupMethod',
+        name: 'metode_pengambilan',
         type: 'string',
         required: false,
-        description: 'pickup_at_store | cod | deliver',
-        example: 'pickup_at_store',
+        description: 'lokasi | cod | antar',
+        example: 'lokasi',
       },
       {
         name: 'status',
         type: 'string',
         required: false,
-        description: 'completed | voided',
-        example: 'completed',
+        description: 'selesai | dibatalkan',
+        example: 'selesai',
+      },
+      {
+        name: 'sumber_data',
+        type: 'string',
+        required: false,
+        description: 'sintetis | asli | sistem',
+        example: 'sistem',
       },
     ],
     responses: [
@@ -1656,7 +1816,7 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         description: 'CSV attachment stream.',
         contentType: 'text/csv',
         example:
-          'id,transaction_date,status,pickup_method,fish_count,weight_kg,price_per_kg_idr,total_price_idr,buyer_name,notes',
+          'id_transaksi,tanggal_transaksi,waktu_dicatat,nama_pembeli,berat_kg,jumlah_ekor,harga_per_kg_rp,total_rp,metode_pengambilan,status,alasan_pembatalan,waktu_dibatalkan,catatan,sumber_data',
       },
     ],
     errorCodes: [],
@@ -1668,31 +1828,38 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/exports/harvests.csv',
     summary: 'Export pond harvests CSV',
     description:
-      'Streams filtered pond harvest operational notes as a formula-safe UTF-8 CSV file.',
+      'Streams filtered pond harvest operational notes as a formula-safe UTF-8 CSV file matching DS panen.csv columns. Accepts Admin Bearer JWT or read-only DS_API_KEY.',
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
     queryParams: [
       {
-        name: 'dateFrom',
+        name: 'tanggal_mulai',
         type: 'string',
         required: false,
         description: 'Start date YYYY-MM-DD.',
         example: '2026-12-01',
       },
       {
-        name: 'dateTo',
+        name: 'tanggal_akhir',
         type: 'string',
         required: false,
         description: 'End date YYYY-MM-DD.',
         example: '2026-12-05',
       },
       {
-        name: 'pondLocation',
+        name: 'kolam',
         type: 'string',
         required: false,
         description: 'Filter by pond location substring.',
-        example: 'Kolam A1',
+        example: 'Kolam Budidaya 1',
+      },
+      {
+        name: 'sumber_data',
+        type: 'string',
+        required: false,
+        description: 'sintetis | asli | sistem',
+        example: 'sistem',
       },
     ],
     responses: [
@@ -1700,7 +1867,8 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         status: 200,
         description: 'CSV attachment stream.',
         contentType: 'text/csv',
-        example: 'id,harvest_date,pond_location,fish_count,weight_kg,notes',
+        example:
+          'id_panen,tanggal_panen,kolam,jumlah_ekor,berat_kg,catatan,sumber_data',
       },
     ],
     errorCodes: [],
@@ -1712,31 +1880,38 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
     path: '/admin/exports/inventory-movements.csv',
     summary: 'Export inventory movements CSV',
     description:
-      'Streams filtered sellable inventory ledger entries as a formula-safe UTF-8 CSV file.',
+      'Streams filtered sellable inventory ledger entries as a formula-safe UTF-8 CSV file matching DS mutasi_stok.csv columns. Accepts Admin Bearer JWT or read-only DS_API_KEY.',
     auth: 'admin',
     requiresCsrf: false,
     pathParams: [],
     queryParams: [
       {
-        name: 'reason',
+        name: 'jenis',
         type: 'string',
         required: false,
-        description: 'restock | mortality | correction | sale | void_reversal',
-        example: 'restock',
+        description: 'masuk | kematian | koreksi | terjual | batal_transaksi',
+        example: 'masuk',
       },
       {
-        name: 'dateFrom',
+        name: 'tanggal_mulai',
         type: 'string',
         required: false,
         description: 'Start date YYYY-MM-DD.',
         example: '2026-12-01',
       },
       {
-        name: 'dateTo',
+        name: 'tanggal_akhir',
         type: 'string',
         required: false,
         description: 'End date YYYY-MM-DD.',
         example: '2026-12-05',
+      },
+      {
+        name: 'sumber_data',
+        type: 'string',
+        required: false,
+        description: 'sintetis | asli | sistem',
+        example: 'sistem',
       },
     ],
     responses: [
@@ -1744,7 +1919,8 @@ export const API_ENDPOINTS: ApiEndpointDoc[] = [
         status: 200,
         description: 'CSV attachment stream.',
         contentType: 'text/csv',
-        example: 'id,created_at,reason,delta_weight_kg,delta_fish_count,notes',
+        example:
+          'id_mutasi,waktu,jenis,perubahan_kg,perubahan_ekor,saldo_kg,saldo_ekor,id_referensi,keterangan,admin,sumber_data',
       },
     ],
     errorCodes: [],
@@ -1814,6 +1990,18 @@ function createOpenApiSpec(serverUrl: string) {
         schema: toOpenApiParamType(param.type),
         example: param.example,
       })),
+      ...(endpoint.requiresCsrf
+        ? [
+            {
+              name: 'X-CSRF-Protection',
+              in: 'header',
+              required: true,
+              description: 'CSRF defense header required on mutating routes.',
+              schema: { type: 'string', enum: ['1'] },
+              example: '1',
+            },
+          ]
+        : []),
     ];
 
     const responses: Record<string, unknown> = {};
@@ -1853,7 +2041,12 @@ function createOpenApiSpec(serverUrl: string) {
     };
 
     if (endpoint.auth === 'admin') {
-      operation.security = [{ bearerAuth: [] }];
+      operation.security =
+        endpoint.method === 'GET'
+          ? [{ bearerAuth: [] }, { apiKeyAuth: [] }]
+          : [{ bearerAuth: [] }];
+    } else if (endpoint.auth === 'cookie') {
+      operation.security = [{ cookieAuth: [] }];
     }
 
     if (endpoint.requestBody) {
@@ -1894,7 +2087,7 @@ function createOpenApiSpec(serverUrl: string) {
       title: 'Usaha Gurame API',
       version: '1.0.0',
       description:
-        'Public storefront, authentication, and pond-side admin operations API for Usaha Gurame.',
+        'Public storefront, authentication, pond-side admin operations, and DS/AI read-only data API for Usaha Gurame.',
     },
     servers: [{ url: serverUrl }],
     components: {
@@ -1903,6 +2096,16 @@ function createOpenApiSpec(serverUrl: string) {
           type: 'http',
           scheme: 'bearer',
           bearerFormat: 'JWT',
+        },
+        apiKeyAuth: {
+          type: 'apiKey',
+          in: 'header',
+          name: 'X-API-Key',
+        },
+        cookieAuth: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: 'admin_refresh',
         },
       },
     },

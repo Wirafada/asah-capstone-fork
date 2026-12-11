@@ -39,7 +39,7 @@ beforeEach(async () => {
     'TRUNCATE harvests, inventory_movements, products, users CASCADE',
   );
   await seedAdmin(pool, {
-    ADMIN_NAME: 'Fathir',
+    ADMIN_NAME: 'Pemilik',
     ADMIN_EMAIL: 'admin@example.test',
     ADMIN_PASSWORD: 'correct horse battery staple',
   });
@@ -64,7 +64,7 @@ describe('PostgreSQL harvest integration', () => {
     await migrate(pool, 'down', schema);
     await migrate(pool, 'up', schema);
     await seedAdmin(pool, {
-      ADMIN_NAME: 'Fathir',
+      ADMIN_NAME: 'Pemilik',
       ADMIN_EMAIL: 'admin@example.test',
       ADMIN_PASSWORD: 'correct horse battery staple',
     });
@@ -77,8 +77,8 @@ describe('PostgreSQL harvest integration', () => {
     await expect(
       pool.query(
         `INSERT INTO harvests
-         (id, harvest_date, fish_count, weight_kg, pond_location, notes, created_by, updated_by)
-         VALUES ($1, '2026-11-24', 0, 10.00, 'Kolam A1', '', $2, $2)`,
+         (id, tanggal_panen, jumlah_ekor, berat_kg, kolam, catatan, created_by, updated_by)
+         VALUES ($1, '2026-11-24', 0, 10.00, 'Kolam Budidaya 1', '', $2, $2)`,
         [randomUUID(), adminId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
@@ -86,8 +86,8 @@ describe('PostgreSQL harvest integration', () => {
     await expect(
       pool.query(
         `INSERT INTO harvests
-         (id, harvest_date, fish_count, weight_kg, pond_location, notes, created_by, updated_by)
-         VALUES ($1, '2026-11-24', 10, 0.00, 'Kolam A1', '', $2, $2)`,
+         (id, tanggal_panen, jumlah_ekor, berat_kg, kolam, catatan, created_by, updated_by)
+         VALUES ($1, '2026-11-24', 10, 0.00, 'Kolam Budidaya 1', '', $2, $2)`,
         [randomUUID(), adminId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
@@ -98,86 +98,92 @@ describe('PostgreSQL harvest integration', () => {
     const service = createHarvestService(pool);
 
     const beforeProduct = await productRepo.findPrimaryAdmin();
-    expect(beforeProduct?.availableWeightKg).toBe(0);
-    expect(beforeProduct?.availableFishCount).toBe(0);
+    expect(beforeProduct?.saldo_kg).toBe(0);
+    expect(beforeProduct?.saldo_ekor).toBe(0);
 
     const createdA = await service.createHarvest(adminId, {
-      harvestDate: '2026-11-24',
-      fishCount: 100,
-      weightKg: 36.5,
-      pondLocation: 'Kolam A1',
-      notes: '80 ekor siap jual; 20 dikembalikan',
+      tanggal_panen: '2026-11-24',
+      jumlah_ekor: 100,
+      berat_kg: 36.5,
+      kolam: 'Kolam Budidaya 1',
+      catatan: '80 ekor layak jual, 20 dikembalikan ke kolam budidaya',
     });
+    expect(createdA.panen.id_panen).toMatch(/^PN\d{3,}$/);
+    expect(createdA.panen.sumber_data).toBe('sistem');
+
     const createdB = await service.createHarvest(adminId, {
-      harvestDate: '2026-11-20',
-      fishCount: 90,
-      weightKg: 32.4,
-      pondLocation: 'Kolam B2',
-      notes: 'Sortir ukuran konsumsi',
+      tanggal_panen: '2026-11-20',
+      jumlah_ekor: 90,
+      berat_kg: 32.4,
+      kolam: 'Kolam Budidaya 2',
+      catatan: 'Sortir ukuran konsumsi',
     });
     await service.createHarvest(adminId, {
-      harvestDate: '2026-10-15',
-      fishCount: 50,
-      weightKg: 18.1,
-      pondLocation: 'Kolam 100%_Uji',
-      notes: '',
+      tanggal_panen: '2026-10-15',
+      jumlah_ekor: 50,
+      berat_kg: 18.1,
+      kolam: 'Kolam 100%_Uji',
+      catatan: '',
     });
 
     const novList = await service.listHarvests({
-      dateFrom: '2026-11-01',
-      dateTo: '2026-11-30',
-      page: 1,
-      limit: 20,
+      tanggal_mulai: '2026-11-01',
+      tanggal_akhir: '2026-11-30',
+      halaman: 1,
+      batas: 20,
+      semua: false,
     });
-    expect(novList.harvests).toHaveLength(2);
-    expect(novList.harvests[0]?.id).toBe(createdA.harvest.id);
-    expect(novList.summary).toEqual({
-      totalHarvestedWeightKg: 68.9,
-      totalHarvestedFishCount: 190,
+    expect(novList.panen).toHaveLength(2);
+    expect(novList.panen[0]?.id).toBe(createdA.panen.id);
+    expect(novList.ringkasan).toEqual({
+      total_berat_kg: 68.9,
+      total_ekor: 190,
     });
 
     const wildcardPond = await service.listHarvests({
-      pondLocation: '100%_Uji',
-      page: 1,
-      limit: 20,
+      kolam: '100%_Uji',
+      halaman: 1,
+      batas: 20,
+      semua: false,
     });
-    expect(wildcardPond.harvests).toHaveLength(1);
-    expect(wildcardPond.harvests[0]?.pondLocation).toBe('Kolam 100%_Uji');
+    expect(wildcardPond.panen).toHaveLength(1);
+    expect(wildcardPond.panen[0]?.kolam).toBe('Kolam 100%_Uji');
 
-    const updated = await service.updateHarvest(createdB.harvest.id, adminId, {
-      harvestDate: '2026-11-21',
-      fishCount: 92,
-      weightKg: 33.1,
-      pondLocation: 'Kolam B2',
-      notes: 'Koreksi hitung sortir',
+    const updated = await service.updateHarvest(createdB.panen.id, adminId, {
+      tanggal_panen: '2026-11-21',
+      jumlah_ekor: 92,
+      berat_kg: 33.1,
+      kolam: 'Kolam Budidaya 2',
+      catatan: 'Koreksi hitung sortir',
     });
-    expect(updated.harvest.fishCount).toBe(92);
-    expect(updated.harvest.weightKg).toBe(33.1);
-    expect(updated.harvest.updatedBy).toBe(adminId);
-    expect(updated.harvest.updatedByName).toBe('Fathir');
+    expect(updated.panen.jumlah_ekor).toBe(92);
+    expect(updated.panen.berat_kg).toBe(33.1);
+    expect(updated.panen.diperbarui_oleh).toBe(adminId);
+    expect(updated.panen.nama_pembaru).toBe('Pemilik');
 
     const clampedPage = await service.listHarvests({
-      page: 99,
-      limit: 20,
+      halaman: 99,
+      batas: 20,
+      semua: false,
     });
-    expect(clampedPage.pagination.page).toBe(1);
-    expect(clampedPage.harvests.length).toBeGreaterThan(0);
+    expect(clampedPage.paginasi.halaman).toBe(1);
+    expect(clampedPage.panen.length).toBeGreaterThan(0);
 
-    await service.deleteHarvest(createdA.harvest.id);
+    await service.deleteHarvest(createdA.panen.id);
 
     await expect(
-      service.updateHarvest(createdA.harvest.id, adminId, {
-        harvestDate: '2026-11-24',
-        fishCount: 10,
-        weightKg: 4,
-        pondLocation: '',
-        notes: '',
+      service.updateHarvest(createdA.panen.id, adminId, {
+        tanggal_panen: '2026-11-24',
+        jumlah_ekor: 10,
+        berat_kg: 4,
+        kolam: '',
+        catatan: '',
       }),
     ).rejects.toBeInstanceOf(HttpError);
 
     const afterProduct = await productRepo.findPrimaryAdmin();
-    expect(afterProduct?.availableWeightKg).toBe(0);
-    expect(afterProduct?.availableFishCount).toBe(0);
+    expect(afterProduct?.saldo_kg).toBe(0);
+    expect(afterProduct?.saldo_ekor).toBe(0);
 
     const movementCount = await pool.query<{ count: string }>(
       'SELECT COUNT(*)::text AS count FROM inventory_movements',

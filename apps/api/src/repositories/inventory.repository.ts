@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import { streamPgCursor } from '../db/pool.js';
+import type { SumberData } from '../validation/common.js';
 import type {
   InventoryReason,
   ListMovementsQuery,
@@ -12,89 +13,114 @@ import {
   type AdminProduct,
   type DbProductRow,
 } from './product.repository.js';
+import {
+  assertUnpaginatedLimit,
+  computePaginationBounds,
+  normalizeJakartaTimestamp,
+  parseSafeWhole,
+} from './repository-utils.js';
 
 export interface InventoryMovement {
   id: string;
-  productId: string;
-  transactionId: string | null;
-  reason: InventoryReason;
-  deltaWeightKg: number;
-  deltaFishCount: number;
-  balanceWeightKg: number;
-  balanceFishCount: number;
-  notes: string;
-  createdBy: string;
-  createdByName: string;
-  createdAt: string;
+  id_mutasi: string;
+  id_produk: string;
+  id_transaksi_ref: string | null;
+  waktu: string;
+  jenis: InventoryReason;
+  perubahan_kg: number;
+  perubahan_ekor: number;
+  saldo_kg: number;
+  saldo_ekor: number;
+  id_referensi: string | null;
+  keterangan: string;
+  dibuat_oleh: string;
+  admin: string;
+  sumber_data: SumberData;
 }
 
 export interface MovementPagination {
-  page: number;
-  limit: number;
+  halaman: number;
+  batas: number;
   total: number;
-  totalPages: number;
+  total_halaman: number;
 }
 
 interface DbMovementRow {
   id: string;
-  product_id: string;
-  transaction_id: string | null;
-  reason: InventoryReason;
-  delta_weight_kg: string | number;
-  delta_fish_count: number;
-  balance_weight_kg: string | number;
-  balance_fish_count: number;
-  notes: string;
-  created_by: string;
-  created_by_name: string;
-  created_at: Date;
+  id_mutasi: string;
+  id_produk: string;
+  id_transaksi_ref: string | null;
+  waktu: Date | string;
+  jenis: InventoryReason;
+  perubahan_kg: string | number;
+  perubahan_ekor: number;
+  saldo_kg: string | number;
+  saldo_ekor: number;
+  id_referensi: string | null;
+  keterangan: string;
+  dibuat_oleh: string;
+  admin: string;
+  sumber_data: SumberData;
+}
+
+interface DbMovementAggregateRow {
+  total: number;
 }
 
 function mapMovement(row: DbMovementRow): InventoryMovement {
   return {
     id: row.id,
-    productId: row.product_id,
-    transactionId: row.transaction_id,
-    reason: row.reason,
-    deltaWeightKg: parseNumericKg(row.delta_weight_kg),
-    deltaFishCount: row.delta_fish_count,
-    balanceWeightKg: parseNumericKg(row.balance_weight_kg),
-    balanceFishCount: row.balance_fish_count,
-    notes: row.notes,
-    createdBy: row.created_by,
-    createdByName: row.created_by_name,
-    createdAt: row.created_at.toISOString(),
+    id_mutasi: row.id_mutasi,
+    id_produk: row.id_produk,
+    id_transaksi_ref: row.id_transaksi_ref,
+    waktu: normalizeJakartaTimestamp(row.waktu),
+    jenis: row.jenis,
+    perubahan_kg: parseNumericKg(row.perubahan_kg),
+    perubahan_ekor: row.perubahan_ekor,
+    saldo_kg: parseNumericKg(row.saldo_kg),
+    saldo_ekor: row.saldo_ekor,
+    id_referensi: row.id_referensi,
+    keterangan: row.keterangan,
+    dibuat_oleh: row.dibuat_oleh,
+    admin: row.admin,
+    sumber_data: row.sumber_data,
   };
 }
 
 function buildMovementWhereClause(
   productId: string,
   query: {
-    reason?: InventoryReason;
-    dateFrom?: string;
-    dateTo?: string;
+    jenis?: InventoryReason;
+    tanggal_mulai?: string;
+    tanggal_akhir?: string;
+    sumber_data?: SumberData;
   },
 ): { whereClause: string; values: unknown[] } {
   const conditions: string[] = ['m.product_id = $1'];
   const values: unknown[] = [productId];
 
-  if (query.reason) {
-    values.push(query.reason);
-    conditions.push(`m.reason = $${values.length}`);
+  if (query.jenis) {
+    values.push(query.jenis);
+    conditions.push(`m.jenis = $${values.length}`);
   }
 
-  if (query.dateFrom) {
-    values.push(query.dateFrom);
+  if (query.tanggal_mulai) {
+    values.push(query.tanggal_mulai);
     conditions.push(
-      `m.created_at >= ($${values.length}::date AT TIME ZONE 'Asia/Jakarta')`,
+      `m.waktu >= ($${values.length}::date AT TIME ZONE 'Asia/Jakarta')`,
     );
   }
 
-  if (query.dateTo) {
-    values.push(query.dateTo);
+  if (query.tanggal_akhir) {
+    values.push(query.tanggal_akhir);
     conditions.push(
-      `m.created_at < (($${values.length}::date + 1) AT TIME ZONE 'Asia/Jakarta')`,
+      `m.waktu < (($${values.length}::date + 1) AT TIME ZONE 'Asia/Jakarta')`,
     );
+  }
+
+  if (query.sumber_data) {
+    values.push(query.sumber_data);
+    conditions.push(`m.sumber_data = $${values.length}`);
   }
 
   return {
@@ -116,11 +142,13 @@ export class InventoryRepository {
     notes: string;
     createdBy: string;
     transactionId?: string | null;
-  }): Promise<{ product: AdminProduct; movement: InventoryMovement }> {
+    idReferensi?: string | null;
+  }): Promise<{ produk: AdminProduct; mutasi: InventoryMovement }> {
     const productResult = await this.db.query<DbProductRow>(
       `UPDATE products
-       SET available_weight_kg = $2,
-           available_fish_count = $3,
+       SET saldo_kg = $2,
+           saldo_ekor = $3,
+           tanggal_update = (now() AT TIME ZONE 'Asia/Jakarta')::date,
            updated_at = now()
        WHERE id = $1
        RETURNING ${PRODUCT_ADMIN_COLUMNS}`,
@@ -137,33 +165,33 @@ export class InventoryRepository {
 
     const movementId = randomUUID();
     const movementResult = await this.db.query<DbMovementRow>(
-      `WITH inserted AS (
-         INSERT INTO inventory_movements (
-           id,
-           product_id,
-           transaction_id,
-           reason,
-           delta_weight_kg,
-           delta_fish_count,
-           balance_weight_kg,
-           balance_fish_count,
-           notes,
-           created_by
-         )
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING id, product_id, transaction_id, reason, delta_weight_kg,
-                   delta_fish_count, balance_weight_kg, balance_fish_count,
-                   notes, created_by, created_at
+      `INSERT INTO inventory_movements (
+         id,
+         product_id,
+         transaction_id,
+         id_referensi,
+         jenis,
+         perubahan_kg,
+         perubahan_ekor,
+         saldo_kg,
+         saldo_ekor,
+         keterangan,
+         created_by,
+         admin,
+         sumber_data
        )
-       SELECT i.id, i.product_id, i.transaction_id, i.reason, i.delta_weight_kg,
-              i.delta_fish_count, i.balance_weight_kg, i.balance_fish_count,
-              i.notes, i.created_by, u.name AS created_by_name, i.created_at
-       FROM inserted i
-       JOIN users u ON u.id = i.created_by`,
+       SELECT $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, u.id, u.name, 'sistem'
+       FROM users u
+       WHERE u.id = $11
+       RETURNING id, id_mutasi, product_id AS id_produk,
+                 transaction_id AS id_transaksi_ref, id_referensi, jenis,
+                 perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor,
+                 keterangan, created_by AS dibuat_oleh, admin, sumber_data, waktu`,
       [
         movementId,
         params.productId,
         params.transactionId ?? null,
+        params.idReferensi ?? null,
         params.reason,
         params.deltaWeightKg.toFixed(2),
         params.deltaFishCount,
@@ -180,28 +208,34 @@ export class InventoryRepository {
     }
 
     return {
-      product: mapAdminProduct(productRow),
-      movement: mapMovement(movementRow),
+      produk: mapAdminProduct(productRow),
+      mutasi: mapMovement(movementRow),
     };
   }
 
   async *streamForExport(
     productId: string,
     query: {
-      reason?: InventoryReason;
-      dateFrom?: string;
-      dateTo?: string;
+      jenis?: InventoryReason;
+      tanggal_mulai?: string;
+      tanggal_akhir?: string;
+      sumber_data?: SumberData;
     },
     batchSize = 500,
   ): AsyncGenerator<InventoryMovement[], void, void> {
     const { whereClause, values } = buildMovementWhereClause(productId, query);
-    const sql = `SELECT m.id, m.product_id, m.transaction_id, m.reason, m.delta_weight_kg,
-                        m.delta_fish_count, m.balance_weight_kg, m.balance_fish_count,
-                        m.notes, m.created_by, u.name AS created_by_name, m.created_at
+    const sql = `SELECT m.id, m.id_mutasi, m.product_id AS id_produk,
+                        m.transaction_id AS id_transaksi_ref, m.id_referensi,
+                        m.jenis, m.perubahan_kg, m.perubahan_ekor,
+                        m.saldo_kg, m.saldo_ekor, m.keterangan,
+                        m.created_by AS dibuat_oleh,
+                        COALESCE(NULLIF(m.admin, ''), u.name) AS admin,
+                        m.sumber_data,
+                        m.waktu
                  FROM inventory_movements m
                  JOIN users u ON u.id = m.created_by
                  WHERE ${whereClause}
-                 ORDER BY m.created_at DESC, m.id DESC`;
+                 ORDER BY m.waktu DESC, m.id DESC`;
     for await (const batch of streamPgCursor<DbMovementRow>(
       this.db,
       sql,
@@ -212,44 +246,94 @@ export class InventoryRepository {
     }
   }
 
+  async sumRestockedByReference(
+    productId: string,
+    idReferensi: string,
+  ): Promise<{ weightHundredths: number; fishCount: number }> {
+    const result = await this.db.query<{
+      weight_hundredths: string;
+      fish_count: string;
+    }>(
+      `SELECT COALESCE(ROUND(SUM(perubahan_kg) * 100), 0)::text AS weight_hundredths,
+              COALESCE(SUM(perubahan_ekor), 0)::text AS fish_count
+       FROM inventory_movements
+       WHERE product_id = $1
+         AND jenis = 'masuk'
+         AND id_referensi = $2`,
+      [productId, idReferensi],
+    );
+    const row = result.rows[0];
+    return {
+      weightHundredths: parseSafeWhole(row?.weight_hundredths ?? '0'),
+      fishCount: parseSafeWhole(row?.fish_count ?? '0'),
+    };
+  }
+
   async listByProduct(
     productId: string,
     query: ListMovementsQuery,
   ): Promise<{
-    movements: InventoryMovement[];
-    pagination: MovementPagination;
+    mutasi_stok: InventoryMovement[];
+    paginasi: MovementPagination;
   }> {
     const { whereClause, values } = buildMovementWhereClause(productId, query);
-    const countResult = await this.db.query<{ total: string }>(
-      `SELECT COUNT(*)::text AS total
+    const aggResult = await this.db.query<DbMovementAggregateRow>(
+      `SELECT COUNT(*)::integer AS total
        FROM inventory_movements m
        WHERE ${whereClause}`,
       values,
     );
-    const total = Number.parseInt(countResult.rows[0]?.total ?? '0', 10);
-    const totalPages = Math.max(1, Math.ceil(total / query.limit));
-    const offset = (query.page - 1) * query.limit;
 
-    const listValues = [...values, query.limit, offset];
+    const total = aggResult.rows[0]?.total ?? 0;
+    assertUnpaginatedLimit(query.semua, total);
+    const bounds = computePaginationBounds(total, query);
+
+    if (total === 0) {
+      return {
+        mutasi_stok: [],
+        paginasi: {
+          halaman: bounds.halamanEfektif,
+          batas: query.semua ? 1 : query.batas,
+          total: 0,
+          total_halaman: bounds.totalHalaman,
+        },
+      };
+    }
+
+    const limitParam = values.length + 1;
+    const offsetParam = values.length + 2;
     const rowsResult = await this.db.query<DbMovementRow>(
-      `SELECT m.id, m.product_id, m.transaction_id, m.reason, m.delta_weight_kg,
-              m.delta_fish_count, m.balance_weight_kg, m.balance_fish_count,
-              m.notes, m.created_by, u.name AS created_by_name, m.created_at
+      `SELECT m.id,
+              m.id_mutasi,
+              m.product_id AS id_produk,
+              m.transaction_id AS id_transaksi_ref,
+              m.id_referensi,
+              m.jenis,
+              m.perubahan_kg,
+              m.perubahan_ekor,
+              m.saldo_kg,
+              m.saldo_ekor,
+              m.keterangan,
+              m.created_by AS dibuat_oleh,
+              COALESCE(NULLIF(m.admin, ''), u.name) AS admin,
+              m.sumber_data,
+              to_char(m.waktu AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD"T"HH24:MI:SS"+07:00"') AS waktu
        FROM inventory_movements m
        JOIN users u ON u.id = m.created_by
        WHERE ${whereClause}
-       ORDER BY m.created_at DESC, m.id DESC
-       LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
-      listValues,
+       ORDER BY m.waktu DESC, m.id DESC
+       LIMIT $${limitParam} OFFSET $${offsetParam}`,
+      [...values, bounds.limit, bounds.offset],
     );
 
+    const mutasi_stok = rowsResult.rows.map(mapMovement);
     return {
-      movements: rowsResult.rows.map(mapMovement),
-      pagination: {
-        page: query.page,
-        limit: query.limit,
+      mutasi_stok,
+      paginasi: {
+        halaman: bounds.halamanEfektif,
+        batas: query.semua ? Math.max(mutasi_stok.length, 1) : query.batas,
         total,
-        totalPages,
+        total_halaman: bounds.totalHalaman,
       },
     };
   }

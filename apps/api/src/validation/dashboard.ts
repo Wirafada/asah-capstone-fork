@@ -1,12 +1,15 @@
 import Joi from 'joi';
 import {
   diffCalendarDaysInclusive,
+  getTodayJakartaYmd,
   MAX_DASHBOARD_SPAN_DAYS,
   MIN_DASHBOARD_DATE,
   parseCalendarDate,
   sharedValidationMessages,
+  SUMBER_DATA_VALUES,
   validateDateRange,
   validatePastOrTodayJakartaDate,
+  type SumberData,
 } from './common.js';
 import { MAX_POND_LOCATION_LENGTH } from './harvest.constants.js';
 import { INVENTORY_REASONS, type InventoryReason } from './inventory.js';
@@ -18,27 +21,31 @@ import {
 } from './transaction.js';
 
 export interface DashboardSummaryQuery {
-  dateFrom?: string;
-  dateTo?: string;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  sumber_data?: SumberData;
 }
 
 export interface ExportTransactionsQuery {
-  dateFrom?: string;
-  dateTo?: string;
-  pickupMethod?: PickupMethod;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  metode_pengambilan?: PickupMethod;
   status?: TransactionStatus;
+  sumber_data?: SumberData;
 }
 
 export interface ExportHarvestsQuery {
-  dateFrom?: string;
-  dateTo?: string;
-  pondLocation?: string;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  kolam?: string;
+  sumber_data?: SumberData;
 }
 
 export interface ExportMovementsQuery {
-  reason?: InventoryReason;
-  dateFrom?: string;
-  dateTo?: string;
+  jenis?: InventoryReason;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  sumber_data?: SumberData;
 }
 
 function parseDashboardDate(
@@ -56,16 +63,20 @@ function parseDashboardDate(
 }
 
 export const dashboardSummaryQuerySchema = Joi.object<DashboardSummaryQuery>({
-  dateFrom: Joi.string()
+  tanggal_mulai: Joi.string()
     .trim()
     .custom(parseDashboardDate)
     .optional()
     .label('Tanggal mulai'),
-  dateTo: Joi.string()
+  tanggal_akhir: Joi.string()
     .trim()
     .custom(parseDashboardDate)
     .optional()
     .label('Tanggal akhir'),
+  sumber_data: Joi.string()
+    .valid(...SUMBER_DATA_VALUES)
+    .optional()
+    .label('Sumber data'),
 })
   .unknown(false)
   .custom((value: DashboardSummaryQuery, helpers) => {
@@ -74,10 +85,11 @@ export const dashboardSummaryQuerySchema = Joi.object<DashboardSummaryQuery>({
       return rangeChecked;
     }
     if (
-      value.dateFrom &&
-      value.dateTo &&
-      diffCalendarDaysInclusive(value.dateFrom, value.dateTo) >
-        MAX_DASHBOARD_SPAN_DAYS
+      value.tanggal_mulai &&
+      diffCalendarDaysInclusive(
+        value.tanggal_mulai,
+        value.tanggal_akhir ?? getTodayJakartaYmd(),
+      ) > MAX_DASHBOARD_SPAN_DAYS
     ) {
       return helpers.error('date.maxSpan');
     }
@@ -87,17 +99,17 @@ export const dashboardSummaryQuerySchema = Joi.object<DashboardSummaryQuery>({
 
 export const exportTransactionsQuerySchema =
   Joi.object<ExportTransactionsQuery>({
-    dateFrom: Joi.string()
+    tanggal_mulai: Joi.string()
       .trim()
       .custom(parseCalendarDate)
       .optional()
       .label('Tanggal mulai'),
-    dateTo: Joi.string()
+    tanggal_akhir: Joi.string()
       .trim()
       .custom(parseCalendarDate)
       .optional()
       .label('Tanggal akhir'),
-    pickupMethod: Joi.string()
+    metode_pengambilan: Joi.string()
       .valid(...PICKUP_METHODS)
       .optional()
       .label('Metode pengambilan'),
@@ -105,48 +117,60 @@ export const exportTransactionsQuerySchema =
       .valid(...TRANSACTION_STATUSES)
       .optional()
       .label('Status transaksi'),
+    sumber_data: Joi.string()
+      .valid(...SUMBER_DATA_VALUES)
+      .optional()
+      .label('Sumber data'),
   })
     .unknown(false)
     .custom(validateDateRange)
     .messages(sharedValidationMessages);
 
 export const exportHarvestsQuerySchema = Joi.object<ExportHarvestsQuery>({
-  dateFrom: Joi.string()
+  tanggal_mulai: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal mulai'),
-  dateTo: Joi.string()
+  tanggal_akhir: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal akhir'),
-  pondLocation: Joi.string()
+  kolam: Joi.string()
     .trim()
     .allow('')
     .max(MAX_POND_LOCATION_LENGTH)
     .optional()
-    .label('Lokasi kolam'),
+    .label('Kolam'),
+  sumber_data: Joi.string()
+    .valid(...SUMBER_DATA_VALUES)
+    .optional()
+    .label('Sumber data'),
 })
   .unknown(false)
   .custom(validateDateRange)
   .messages(sharedValidationMessages);
 
 export const exportMovementsQuerySchema = Joi.object<ExportMovementsQuery>({
-  reason: Joi.string()
+  jenis: Joi.string()
     .valid(...INVENTORY_REASONS)
     .optional()
-    .label('Alasan mutasi'),
-  dateFrom: Joi.string()
+    .label('Jenis mutasi'),
+  tanggal_mulai: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal mulai'),
-  dateTo: Joi.string()
+  tanggal_akhir: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal akhir'),
+  sumber_data: Joi.string()
+    .valid(...SUMBER_DATA_VALUES)
+    .optional()
+    .label('Sumber data'),
 })
   .unknown(false)
   .custom(validateDateRange)

@@ -5,20 +5,22 @@ import {
   MAX_WEIGHT_KG,
   parseCalendarDate,
   sharedValidationMessages,
+  SUMBER_DATA_VALUES,
   validateDateRange,
   validateMaxTwoDecimals,
   validatePastOrTodayJakartaDate,
+  type SumberData,
 } from './common.js';
 import { MAX_POND_LOCATION_LENGTH } from './harvest.constants.js';
 
 export { getTodayJakartaYmd };
 
 export interface SaveHarvestInput {
-  harvestDate: string;
-  fishCount: number;
-  weightKg: number;
-  pondLocation: string;
-  notes: string;
+  tanggal_panen: string;
+  jumlah_ekor: number;
+  berat_kg: number;
+  kolam: string;
+  catatan: string;
 }
 
 export interface HarvestIdParams {
@@ -26,38 +28,40 @@ export interface HarvestIdParams {
 }
 
 export interface ListHarvestsQuery {
-  dateFrom?: string;
-  dateTo?: string;
-  pondLocation?: string;
-  page: number;
-  limit: number;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  kolam?: string;
+  sumber_data?: SumberData;
+  halaman: number;
+  batas: number;
+  semua: boolean;
 }
 
 export const harvestPayloadSchema = Joi.object<SaveHarvestInput>({
-  harvestDate: Joi.string()
+  tanggal_panen: Joi.string()
     .trim()
     .custom(validatePastOrTodayJakartaDate)
     .required()
     .label('Tanggal panen'),
-  fishCount: Joi.number()
+  jumlah_ekor: Joi.number()
     .integer()
     .min(1)
     .max(MAX_FISH_COUNT)
     .required()
     .label('Jumlah ikan (ekor)'),
-  weightKg: Joi.number()
+  berat_kg: Joi.number()
     .min(0.01)
     .max(MAX_WEIGHT_KG)
     .custom(validateMaxTwoDecimals)
     .required()
     .label('Total berat (kg)'),
-  pondLocation: Joi.string()
+  kolam: Joi.string()
     .trim()
     .allow('')
     .max(MAX_POND_LOCATION_LENGTH)
     .default('')
-    .label('Lokasi kolam'),
-  notes: Joi.string()
+    .label('Kolam'),
+  catatan: Joi.string()
     .trim()
     .allow('')
     .max(1000)
@@ -76,24 +80,39 @@ export const harvestIdParamsSchema = Joi.object<HarvestIdParams>({
   .messages(sharedValidationMessages);
 
 export const listHarvestsQuerySchema = Joi.object<ListHarvestsQuery>({
-  dateFrom: Joi.string()
+  tanggal_mulai: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal mulai'),
-  dateTo: Joi.string()
+  tanggal_akhir: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal akhir'),
-  pondLocation: Joi.string()
+  kolam: Joi.string()
     .trim()
     .allow('')
     .max(MAX_POND_LOCATION_LENGTH)
     .optional()
-    .label('Lokasi kolam'),
-  page: Joi.number().integer().min(1).max(100000).default(1).label('Halaman'),
-  limit: Joi.number().integer().min(1).max(100).default(20).label('Batas data'),
+    .label('Kolam'),
+  sumber_data: Joi.string()
+    .valid(...SUMBER_DATA_VALUES)
+    .optional()
+    .label('Sumber data'),
+  halaman: Joi.number()
+    .integer()
+    .min(1)
+    .max(100000)
+    .default(1)
+    .label('Halaman'),
+  batas: Joi.number()
+    .integer()
+    .min(1)
+    .max(1000)
+    .default(20)
+    .label('Batas data'),
+  semua: Joi.boolean().default(false).label('Semua data'),
 })
   .unknown(false)
   .custom(validateDateRange)

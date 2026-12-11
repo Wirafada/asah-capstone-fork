@@ -12,8 +12,8 @@ export function createInventoryController(service: InventoryService) {
     const result = await service.recordMovement(adminUserId, payload);
     res.status(201).json({
       data: {
-        product: result.product,
-        movement: result.movement,
+        produk: result.produk,
+        mutasi: result.mutasi,
         message: result.message,
       },
     });
@@ -24,8 +24,8 @@ export function createInventoryController(service: InventoryService) {
     const result = await service.listMovements(query);
     res.json({
       data: {
-        movements: result.movements,
-        pagination: result.pagination,
+        mutasi_stok: result.mutasi_stok,
+        paginasi: result.paginasi,
       },
     });
   };

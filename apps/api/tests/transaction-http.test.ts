@@ -21,56 +21,64 @@ const sampleTxId = '44444444-4444-4444-8444-444444444444';
 const sampleProduct: AdminProduct = {
   id: 'prod-1',
   slug: 'gurame-segar',
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame segar.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  lowStockThresholdKg: 10,
-  availableWeightKg: 23.8,
-  availableFishCount: 66,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
-  isActive: true,
-  updatedAt: '2026-11-24T03:30:00.000Z',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 47500,
+  rata_ikan_per_kg: 3.9,
+  minimal_pemesanan_kg: 1,
+  batas_stok_menipis_kg: 10,
+  saldo_kg: 23.8,
+  saldo_ekor: 66,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  aktif: true,
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sistem',
+  ref_sumber: '',
+  diperbarui_pada: '2026-11-24T10:30:00+07:00',
 };
 
 const sampleTransaction: TransactionRecord = {
   id: sampleTxId,
-  productId: 'prod-1',
-  transactionDate: '2026-11-24',
-  fishCount: 7,
-  weightKg: 3.1,
-  pricePerKgIdr: 45000,
-  cashInflowIdr: 139500,
-  pickupMethod: 'cod',
-  buyerName: 'Budi Santoso',
-  notes: 'Gurame dibersihkan; COD pukul 11.00',
-  status: 'completed',
-  voidReason: null,
-  voidedAt: null,
-  voidedBy: null,
-  voidedByName: null,
-  createdBy: 'admin-1',
-  createdByName: 'Fathir',
-  createdAt: '2026-11-24T03:30:00.000Z',
+  id_transaksi: 'TRX0001',
+  id_produk: 'prod-1',
+  tanggal_transaksi: '2026-11-24',
+  waktu_dicatat: '2026-11-24T10:30:00+07:00',
+  nama_pembeli: 'Budi Santoso',
+  berat_kg: 3.1,
+  jumlah_ekor: 7,
+  harga_per_kg_rp: 45000,
+  total_rp: 139500,
+  metode_pengambilan: 'cod',
+  status: 'selesai',
+  alasan_pembatalan: null,
+  waktu_dibatalkan: null,
+  catatan: 'Gurame dibersihkan; COD pukul 11.00',
+  sumber_data: 'sistem',
+  dibatalkan_oleh: null,
+  nama_pembatal: null,
+  dibuat_oleh: 'admin-1',
+  nama_pembuat: 'Pemilik',
 };
 
 const sampleMovement: InventoryMovement = {
   id: 'mov-1',
-  productId: 'prod-1',
-  transactionId: sampleTxId,
-  reason: 'sale',
-  deltaWeightKg: -3.1,
-  deltaFishCount: -7,
-  balanceWeightKg: 23.8,
-  balanceFishCount: 66,
-  notes: 'Penjualan • Budi Santoso',
-  createdBy: 'admin-1',
-  createdByName: 'Fathir',
-  createdAt: '2026-11-24T03:30:00.000Z',
+  id_mutasi: 'MS0002',
+  id_produk: 'prod-1',
+  id_transaksi_ref: sampleTxId,
+  waktu: '2026-11-24T10:30:00+07:00',
+  jenis: 'terjual',
+  perubahan_kg: -3.1,
+  perubahan_ekor: -7,
+  saldo_kg: 23.8,
+  saldo_ekor: 66,
+  id_referensi: 'TRX0001',
+  keterangan: 'Penjualan • Budi Santoso',
+  dibuat_oleh: 'admin-1',
+  admin: 'Pemilik',
+  sumber_data: 'sistem',
 };
 
 const authHeader = { Authorization: 'Bearer valid-token' };
@@ -80,13 +88,14 @@ function setup(
   authenticated = true,
   rateLimitConfig?: { windowMs: number; limit: number },
   role: 'admin' | 'customer' = 'admin',
+  dsApiKey?: string,
 ) {
   const authService: Pick<AuthService, 'authenticate'> = {
     authenticate: authenticated
       ? vi.fn().mockResolvedValue({
           user: {
             id: 'admin-1',
-            name: 'Fathir',
+            name: 'Pemilik',
             email: 'admin@example.test',
             role,
           },
@@ -102,43 +111,44 @@ function setup(
 
   const transactionService: TransactionService = {
     createTransaction: vi.fn().mockResolvedValue({
-      transaction: sampleTransaction,
-      product: sampleProduct,
-      movement: sampleMovement,
+      transaksi: sampleTransaction,
+      produk: sampleProduct,
+      mutasi: sampleMovement,
       message: 'Transaksi penjualan berhasil disimpan.',
     }),
     listTransactions: vi.fn().mockResolvedValue({
-      transactions: [sampleTransaction],
-      summary: {
-        completedCount: 1,
-        totalCashInflowIdr: 139500,
-        totalSoldWeightKg: 3.1,
-        totalSoldFishCount: 7,
+      transaksi: [sampleTransaction],
+      ringkasan: {
+        jumlah_selesai: 1,
+        total_rp: 139500,
+        total_berat_kg: 3.1,
+        total_ekor: 7,
       },
-      pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+      paginasi: { halaman: 1, batas: 20, total: 1, total_halaman: 1 },
     }),
     voidTransaction: vi.fn().mockResolvedValue({
-      transaction: {
+      transaksi: {
         ...sampleTransaction,
-        status: 'voided',
-        voidReason: 'Salah memasukkan berat transaksi',
-        voidedAt: '2026-11-24T04:00:00.000Z',
-        voidedBy: 'admin-1',
-        voidedByName: 'Fathir',
+        status: 'dibatalkan',
+        alasan_pembatalan: 'Salah memasukkan berat transaksi',
+        waktu_dibatalkan: '2026-11-24T11:00:00+07:00',
+        dibatalkan_oleh: 'admin-1',
+        nama_pembatal: 'Pemilik',
       },
-      product: {
+      produk: {
         ...sampleProduct,
-        availableWeightKg: 26.9,
-        availableFishCount: 73,
+        saldo_kg: 26.9,
+        saldo_ekor: 73,
       },
-      movement: {
+      mutasi: {
         ...sampleMovement,
         id: 'mov-2',
-        reason: 'void_reversal',
-        deltaWeightKg: 3.1,
-        deltaFishCount: 7,
-        balanceWeightKg: 26.9,
-        balanceFishCount: 73,
+        id_mutasi: 'MS0003',
+        jenis: 'batal_transaksi',
+        perubahan_kg: 3.1,
+        perubahan_ekor: 7,
+        saldo_kg: 26.9,
+        saldo_ekor: 73,
       },
       message: 'Transaksi berhasil dibatalkan dan stok dipulihkan.',
     }),
@@ -147,6 +157,7 @@ function setup(
   const middleware = createAdminAuthMiddleware(
     authService,
     environment.CLIENT_ORIGIN,
+    dsApiKey,
   );
   const transactionRouter = createTransactionHttp(
     transactionService,
@@ -180,11 +191,11 @@ describe('transaction HTTP contract', () => {
       .post('/api/v1/admin/transactions')
       .set(csrf)
       .send({
-        transactionDate: getTodayJakartaYmd(),
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
+        tanggal_transaksi: getTodayJakartaYmd(),
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
       })
       .expect(401);
 
@@ -194,22 +205,43 @@ describe('transaction HTTP contract', () => {
       .set(authHeader)
       .expect(403);
 
+    const dsKey = 'ds-transaction-key-123456';
+    const dsEnabled = setup(false, undefined, 'admin', dsKey).app;
+    await request(dsEnabled)
+      .get('/api/v1/admin/transactions?sumber_data=sistem')
+      .set('X-API-Key', dsKey)
+      .expect(200);
+    await request(dsEnabled)
+      .post('/api/v1/admin/transactions')
+      .set('X-API-Key', dsKey)
+      .send({
+        tanggal_transaksi: getTodayJakartaYmd(),
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
+      })
+      .expect(403)
+      .expect((res) => {
+        expect(res.body.error.code).toBe('READ_ONLY_API_KEY');
+      });
+
     const authed = setup(true).app;
     await request(authed)
       .post('/api/v1/admin/transactions')
       .set(authHeader)
       .send({
-        transactionDate: getTodayJakartaYmd(),
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
+        tanggal_transaksi: getTodayJakartaYmd(),
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
       })
       .expect(403);
     await request(authed)
       .post(`/api/v1/admin/transactions/${sampleTxId}/void`)
       .set(authHeader)
-      .send({ voidReason: 'Salah catat' })
+      .send({ alasan_pembatalan: 'Salah catat' })
       .expect(403);
   });
 
@@ -222,11 +254,11 @@ describe('transaction HTTP contract', () => {
       .set(authHeader)
       .set(csrf)
       .send({
-        transactionDate: tomorrow,
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
+        tanggal_transaksi: tomorrow,
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
       })
       .expect(400);
     expect(invalidDate.body.error.code).toBe('VALIDATION_ERROR');
@@ -236,55 +268,59 @@ describe('transaction HTTP contract', () => {
       .set(authHeader)
       .set(csrf)
       .send({
-        transactionDate: getTodayJakartaYmd(),
-        fishCount: 7,
-        weightKg: 3.125,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
+        tanggal_transaksi: getTodayJakartaYmd(),
+        jumlah_ekor: 7,
+        berat_kg: 3.125,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
       })
       .expect(400);
-    expect(invalidPrecision.body.error.details[0].path).toBe('body.weightKg');
+    expect(invalidPrecision.body.error.details[0].path).toBe('body.berat_kg');
 
     const invalidMethod = await request(app)
       .post('/api/v1/admin/transactions')
       .set(authHeader)
       .set(csrf)
       .send({
-        transactionDate: getTodayJakartaYmd(),
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'courier',
+        tanggal_transaksi: getTodayJakartaYmd(),
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'courier',
       })
       .expect(400);
-    expect(invalidMethod.body.error.details[0].path).toBe('body.pickupMethod');
+    expect(invalidMethod.body.error.details[0].path).toBe(
+      'body.metode_pengambilan',
+    );
 
     await request(app)
       .post('/api/v1/admin/transactions/not-a-uuid/void')
       .set(authHeader)
       .set(csrf)
-      .send({ voidReason: 'Salah catat' })
+      .send({ alasan_pembatalan: 'Salah catat' })
       .expect(400);
 
     const emptyVoidReason = await request(app)
       .post(`/api/v1/admin/transactions/${sampleTxId}/void`)
       .set(authHeader)
       .set(csrf)
-      .send({ voidReason: '   ' })
+      .send({ alasan_pembatalan: '   ' })
       .expect(400);
-    expect(emptyVoidReason.body.error.details[0].path).toBe('body.voidReason');
+    expect(emptyVoidReason.body.error.details[0].path).toBe(
+      'body.alasan_pembatalan',
+    );
 
     const unknownField = await request(app)
       .post('/api/v1/admin/transactions')
       .set(authHeader)
       .set(csrf)
       .send({
-        transactionDate: getTodayJakartaYmd(),
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
-        cashInflowIdr: 1,
+        tanggal_transaksi: getTodayJakartaYmd(),
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
+        total_rp: 1,
       })
       .expect(400);
     expect(unknownField.body.error.code).toBe('VALIDATION_ERROR');
@@ -302,27 +338,27 @@ describe('transaction HTTP contract', () => {
       .set(authHeader)
       .set(csrf)
       .send({
-        transactionDate: today,
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
-        buyerName: '  Budi Santoso  ',
-        notes: '  Gurame dibersihkan  ',
+        tanggal_transaksi: today,
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
+        nama_pembeli: '  Budi Santoso  ',
+        catatan: '  Gurame dibersihkan  ',
       })
       .expect(201);
 
-    expect(createRes.body.data.transaction.cashInflowIdr).toBe(139500);
+    expect(createRes.body.data.transaksi.total_rp).toBe(139500);
     expect(transactionService.createTransaction).toHaveBeenCalledWith(
       'admin-1',
       {
-        transactionDate: today,
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
-        buyerName: 'Budi Santoso',
-        notes: 'Gurame dibersihkan',
+        tanggal_transaksi: today,
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
+        nama_pembeli: 'Budi Santoso',
+        catatan: 'Gurame dibersihkan',
       },
     );
 
@@ -330,44 +366,45 @@ describe('transaction HTTP contract', () => {
       .get('/api/v1/admin/transactions')
       .set(authHeader)
       .query({
-        dateFrom: '2026-11-01',
-        dateTo: '2026-11-30',
-        pickupMethod: 'cod',
-        status: 'completed',
-        page: 1,
-        limit: 20,
+        tanggal_mulai: '2026-11-01',
+        tanggal_akhir: '2026-11-30',
+        metode_pengambilan: 'cod',
+        status: 'selesai',
+        halaman: 1,
+        batas: 20,
       })
       .expect(200);
 
-    expect(listRes.body.data.transactions).toHaveLength(1);
-    expect(listRes.body.data.summary.totalCashInflowIdr).toBe(139500);
+    expect(listRes.body.data.transaksi).toHaveLength(1);
+    expect(listRes.body.data.ringkasan.total_rp).toBe(139500);
     expect(transactionService.listTransactions).toHaveBeenCalledWith({
-      dateFrom: '2026-11-01',
-      dateTo: '2026-11-30',
-      pickupMethod: 'cod',
-      status: 'completed',
-      page: 1,
-      limit: 20,
+      tanggal_mulai: '2026-11-01',
+      tanggal_akhir: '2026-11-30',
+      metode_pengambilan: 'cod',
+      status: 'selesai',
+      halaman: 1,
+      batas: 20,
+      semua: false,
     });
 
     await request(app)
       .get('/api/v1/admin/transactions')
       .set(authHeader)
-      .query({ dateFrom: '2026-11-25', dateTo: '2026-11-01' })
+      .query({ tanggal_mulai: '2026-11-25', tanggal_akhir: '2026-11-01' })
       .expect(400);
 
     const voidRes = await request(app)
       .post(`/api/v1/admin/transactions/${sampleTxId}/void`)
       .set(authHeader)
       .set(csrf)
-      .send({ voidReason: '  Salah memasukkan berat transaksi  ' })
+      .send({ alasan_pembatalan: '  Salah memasukkan berat transaksi  ' })
       .expect(200);
 
-    expect(voidRes.body.data.transaction.status).toBe('voided');
+    expect(voidRes.body.data.transaksi.status).toBe('dibatalkan');
     expect(transactionService.voidTransaction).toHaveBeenCalledWith(
       sampleTxId,
       'admin-1',
-      { voidReason: 'Salah memasukkan berat transaksi' },
+      { alasan_pembatalan: 'Salah memasukkan berat transaksi' },
     );
   });
 
@@ -382,8 +419,8 @@ describe('transaction HTTP contract', () => {
         409,
         'INSUFFICIENT_INVENTORY',
         'Stok tidak mencukupi.',
-        [{ path: 'body.weightKg', message: 'Berat melebihi stok.' }],
-        { availableWeightKg: 26.9, availableFishCount: 73 },
+        [{ path: 'body.berat_kg', message: 'Berat melebihi stok.' }],
+        { saldo_kg: 26.9, saldo_ekor: 73 },
       ),
     );
 
@@ -392,18 +429,18 @@ describe('transaction HTTP contract', () => {
       .set(authHeader)
       .set(csrf)
       .send({
-        transactionDate: getTodayJakartaYmd(),
-        fishCount: 10,
-        weightKg: 30,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
+        tanggal_transaksi: getTodayJakartaYmd(),
+        jumlah_ekor: 10,
+        berat_kg: 30,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
       })
       .expect(409);
 
     expect(conflictRes.body.error.code).toBe('INSUFFICIENT_INVENTORY');
     expect(conflictRes.body.error.meta).toEqual({
-      availableWeightKg: 26.9,
-      availableFishCount: 73,
+      saldo_kg: 26.9,
+      saldo_ekor: 73,
     });
 
     vi.mocked(transactionService.voidTransaction).mockRejectedValueOnce(
@@ -414,7 +451,7 @@ describe('transaction HTTP contract', () => {
       .post(`/api/v1/admin/transactions/${sampleTxId}/void`)
       .set(authHeader)
       .set(csrf)
-      .send({ voidReason: 'Ulangi batal' })
+      .send({ alasan_pembatalan: 'Ulangi batal' })
       .expect(409);
     expect(voidConflict.body.error.code).toBe('ALREADY_VOIDED');
 
@@ -425,7 +462,7 @@ describe('transaction HTTP contract', () => {
       .post(`/api/v1/admin/transactions/${sampleTxId}/void`)
       .set(authHeader)
       .set(csrf)
-      .send({ voidReason: 'Tidak ada' })
+      .send({ alasan_pembatalan: 'Tidak ada' })
       .expect(404);
     expect(missingVoid.body.error.code).toBe('TRANSACTION_NOT_FOUND');
 

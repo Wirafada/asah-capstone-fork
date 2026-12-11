@@ -4,21 +4,21 @@ import type { UpdateProductInput } from '../validation/product.js';
 
 export function createProductController(service: ProductService) {
   const getPublic: RequestHandler = async (_req, res) => {
-    const product = await service.getPublicProduct();
-    res.json({ data: { product } });
+    const produk = await service.getPublicProduct();
+    res.json({ data: { produk } });
   };
 
   const getAdmin: RequestHandler = async (_req, res) => {
-    const product = await service.getAdminProduct();
-    res.json({ data: { product } });
+    const produk = await service.getAdminProduct();
+    res.json({ data: { produk } });
   };
 
   const updateAdmin: RequestHandler = async (_req, res) => {
     const payload = res.locals.validated.body as UpdateProductInput;
-    const product = await service.updateAdminProduct(payload);
+    const produk = await service.updateAdminProduct(payload);
     res.json({
       data: {
-        product,
+        produk,
         message: 'Pengaturan produk dan toko berhasil disimpan.',
       },
     });

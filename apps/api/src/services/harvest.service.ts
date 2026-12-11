@@ -12,18 +12,18 @@ import type {
 } from '../validation/harvest.js';
 
 export interface SaveHarvestResult {
-  harvest: HarvestRecord;
+  panen: HarvestRecord;
   message: string;
 }
 
 export interface ListHarvestsResult {
-  harvests: HarvestRecord[];
-  summary: HarvestSummary;
-  pagination: HarvestPagination;
+  panen: HarvestRecord[];
+  ringkasan: HarvestSummary;
+  paginasi: HarvestPagination;
 }
 
 export interface DeleteHarvestResult {
-  deletedId: string;
+  id_terhapus: string;
   message: string;
 }
 
@@ -45,9 +45,9 @@ export function createHarvestService(pool: Pool): HarvestService {
   return {
     async createHarvest(adminUserId, input) {
       const repo = new HarvestRepository(pool);
-      const harvest = await repo.create(adminUserId, input);
+      const panen = await repo.create(adminUserId, input);
       return {
-        harvest,
+        panen,
         message: 'Catatan panen berhasil disimpan.',
       };
     },
@@ -59,8 +59,8 @@ export function createHarvestService(pool: Pool): HarvestService {
 
     async updateHarvest(id, adminUserId, input) {
       const repo = new HarvestRepository(pool);
-      const harvest = await repo.updateById(id, adminUserId, input);
-      if (!harvest) {
+      const panen = await repo.updateById(id, adminUserId, input);
+      if (!panen) {
         throw new HttpError(
           404,
           'HARVEST_NOT_FOUND',
@@ -68,7 +68,7 @@ export function createHarvestService(pool: Pool): HarvestService {
         );
       }
       return {
-        harvest,
+        panen,
         message: 'Catatan panen berhasil diperbarui.',
       };
     },
@@ -84,7 +84,7 @@ export function createHarvestService(pool: Pool): HarvestService {
         );
       }
       return {
-        deletedId: id,
+        id_terhapus: id,
         message: 'Catatan panen berhasil dihapus.',
       };
     },

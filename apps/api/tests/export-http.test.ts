@@ -21,7 +21,11 @@ async function* toChunks(...parts: string[]) {
   }
 }
 
-function setup(authenticated = true, role: 'admin' | 'customer' = 'admin') {
+function setup(
+  authenticated = true,
+  role: 'admin' | 'customer' = 'admin',
+  dsApiKey?: string,
+) {
   const authService: Pick<AuthService, 'authenticate'> = {
     authenticate: authenticated
       ? vi.fn().mockResolvedValue({
@@ -45,29 +49,29 @@ function setup(authenticated = true, role: 'admin' | 'customer' = 'admin') {
     exportTransactionsCsv: vi.fn().mockImplementation(async () => ({
       filename: 'transaksi-2026-11-18-sd-2026-11-24.csv',
       chunks: toChunks(
-        `${UTF8_BOM}Tanggal Transaksi,Total Kas Masuk (Rp)\r\n`,
-        '2026-11-24,139500\r\n',
+        `${UTF8_BOM}id_transaksi,tanggal_transaksi,waktu_dicatat,nama_pembeli,berat_kg,jumlah_ekor,harga_per_kg_rp,total_rp,metode_pengambilan,status,alasan_pembatalan,waktu_dibatalkan,catatan,sumber_data\r\n`,
+        'TRX0001,2026-11-24,2026-11-24T10:30:00+07:00,Budi,3.10,7,45000,139500,cod,selesai,,,,sistem\r\n',
       ),
     })),
     exportHarvestsCsv: vi.fn().mockImplementation(async () => ({
       filename: 'panen-2026-11-24.csv',
       chunks: toChunks(
-        `${UTF8_BOM}Tanggal Panen,Berat (kg)\r\n`,
-        '2026-11-24,36.50\r\n',
+        `${UTF8_BOM}id_panen,tanggal_panen,kolam,jumlah_ekor,berat_kg,catatan,sumber_data\r\n`,
+        'PN001,2026-11-24,Kolam Budidaya 1,100,36.50,,sistem\r\n',
       ),
     })),
     exportInventoryMovementsCsv: vi.fn().mockImplementation(async () => ({
       filename: 'mutasi-stok-2026-11-24.csv',
       chunks: toChunks(
-        `${UTF8_BOM}Waktu (WIB),Perubahan Berat (kg)\r\n`,
-        '2026-11-24 10:30:00,-3.10\r\n',
+        `${UTF8_BOM}id_mutasi,waktu,jenis,perubahan_kg,perubahan_ekor,saldo_kg,saldo_ekor,id_referensi,keterangan,admin,sumber_data\r\n`,
+        'MS0001,2026-11-24T10:30:00+07:00,terjual,-3.10,-7,23.80,66,TRX0001,,Pemilik,sistem\r\n',
       ),
     })),
   };
 
   const router = createExportHttp(
     exportService,
-    createAdminAuthMiddleware(authService, environment.CLIENT_ORIGIN),
+    createAdminAuthMiddleware(authService, environment.CLIENT_ORIGIN, dsApiKey),
   );
   const app = createApp(
     environment,
@@ -113,7 +117,7 @@ describe('CSV Serialization & Formula Injection Protection', () => {
 });
 
 describe('CSV Exports HTTP API', () => {
-  it('requires authentication and admin role', async () => {
+  it('requires authentication and admin role, and supports DS_API_KEY', async () => {
     const unauth = setup(false);
     await request(unauth.app)
       .get('/api/v1/admin/exports/transactions.csv')
@@ -124,13 +128,21 @@ describe('CSV Exports HTTP API', () => {
       .get('/api/v1/admin/exports/harvests.csv')
       .set(authHeader)
       .expect(403);
+
+    const dsKey = 'ds-export-key-123456';
+    const dsEnabled = setup(false, 'admin', dsKey);
+    const dsRes = await request(dsEnabled.app)
+      .get('/api/v1/admin/exports/transactions.csv?sumber_data=sistem')
+      .set('X-API-Key', dsKey)
+      .expect(200);
+    expect(dsRes.text).toContain('sumber_data');
   });
 
   it('streams transactions.csv with headers and passes all filters', async () => {
     const { app, exportService } = setup();
     const res = await request(app)
       .get(
-        '/api/v1/admin/exports/transactions.csv?dateFrom=2026-11-18&dateTo=2026-11-24&pickupMethod=cod&status=completed',
+        '/api/v1/admin/exports/transactions.csv?tanggal_mulai=2026-11-18&tanggal_akhir=2026-11-24&metode_pengambilan=cod&status=selesai&sumber_data=sistem',
       )
       .set(authHeader)
       .expect(200);
@@ -142,12 +154,13 @@ describe('CSV Exports HTTP API', () => {
     expect(res.headers['x-content-type-options']).toBe('nosniff');
     expect(res.headers['cache-control']).toBe('no-store');
     expect(res.text.startsWith(UTF8_BOM)).toBe(true);
-    expect(res.text).toContain('2026-11-24,139500');
+    expect(res.text).toContain('TRX0001,2026-11-24');
     expect(exportService.exportTransactionsCsv).toHaveBeenCalledWith({
-      dateFrom: '2026-11-18',
-      dateTo: '2026-11-24',
-      pickupMethod: 'cod',
-      status: 'completed',
+      tanggal_mulai: '2026-11-18',
+      tanggal_akhir: '2026-11-24',
+      metode_pengambilan: 'cod',
+      status: 'selesai',
+      sumber_data: 'sistem',
     });
   });
 
@@ -155,28 +168,28 @@ describe('CSV Exports HTTP API', () => {
     const { app, exportService } = setup();
     await request(app)
       .get(
-        '/api/v1/admin/exports/harvests.csv?dateFrom=2026-11-01&dateTo=2026-11-24&pondLocation=Kolam%20A1',
+        '/api/v1/admin/exports/harvests.csv?tanggal_mulai=2026-11-01&tanggal_akhir=2026-11-24&kolam=Kolam%20Budidaya%201',
       )
       .set(authHeader)
       .expect(200);
 
     expect(exportService.exportHarvestsCsv).toHaveBeenCalledWith({
-      dateFrom: '2026-11-01',
-      dateTo: '2026-11-24',
-      pondLocation: 'Kolam A1',
+      tanggal_mulai: '2026-11-01',
+      tanggal_akhir: '2026-11-24',
+      kolam: 'Kolam Budidaya 1',
     });
 
     await request(app)
       .get(
-        '/api/v1/admin/exports/inventory-movements.csv?reason=mortality&dateFrom=2026-11-20&dateTo=2026-11-24',
+        '/api/v1/admin/exports/inventory-movements.csv?jenis=kematian&tanggal_mulai=2026-11-20&tanggal_akhir=2026-11-24',
       )
       .set(authHeader)
       .expect(200);
 
     expect(exportService.exportInventoryMovementsCsv).toHaveBeenCalledWith({
-      reason: 'mortality',
-      dateFrom: '2026-11-20',
-      dateTo: '2026-11-24',
+      jenis: 'kematian',
+      tanggal_mulai: '2026-11-20',
+      tanggal_akhir: '2026-11-24',
     });
   });
 
@@ -184,10 +197,37 @@ describe('CSV Exports HTTP API', () => {
     const { app } = setup();
     const res = await request(app)
       .get(
-        '/api/v1/admin/exports/transactions.csv?dateFrom=2026-11-25&dateTo=2026-11-24',
+        '/api/v1/admin/exports/transactions.csv?tanggal_mulai=2026-11-25&tanggal_akhir=2026-11-24',
       )
       .set(authHeader)
       .expect(400);
     expect(res.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns JSON 500 if initial chunk fails before headers are sent', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const { app, exportService } = setup();
+      vi.mocked(exportService.exportTransactionsCsv).mockResolvedValueOnce({
+        filename: 'transaksi-fail.csv',
+        chunks: {
+          [Symbol.asyncIterator]() {
+            return {
+              next() {
+                return Promise.reject(new Error('database cursor failed'));
+              },
+            };
+          },
+        },
+      });
+      const res = await request(app)
+        .get('/api/v1/admin/exports/transactions.csv')
+        .set(authHeader)
+        .expect(500);
+      expect(res.headers['content-type']).toMatch(/application\/json/);
+      expect(res.body.error.code).toBe('INTERNAL_ERROR');
+    } finally {
+      log.mockRestore();
+    }
   });
 });

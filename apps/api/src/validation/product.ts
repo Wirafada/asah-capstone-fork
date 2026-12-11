@@ -1,16 +1,17 @@
 import Joi from 'joi';
+import { MAX_PRICE_PER_KG_IDR, validateMaxTwoDecimals } from './common.js';
 
 export interface UpdateProductInput {
-  name: string;
-  description: string;
-  pricePerKgIdr: number;
-  avgFishPerKg: number;
-  minOrderKg: number;
-  lowStockThresholdKg: number;
-  imageUrl: string | null;
-  whatsappNumber: string;
-  storeAddress: string;
-  operatingHours: string;
+  nama_produk: string;
+  deskripsi: string;
+  harga_per_kg_rp: number;
+  rata_ikan_per_kg: number;
+  minimal_pemesanan_kg: number;
+  batas_stok_menipis_kg: number;
+  url_foto: string | null;
+  nomor_whatsapp: string;
+  alamat: string;
+  jam_operasional: string;
 }
 
 export function normalizeWhatsappNumber(raw: string): string | null {
@@ -35,6 +36,7 @@ const messages = {
   'number.min': '{{#label}} tidak boleh kurang dari {{#limit}}.',
   'number.max': '{{#label}} melebihi batas maksimum.',
   'number.unsafe': '{{#label}} melebihi batas aman.',
+  'number.precision': '{{#label}} maksimal 2 angka di belakang koma.',
   'object.unknown': 'Kolom {{#label}} tidak dikenali.',
   'object.base': 'Data permintaan tidak valid.',
   'whatsapp.invalid':
@@ -42,38 +44,43 @@ const messages = {
 };
 
 export const updateProductSchema = Joi.object<UpdateProductInput>({
-  name: Joi.string().trim().min(1).max(120).required().label('Nama produk'),
-  description: Joi.string()
+  nama_produk: Joi.string()
+    .trim()
+    .min(1)
+    .max(120)
+    .required()
+    .label('Nama produk'),
+  deskripsi: Joi.string()
     .trim()
     .allow('')
     .max(2000)
     .required()
     .label('Deskripsi produk'),
-  pricePerKgIdr: Joi.number()
+  harga_per_kg_rp: Joi.number()
     .integer()
     .positive()
-    .max(Number.MAX_SAFE_INTEGER)
+    .max(MAX_PRICE_PER_KG_IDR)
     .required()
     .label('Harga per kilogram'),
-  avgFishPerKg: Joi.number()
-    .precision(2)
+  rata_ikan_per_kg: Joi.number()
+    .custom(validateMaxTwoDecimals)
     .min(0.01)
     .max(999.99)
     .required()
     .label('Rata-rata ikan per kg'),
-  minOrderKg: Joi.number()
-    .precision(2)
+  minimal_pemesanan_kg: Joi.number()
+    .custom(validateMaxTwoDecimals)
     .min(0.01)
     .max(9999.99)
     .required()
     .label('Minimal pemesanan'),
-  lowStockThresholdKg: Joi.number()
+  batas_stok_menipis_kg: Joi.number()
     .min(0)
-    .precision(2)
+    .custom(validateMaxTwoDecimals)
     .max(99999999.99)
     .required()
     .label('Batas stok menipis'),
-  imageUrl: Joi.custom((value: unknown, helpers) => {
+  url_foto: Joi.custom((value: unknown, helpers) => {
     if (value === null) return null;
     if (typeof value !== 'string') return helpers.error('string.base');
     const trimmed = value.trim();
@@ -81,15 +88,17 @@ export const updateProductSchema = Joi.object<UpdateProductInput>({
     if (trimmed.length > 2048) {
       return helpers.error('string.max', { limit: 2048 });
     }
+    const allowedSchemes =
+      process.env.NODE_ENV === 'production' ? ['https'] : ['http', 'https'];
     const { error } = Joi.string()
-      .uri({ scheme: ['http', 'https'] })
+      .uri({ scheme: allowedSchemes })
       .validate(trimmed);
     return error ? helpers.error('string.uri') : trimmed;
   })
     .allow(null)
     .required()
     .label('URL foto produk'),
-  whatsappNumber: Joi.string()
+  nomor_whatsapp: Joi.string()
     .trim()
     .required()
     .custom((value: string, helpers) => {
@@ -97,13 +106,13 @@ export const updateProductSchema = Joi.object<UpdateProductInput>({
       return normalized ?? helpers.error('whatsapp.invalid');
     })
     .label('Nomor WhatsApp'),
-  storeAddress: Joi.string()
+  alamat: Joi.string()
     .trim()
     .allow('')
     .max(500)
     .required()
     .label('Alamat toko'),
-  operatingHours: Joi.string()
+  jam_operasional: Joi.string()
     .trim()
     .allow('')
     .max(200)

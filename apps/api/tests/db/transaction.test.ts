@@ -40,7 +40,7 @@ beforeEach(async () => {
     'TRUNCATE inventory_movements, transactions, products, users CASCADE',
   );
   await seedAdmin(pool, {
-    ADMIN_NAME: 'Fathir',
+    ADMIN_NAME: 'Pemilik',
     ADMIN_EMAIL: 'admin@example.test',
     ADMIN_PASSWORD: 'correct horse battery staple',
   });
@@ -62,32 +62,6 @@ afterAll(async () => {
 
 describe('PostgreSQL transaction integration', () => {
   it('supports migration down/up and enforces transactions & inventory_movements constraints', async () => {
-    // Pre-existing orphaned ledger rows do not block migration up/down while transactions is empty
-    await migrate(pool, 'down', schema);
-    await seedAdmin(pool, {
-      ADMIN_NAME: 'Fathir',
-      ADMIN_EMAIL: 'admin@example.test',
-      ADMIN_PASSWORD: 'correct horse battery staple',
-    });
-    const orphanAdmin = await pool.query<{ id: string }>(
-      'SELECT id FROM users LIMIT 1',
-    );
-    await seedProduct(pool);
-    const orphanProduct = await pool.query<{ id: string }>(
-      'SELECT id FROM products LIMIT 1',
-    );
-    await pool.query(
-      `INSERT INTO inventory_movements
-       (id, product_id, transaction_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-       VALUES ($1, $2, $3, 'sale', -1.00, -2, 0.00, 0, 'Pre-existing orphan', $4)`,
-      [
-        randomUUID(),
-        orphanProduct.rows[0]!.id,
-        randomUUID(),
-        orphanAdmin.rows[0]!.id,
-      ],
-    );
-    await migrate(pool, 'up', schema);
     await migrate(pool, 'down', schema);
     await migrate(pool, 'up', schema);
 
@@ -95,136 +69,154 @@ describe('PostgreSQL transaction integration', () => {
       'SELECT id FROM products LIMIT 1',
     );
     const productId = productRow.rows[0]!.id;
-    adminId = orphanAdmin.rows[0]!.id;
 
-    // Invalid voided row without void_reason / voided_at / voided_by
+    // Invalid dibatalkan row without alasan_pembatalan / waktu_dibatalkan / voided_by
     await expect(
       pool.query(
         `INSERT INTO transactions
-         (id, product_id, transaction_date, fish_count, weight_kg, price_per_kg_idr, cash_inflow_idr, pickup_method, status, created_by)
-         VALUES ($1, $2, '2026-11-24', 5, 2.00, 45000, 90000, 'cod', 'voided', $3)`,
+         (id, product_id, tanggal_transaksi, jumlah_ekor, berat_kg, harga_per_kg_rp, total_rp, metode_pengambilan, status, created_by)
+         VALUES ($1, $2, '2026-11-24', 5, 2.00, 45000, 90000, 'cod', 'dibatalkan', $3)`,
         [randomUUID(), productId, adminId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
-    // Invalid sale movement without transaction_id
+    // Invalid terjual movement without transaction_id
     await expect(
       pool.query(
         `INSERT INTO inventory_movements
-         (id, product_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-         VALUES ($1, $2, 'sale', -1.00, -2, 0.00, 0, '', $3)`,
+         (id, product_id, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+         VALUES ($1, $2, 'terjual', -1.00, -2, 0.00, 0, '', $3)`,
         [randomUUID(), productId, adminId],
       ),
     ).rejects.toMatchObject({ code: '23514' });
 
-    // Invalid sale movement referencing a non-existent transaction_id (NOT VALID still enforces new writes)
+    // Invalid terjual movement referencing a non-existent transaction_id
     await expect(
       pool.query(
         `INSERT INTO inventory_movements
-         (id, product_id, transaction_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-         VALUES ($1, $2, $3, 'sale', -2.00, -5, 0.00, 0, '', $4)`,
+         (id, product_id, transaction_id, id_referensi, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+         VALUES ($1, $2, $3, 'TRX9999', 'terjual', -2.00, -5, 0.00, 0, '', $4)`,
         [randomUUID(), productId, randomUUID(), adminId],
       ),
     ).rejects.toMatchObject({ code: '23503' });
 
-    // Enforces at most one movement per (transaction_id, reason)
+    // Enforces at most one movement per (transaction_id, jenis)
     const txId = randomUUID();
     await pool.query(
       `INSERT INTO transactions
-       (id, product_id, transaction_date, fish_count, weight_kg, price_per_kg_idr, cash_inflow_idr, pickup_method, status, created_by)
-       VALUES ($1, $2, '2026-11-24', 5, 2.00, 45000, 90000, 'cod', 'completed', $3)`,
+       (id, product_id, tanggal_transaksi, jumlah_ekor, berat_kg, harga_per_kg_rp, total_rp, metode_pengambilan, status, created_by)
+       VALUES ($1, $2, '2026-11-24', 5, 2.00, 45000, 90000, 'cod', 'selesai', $3)`,
       [txId, productId, adminId],
     );
+    await expect(
+      pool.query(
+        `INSERT INTO inventory_movements
+         (id, product_id, transaction_id, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+         VALUES ($1, $2, $3, 'terjual', -2.00, -5, 0.00, 0, '', $4)`,
+        [randomUUID(), productId, txId, adminId],
+      ),
+    ).rejects.toMatchObject({ code: '23514' });
+
     await pool.query(
       `INSERT INTO inventory_movements
-       (id, product_id, transaction_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-       VALUES ($1, $2, $3, 'sale', -2.00, -5, 0.00, 0, '', $4)`,
+       (id, product_id, transaction_id, id_referensi, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+       VALUES ($1, $2, $3, 'TRX0001', 'terjual', -2.00, -5, 0.00, 0, '', $4)`,
       [randomUUID(), productId, txId, adminId],
     );
     await expect(
       pool.query(
         `INSERT INTO inventory_movements
-         (id, product_id, transaction_id, reason, delta_weight_kg, delta_fish_count, balance_weight_kg, balance_fish_count, notes, created_by)
-         VALUES ($1, $2, $3, 'sale', -2.00, -5, 0.00, 0, '', $4)`,
+         (id, product_id, transaction_id, id_referensi, jenis, perubahan_kg, perubahan_ekor, saldo_kg, saldo_ekor, keterangan, created_by)
+         VALUES ($1, $2, $3, 'TRX0001', 'terjual', -2.00, -5, 0.00, 0, '', $4)`,
         [randomUUID(), productId, txId, adminId],
       ),
     ).rejects.toMatchObject({ code: '23505' });
 
-    // Rollback refuses to orphan existing transaction ledger rows
+    // Down/up of 009, 008, 007 & 006 succeeds cleanly while transactions exist, then 005 transactions down refuses
+    await migrate(pool, 'down', schema);
+    await migrate(pool, 'down', schema);
+    await migrate(pool, 'down', schema);
+    await migrate(pool, 'down', schema);
     await expect(migrate(pool, 'down', schema)).rejects.toThrow();
+    await migrate(pool, 'up', schema);
   });
 
-  it('creates a sale atomically, computes server cash_inflow_idr, and logs sale movement', async () => {
+  it('creates a sale atomically, computes server total_rp, and logs terjual movement with id_referensi', async () => {
     const inventoryService = createInventoryService(pool);
     const txService = createTransactionService(pool);
 
     await inventoryService.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 26.9,
-      fishCount: 73,
-      notes: 'Sortir awal',
+      jenis: 'masuk',
+      berat_kg: 26.9,
+      jumlah_ekor: 73,
+      keterangan: 'Sortir awal',
     });
 
     const result = await txService.createTransaction(adminId, {
-      transactionDate: '2026-11-24',
-      fishCount: 7,
-      weightKg: 3.1,
-      pricePerKgIdr: 45000,
-      pickupMethod: 'cod',
-      buyerName: 'Budi Santoso',
-      notes: 'Dibersihkan',
+      tanggal_transaksi: '2026-11-24',
+      jumlah_ekor: 7,
+      berat_kg: 3.1,
+      harga_per_kg_rp: 45000,
+      metode_pengambilan: 'cod',
+      nama_pembeli: 'Budi Santoso',
+      catatan: 'Dibersihkan',
     });
 
-    expect(result.transaction).toMatchObject({
-      fishCount: 7,
-      weightKg: 3.1,
-      pricePerKgIdr: 45000,
-      cashInflowIdr: 139500,
-      pickupMethod: 'cod',
-      buyerName: 'Budi Santoso',
-      status: 'completed',
+    expect(result.transaksi).toMatchObject({
+      jumlah_ekor: 7,
+      berat_kg: 3.1,
+      harga_per_kg_rp: 45000,
+      total_rp: 139500,
+      metode_pengambilan: 'cod',
+      nama_pembeli: 'Budi Santoso',
+      status: 'selesai',
+      sumber_data: 'sistem',
     });
-    expect(result.product).toMatchObject({
-      availableWeightKg: 23.8,
-      availableFishCount: 66,
+    expect(result.transaksi.id_transaksi).toMatch(/^TRX\d{4,}$/);
+    expect(result.transaksi.waktu_dicatat).toMatch(/\+07:00$/);
+    expect(result.produk).toMatchObject({
+      saldo_kg: 23.8,
+      saldo_ekor: 66,
     });
-    expect(result.movement).toMatchObject({
-      transactionId: result.transaction.id,
-      reason: 'sale',
-      deltaWeightKg: -3.1,
-      deltaFishCount: -7,
-      balanceWeightKg: 23.8,
-      balanceFishCount: 66,
+    expect(result.mutasi).toMatchObject({
+      id_transaksi_ref: result.transaksi.id,
+      id_referensi: result.transaksi.id_transaksi,
+      jenis: 'terjual',
+      perubahan_kg: -3.1,
+      perubahan_ekor: -7,
+      saldo_kg: 23.8,
+      saldo_ekor: 66,
+      admin: 'Pemilik',
+      sumber_data: 'sistem',
     });
 
     const roundingResult = await txService.createTransaction(adminId, {
-      transactionDate: '2026-11-24',
-      fishCount: 2,
-      weightKg: 1.01,
-      pricePerKgIdr: 333,
-      pickupMethod: 'pickup_at_store',
-      buyerName: '',
-      notes: '',
+      tanggal_transaksi: '2026-11-24',
+      jumlah_ekor: 2,
+      berat_kg: 1.01,
+      harga_per_kg_rp: 333,
+      metode_pengambilan: 'lokasi',
+      nama_pembeli: '',
+      catatan: '',
     });
-    expect(roundingResult.transaction.cashInflowIdr).toBe(336);
+    expect(roundingResult.transaksi.total_rp).toBe(336);
 
-    // BigInt precision check where weightHundredths * pricePerKgIdr > Number.MAX_SAFE_INTEGER
     await inventoryService.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 100000,
-      fishCount: 1000,
-      notes: 'Stok besar uji presisi',
+      jenis: 'masuk',
+      berat_kg: 100000,
+      jumlah_ekor: 1000,
+      keterangan: 'Stok besar uji presisi',
     });
     const bigResult = await txService.createTransaction(adminId, {
-      transactionDate: '2026-11-24',
-      fishCount: 100,
-      weightKg: 100000,
-      pricePerKgIdr: 900000001,
-      pickupMethod: 'cod',
-      buyerName: '',
-      notes: '',
+      tanggal_transaksi: '2026-11-24',
+      jumlah_ekor: 100,
+      berat_kg: 100000,
+      harga_per_kg_rp: 900000001,
+      metode_pengambilan: 'cod',
+      nama_pembeli: '',
+      catatan: '',
     });
-    expect(bigResult.transaction.cashInflowIdr).toBe(90000000100000);
+    expect(bigResult.transaksi.total_rp).toBe(90000000100000);
   });
 
   it('rolls back completely when weight or fish count exceeds stock', async () => {
@@ -232,37 +224,37 @@ describe('PostgreSQL transaction integration', () => {
     const txService = createTransactionService(pool);
 
     await inventoryService.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 5,
-      fishCount: 10,
-      notes: 'Stok terbatas',
+      jenis: 'masuk',
+      berat_kg: 5,
+      jumlah_ekor: 10,
+      keterangan: 'Stok terbatas',
     });
 
     await expect(
       txService.createTransaction(adminId, {
-        transactionDate: '2026-11-24',
-        fishCount: 5,
-        weightKg: 6,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
-        buyerName: 'Siti',
-        notes: '',
+        tanggal_transaksi: '2026-11-24',
+        jumlah_ekor: 5,
+        berat_kg: 6,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
+        nama_pembeli: 'Siti',
+        catatan: '',
       }),
     ).rejects.toMatchObject({
       status: 409,
       code: 'INSUFFICIENT_INVENTORY',
-      meta: { availableWeightKg: 5, availableFishCount: 10 },
+      meta: { saldo_kg: 5, saldo_ekor: 10 },
     });
 
     await expect(
       txService.createTransaction(adminId, {
-        transactionDate: '2026-11-24',
-        fishCount: 11,
-        weightKg: 4,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'deliver',
-        buyerName: 'Siti',
-        notes: '',
+        tanggal_transaksi: '2026-11-24',
+        jumlah_ekor: 11,
+        berat_kg: 4,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'antar',
+        nama_pembeli: 'Siti',
+        catatan: '',
       }),
     ).rejects.toMatchObject({
       status: 409,
@@ -271,8 +263,8 @@ describe('PostgreSQL transaction integration', () => {
 
     const product = await new ProductRepository(pool).findPrimaryAdmin();
     expect(product).toMatchObject({
-      availableWeightKg: 5,
-      availableFishCount: 10,
+      saldo_kg: 5,
+      saldo_ekor: 10,
     });
 
     const txCount = await pool.query<{ count: string }>(
@@ -281,7 +273,7 @@ describe('PostgreSQL transaction integration', () => {
     expect(txCount.rows[0]!.count).toBe('0');
 
     const movCount = await pool.query<{ count: string }>(
-      "SELECT COUNT(*)::text AS count FROM inventory_movements WHERE reason = 'sale'",
+      "SELECT COUNT(*)::text AS count FROM inventory_movements WHERE jenis = 'terjual'",
     );
     expect(movCount.rows[0]!.count).toBe('0');
   });
@@ -291,30 +283,30 @@ describe('PostgreSQL transaction integration', () => {
     const txService = createTransactionService(pool);
 
     await inventoryService.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 5,
-      fishCount: 10,
-      notes: 'Stok awal',
+      jenis: 'masuk',
+      berat_kg: 5,
+      jumlah_ekor: 10,
+      keterangan: 'Stok awal',
     });
 
     const outcomes = await Promise.allSettled([
       txService.createTransaction(adminId, {
-        transactionDate: '2026-11-24',
-        fishCount: 6,
-        weightKg: 3,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
-        buyerName: 'Pembeli A',
-        notes: '',
+        tanggal_transaksi: '2026-11-24',
+        jumlah_ekor: 6,
+        berat_kg: 3,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
+        nama_pembeli: 'Pembeli A',
+        catatan: '',
       }),
       txService.createTransaction(adminId, {
-        transactionDate: '2026-11-24',
-        fishCount: 6,
-        weightKg: 3,
-        pricePerKgIdr: 45000,
-        pickupMethod: 'cod',
-        buyerName: 'Pembeli B',
-        notes: '',
+        tanggal_transaksi: '2026-11-24',
+        jumlah_ekor: 6,
+        berat_kg: 3,
+        harga_per_kg_rp: 45000,
+        metode_pengambilan: 'cod',
+        nama_pembeli: 'Pembeli B',
+        catatan: '',
       }),
     ]);
 
@@ -331,8 +323,8 @@ describe('PostgreSQL transaction integration', () => {
 
     const product = await new ProductRepository(pool).findPrimaryAdmin();
     expect(product).toMatchObject({
-      availableWeightKg: 2,
-      availableFishCount: 4,
+      saldo_kg: 2,
+      saldo_ekor: 4,
     });
   });
 
@@ -341,38 +333,38 @@ describe('PostgreSQL transaction integration', () => {
     const txService = createTransactionService(pool);
 
     await inventoryService.recordMovement(adminId, {
-      reason: 'restock',
-      weightKg: 26.9,
-      fishCount: 73,
-      notes: 'Stok awal',
+      jenis: 'masuk',
+      berat_kg: 26.9,
+      jumlah_ekor: 73,
+      keterangan: 'Stok awal',
     });
 
     const tx1 = await txService.createTransaction(adminId, {
-      transactionDate: '2026-11-24',
-      fishCount: 7,
-      weightKg: 3.1,
-      pricePerKgIdr: 45000,
-      pickupMethod: 'cod',
-      buyerName: 'Budi Santoso',
-      notes: 'Dibersihkan',
+      tanggal_transaksi: '2026-11-24',
+      jumlah_ekor: 7,
+      berat_kg: 3.1,
+      harga_per_kg_rp: 45000,
+      metode_pengambilan: 'cod',
+      nama_pembeli: 'Budi Santoso',
+      catatan: 'Dibersihkan',
     });
 
     const tx2 = await txService.createTransaction(adminId, {
-      transactionDate: '2026-11-23',
-      fishCount: 13,
-      weightKg: 5.2,
-      pricePerKgIdr: 45000,
-      pickupMethod: 'deliver',
-      buyerName: 'Warung Sari',
-      notes: '',
+      tanggal_transaksi: '2026-11-23',
+      jumlah_ekor: 13,
+      berat_kg: 5.2,
+      harga_per_kg_rp: 45000,
+      metode_pengambilan: 'antar',
+      nama_pembeli: 'Warung Sari',
+      catatan: '',
     });
 
     const voidOutcomes = await Promise.allSettled([
-      txService.voidTransaction(tx1.transaction.id, adminId, {
-        voidReason: 'Salah timbang',
+      txService.voidTransaction(tx1.transaksi.id, adminId, {
+        alasan_pembatalan: 'Salah timbang',
       }),
-      txService.voidTransaction(tx1.transaction.id, adminId, {
-        voidReason: 'Klik ganda',
+      txService.voidTransaction(tx1.transaksi.id, adminId, {
+        alasan_pembatalan: 'Klik ganda',
       }),
     ]);
 
@@ -386,57 +378,61 @@ describe('PostgreSQL transaction integration', () => {
 
     const product = await new ProductRepository(pool).findPrimaryAdmin();
     expect(product).toMatchObject({
-      availableWeightKg: 21.7,
-      availableFishCount: 60,
+      saldo_kg: 21.7,
+      saldo_ekor: 60,
     });
 
     const allList = await txService.listTransactions({
-      page: 1,
-      limit: 20,
+      halaman: 1,
+      batas: 20,
+      semua: false,
     });
-    expect(allList.pagination.total).toBe(2);
-    expect(allList.summary).toEqual({
-      completedCount: 1,
-      totalCashInflowIdr: tx2.transaction.cashInflowIdr,
-      totalSoldWeightKg: 5.2,
-      totalSoldFishCount: 13,
+    expect(allList.paginasi.total).toBe(2);
+    expect(allList.ringkasan).toEqual({
+      jumlah_selesai: 1,
+      total_rp: tx2.transaksi.total_rp,
+      total_berat_kg: 5.2,
+      total_ekor: 13,
     });
 
     const deliverOnly = await txService.listTransactions({
-      pickupMethod: 'deliver',
-      status: 'completed',
-      page: 99,
-      limit: 20,
+      metode_pengambilan: 'antar',
+      status: 'selesai',
+      halaman: 99,
+      batas: 20,
+      semua: false,
     });
-    expect(deliverOnly.pagination.page).toBe(1);
-    expect(deliverOnly.transactions).toHaveLength(1);
-    expect(deliverOnly.transactions[0]!.id).toBe(tx2.transaction.id);
+    expect(deliverOnly.paginasi.halaman).toBe(1);
+    expect(deliverOnly.transaksi).toHaveLength(1);
+    expect(deliverOnly.transaksi[0]!.id).toBe(tx2.transaksi.id);
 
     const voidedOnly = await txService.listTransactions({
-      status: 'voided',
-      page: 1,
-      limit: 20,
+      status: 'dibatalkan',
+      halaman: 1,
+      batas: 20,
+      semua: false,
     });
-    expect(voidedOnly.transactions).toHaveLength(1);
-    expect(voidedOnly.summary).toEqual({
-      completedCount: 0,
-      totalCashInflowIdr: 0,
-      totalSoldWeightKg: 0,
-      totalSoldFishCount: 0,
+    expect(voidedOnly.transaksi).toHaveLength(1);
+    expect(voidedOnly.ringkasan).toEqual({
+      jumlah_selesai: 0,
+      total_rp: 0,
+      total_berat_kg: 0,
+      total_ekor: 0,
     });
 
     const nov23Only = await txService.listTransactions({
-      dateFrom: '2026-11-23',
-      dateTo: '2026-11-23',
-      page: 1,
-      limit: 20,
+      tanggal_mulai: '2026-11-23',
+      tanggal_akhir: '2026-11-23',
+      halaman: 1,
+      batas: 20,
+      semua: false,
     });
-    expect(nov23Only.transactions).toHaveLength(1);
-    expect(nov23Only.transactions[0]!.id).toBe(tx2.transaction.id);
+    expect(nov23Only.transaksi).toHaveLength(1);
+    expect(nov23Only.transaksi[0]!.id).toBe(tx2.transaksi.id);
 
     await expect(
       txService.voidTransaction(randomUUID(), adminId, {
-        voidReason: 'Tidak ada',
+        alasan_pembatalan: 'Tidak ada',
       }),
     ).rejects.toMatchObject({
       status: 404,

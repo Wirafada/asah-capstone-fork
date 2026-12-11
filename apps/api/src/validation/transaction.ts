@@ -1,30 +1,33 @@
 import Joi from 'joi';
 import {
   MAX_FISH_COUNT,
+  MAX_PRICE_PER_KG_IDR,
   MAX_WEIGHT_KG,
   parseCalendarDate,
   sharedValidationMessages,
+  SUMBER_DATA_VALUES,
   validateDateRange,
   validateMaxTwoDecimals,
   validatePastOrTodayJakartaDate,
+  type SumberData,
 } from './common.js';
 
-export const PICKUP_METHODS = ['pickup_at_store', 'cod', 'deliver'] as const;
+export { MAX_PRICE_PER_KG_IDR };
+
+export const PICKUP_METHODS = ['lokasi', 'cod', 'antar'] as const;
 export type PickupMethod = (typeof PICKUP_METHODS)[number];
 
-export const TRANSACTION_STATUSES = ['completed', 'voided'] as const;
+export const TRANSACTION_STATUSES = ['selesai', 'dibatalkan'] as const;
 export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
 
-export const MAX_PRICE_PER_KG_IDR = 1_000_000_000;
-
 export interface CreateTransactionInput {
-  transactionDate: string;
-  fishCount: number;
-  weightKg: number;
-  pricePerKgIdr: number;
-  pickupMethod: PickupMethod;
-  buyerName: string;
-  notes: string;
+  tanggal_transaksi: string;
+  jumlah_ekor: number;
+  berat_kg: number;
+  harga_per_kg_rp: number;
+  metode_pengambilan: PickupMethod;
+  nama_pembeli: string;
+  catatan: string;
 }
 
 export interface TransactionIdParams {
@@ -32,53 +35,55 @@ export interface TransactionIdParams {
 }
 
 export interface VoidTransactionInput {
-  voidReason: string;
+  alasan_pembatalan: string;
 }
 
 export interface ListTransactionsQuery {
-  dateFrom?: string;
-  dateTo?: string;
-  pickupMethod?: PickupMethod;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  metode_pengambilan?: PickupMethod;
   status?: TransactionStatus;
-  page: number;
-  limit: number;
+  sumber_data?: SumberData;
+  halaman: number;
+  batas: number;
+  semua: boolean;
 }
 
 export const createTransactionSchema = Joi.object<CreateTransactionInput>({
-  transactionDate: Joi.string()
+  tanggal_transaksi: Joi.string()
     .trim()
     .custom(validatePastOrTodayJakartaDate)
     .required()
     .label('Tanggal transaksi'),
-  fishCount: Joi.number()
+  jumlah_ekor: Joi.number()
     .integer()
     .min(1)
     .max(MAX_FISH_COUNT)
     .required()
     .label('Jumlah ikan terjual (ekor)'),
-  weightKg: Joi.number()
+  berat_kg: Joi.number()
     .min(0.01)
     .max(MAX_WEIGHT_KG)
     .custom(validateMaxTwoDecimals)
     .required()
     .label('Berat terjual (kg)'),
-  pricePerKgIdr: Joi.number()
+  harga_per_kg_rp: Joi.number()
     .integer()
     .min(1)
     .max(MAX_PRICE_PER_KG_IDR)
     .required()
     .label('Harga per kg (Rp)'),
-  pickupMethod: Joi.string()
+  metode_pengambilan: Joi.string()
     .valid(...PICKUP_METHODS)
     .required()
     .label('Metode pengambilan'),
-  buyerName: Joi.string()
+  nama_pembeli: Joi.string()
     .trim()
     .allow('')
     .max(120)
     .default('')
     .label('Nama pembeli'),
-  notes: Joi.string()
+  catatan: Joi.string()
     .trim()
     .allow('')
     .max(1000)
@@ -97,7 +102,7 @@ export const transactionIdParamsSchema = Joi.object<TransactionIdParams>({
   .messages(sharedValidationMessages);
 
 export const voidTransactionSchema = Joi.object<VoidTransactionInput>({
-  voidReason: Joi.string()
+  alasan_pembatalan: Joi.string()
     .trim()
     .min(1)
     .max(500)
@@ -109,17 +114,17 @@ export const voidTransactionSchema = Joi.object<VoidTransactionInput>({
   .messages(sharedValidationMessages);
 
 export const listTransactionsQuerySchema = Joi.object<ListTransactionsQuery>({
-  dateFrom: Joi.string()
+  tanggal_mulai: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal mulai'),
-  dateTo: Joi.string()
+  tanggal_akhir: Joi.string()
     .trim()
     .custom(parseCalendarDate)
     .optional()
     .label('Tanggal akhir'),
-  pickupMethod: Joi.string()
+  metode_pengambilan: Joi.string()
     .valid(...PICKUP_METHODS)
     .optional()
     .label('Metode pengambilan'),
@@ -127,8 +132,23 @@ export const listTransactionsQuerySchema = Joi.object<ListTransactionsQuery>({
     .valid(...TRANSACTION_STATUSES)
     .optional()
     .label('Status transaksi'),
-  page: Joi.number().integer().min(1).max(100000).default(1).label('Halaman'),
-  limit: Joi.number().integer().min(1).max(100).default(20).label('Batas data'),
+  sumber_data: Joi.string()
+    .valid(...SUMBER_DATA_VALUES)
+    .optional()
+    .label('Sumber data'),
+  halaman: Joi.number()
+    .integer()
+    .min(1)
+    .max(100000)
+    .default(1)
+    .label('Halaman'),
+  batas: Joi.number()
+    .integer()
+    .min(1)
+    .max(1000)
+    .default(20)
+    .label('Batas data'),
+  semua: Joi.boolean().default(false).label('Semua data'),
 })
   .unknown(false)
   .custom(validateDateRange)

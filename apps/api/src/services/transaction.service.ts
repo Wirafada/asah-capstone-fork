@@ -25,16 +25,16 @@ const MAX_WEIGHT_HUNDREDTHS = 9_999_999_999;
 const MAX_FISH_COUNT = 2_147_483_647;
 
 export interface SaveTransactionResult {
-  transaction: TransactionRecord;
-  product: AdminProduct;
-  movement: InventoryMovement;
+  transaksi: TransactionRecord;
+  produk: AdminProduct;
+  mutasi: InventoryMovement;
   message: string;
 }
 
 export interface ListTransactionsResult {
-  transactions: TransactionRecord[];
-  summary: TransactionSummary;
-  pagination: TransactionPagination;
+  transaksi: TransactionRecord[];
+  ringkasan: TransactionSummary;
+  paginasi: TransactionPagination;
 }
 
 export interface TransactionService {
@@ -63,7 +63,7 @@ function formatIndonesianKg(weightKg: number): string {
   });
 }
 
-function calculateCashInflowIdr(
+function calculateTotalRp(
   weightHundredths: number,
   pricePerKgIdr: number,
 ): number | null {
@@ -76,8 +76,8 @@ function calculateCashInflowIdr(
 }
 
 function buildSaleMovementNote(input: CreateTransactionInput): string {
-  const buyer = input.buyerName.trim();
-  const note = input.notes.trim();
+  const buyer = input.nama_pembeli.trim();
+  const note = input.catatan.trim();
   const parts = [buyer ? `Penjualan • ${buyer}` : 'Penjualan'];
   if (note) {
     parts.push(note);
@@ -88,12 +88,12 @@ function buildSaleMovementNote(input: CreateTransactionInput): string {
 export function createTransactionService(pool: Pool): TransactionService {
   return {
     async createTransaction(adminUserId, input) {
-      const saleWeightHundredths = toWeightHundredths(input.weightKg);
-      const cashInflowIdr = calculateCashInflowIdr(
+      const saleWeightHundredths = toWeightHundredths(input.berat_kg);
+      const totalRp = calculateTotalRp(
         saleWeightHundredths,
-        input.pricePerKgIdr,
+        input.harga_per_kg_rp,
       );
-      if (cashInflowIdr === null) {
+      if (totalRp === null) {
         throw new HttpError(
           400,
           'VALIDATION_ERROR',
@@ -112,36 +112,34 @@ export function createTransactionService(pool: Pool): TransactionService {
           );
         }
 
-        const currentWeightHundredths = toWeightHundredths(
-          product.availableWeightKg,
-        );
+        const currentWeightHundredths = toWeightHundredths(product.saldo_kg);
         const nextWeightHundredths =
           currentWeightHundredths - saleWeightHundredths;
-        const nextFishCount = product.availableFishCount - input.fishCount;
+        const nextFishCount = product.saldo_ekor - input.jumlah_ekor;
 
         if (nextWeightHundredths < 0 || nextFishCount < 0) {
           const details: ErrorDetail[] = [];
           if (nextWeightHundredths < 0) {
             details.push({
-              path: 'body.weightKg',
-              message: `Berat transaksi (${formatIndonesianKg(input.weightKg)} kg) melebihi stok siap jual (${formatIndonesianKg(product.availableWeightKg)} kg). Tambah atau koreksi stok terlebih dahulu.`,
+              path: 'body.berat_kg',
+              message: `Berat transaksi (${formatIndonesianKg(input.berat_kg)} kg) melebihi stok siap jual (${formatIndonesianKg(product.saldo_kg)} kg). Tambah atau koreksi stok terlebih dahulu.`,
             });
           }
           if (nextFishCount < 0) {
             details.push({
-              path: 'body.fishCount',
-              message: `Jumlah ikan (${input.fishCount} ekor) melebihi stok hidup (${product.availableFishCount} ekor).`,
+              path: 'body.jumlah_ekor',
+              message: `Jumlah ikan (${input.jumlah_ekor} ekor) melebihi stok hidup (${product.saldo_ekor} ekor).`,
             });
           }
 
           throw new HttpError(
             409,
             'INSUFFICIENT_INVENTORY',
-            `Stok tidak mencukupi. Sisa stok saat ini: ${formatIndonesianKg(product.availableWeightKg)} kg (${product.availableFishCount} ekor).`,
+            `Stok tidak mencukupi. Sisa stok saat ini: ${formatIndonesianKg(product.saldo_kg)} kg (${product.saldo_ekor} ekor).`,
             details,
             {
-              availableWeightKg: product.availableWeightKg,
-              availableFishCount: product.availableFishCount,
+              saldo_kg: product.saldo_kg,
+              saldo_ekor: product.saldo_ekor,
             },
           );
         }
@@ -150,7 +148,7 @@ export function createTransactionService(pool: Pool): TransactionService {
         const savedTx = await txRepo.create({
           productId: product.id,
           adminUserId,
-          cashInflowIdr,
+          totalRp,
           input,
         });
 
@@ -158,9 +156,10 @@ export function createTransactionService(pool: Pool): TransactionService {
         const savedStock = await inventoryRepo.insertMovementAndUpdateStock({
           productId: product.id,
           transactionId: savedTx.id,
-          reason: 'sale',
+          idReferensi: savedTx.id_transaksi,
+          reason: 'terjual',
           deltaWeightKg: -(saleWeightHundredths / 100),
-          deltaFishCount: -input.fishCount,
+          deltaFishCount: -input.jumlah_ekor,
           balanceWeightKg: nextWeightHundredths / 100,
           balanceFishCount: nextFishCount,
           notes: buildSaleMovementNote(input),
@@ -168,9 +167,9 @@ export function createTransactionService(pool: Pool): TransactionService {
         });
 
         return {
-          transaction: savedTx,
-          product: savedStock.product,
-          movement: savedStock.movement,
+          transaksi: savedTx,
+          produk: savedStock.produk,
+          mutasi: savedStock.mutasi,
           message: 'Transaksi penjualan berhasil disimpan.',
         };
       });
@@ -192,7 +191,7 @@ export function createTransactionService(pool: Pool): TransactionService {
             'Transaksi tidak ditemukan.',
           );
         }
-        if (existing.status === 'voided') {
+        if (existing.status === 'dibatalkan') {
           throw new HttpError(
             409,
             'ALREADY_VOIDED',
@@ -201,7 +200,7 @@ export function createTransactionService(pool: Pool): TransactionService {
         }
 
         const productRepo = new ProductRepository(client);
-        const product = await productRepo.findByIdForUpdate(existing.productId);
+        const product = await productRepo.findByIdForUpdate(existing.id_produk);
         if (!product) {
           throw new HttpError(
             404,
@@ -210,11 +209,10 @@ export function createTransactionService(pool: Pool): TransactionService {
           );
         }
 
-        const restoreWeightHundredths = toWeightHundredths(existing.weightKg);
+        const restoreWeightHundredths = toWeightHundredths(existing.berat_kg);
         const nextWeightHundredths =
-          toWeightHundredths(product.availableWeightKg) +
-          restoreWeightHundredths;
-        const nextFishCount = product.availableFishCount + existing.fishCount;
+          toWeightHundredths(product.saldo_kg) + restoreWeightHundredths;
+        const nextFishCount = product.saldo_ekor + existing.jumlah_ekor;
 
         if (
           nextWeightHundredths > MAX_WEIGHT_HUNDREDTHS ||
@@ -227,7 +225,7 @@ export function createTransactionService(pool: Pool): TransactionService {
           );
         }
 
-        const trimmedVoidReason = input.voidReason.trim();
+        const trimmedVoidReason = input.alasan_pembatalan.trim();
         if (!trimmedVoidReason) {
           throw new HttpError(
             400,
@@ -253,9 +251,10 @@ export function createTransactionService(pool: Pool): TransactionService {
         const savedStock = await inventoryRepo.insertMovementAndUpdateStock({
           productId: product.id,
           transactionId: existing.id,
-          reason: 'void_reversal',
+          idReferensi: voidedTx.id_transaksi,
+          reason: 'batal_transaksi',
           deltaWeightKg: restoreWeightHundredths / 100,
-          deltaFishCount: existing.fishCount,
+          deltaFishCount: existing.jumlah_ekor,
           balanceWeightKg: nextWeightHundredths / 100,
           balanceFishCount: nextFishCount,
           notes: trimmedVoidReason.slice(0, 500),
@@ -263,9 +262,9 @@ export function createTransactionService(pool: Pool): TransactionService {
         });
 
         return {
-          transaction: voidedTx,
-          product: savedStock.product,
-          movement: savedStock.movement,
+          transaksi: voidedTx,
+          produk: savedStock.produk,
+          mutasi: savedStock.mutasi,
           message: 'Transaksi berhasil dibatalkan dan stok dipulihkan.',
         };
       });

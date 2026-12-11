@@ -32,6 +32,7 @@ services:
     logging: *default-logging
     environment:
       NODE_OPTIONS: --max-old-space-size=256
+      WEB_SHELL_URL: ${WEB_SHELL_URL:-http://web:80/index.html}
     env_file:
       - .env
     depends_on:

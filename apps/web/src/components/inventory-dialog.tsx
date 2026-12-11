@@ -36,26 +36,26 @@ const DIALOG_COPY: Record<
     notesPlaceholder: string;
   }
 > = {
-  restock: {
+  masuk: {
     title: 'Tambah Stok Jual',
     description:
       'Masukkan ikan hasil sortir yang siap dijual ke stok penampungan.',
     submitLabel: 'Simpan Tambah Stok',
-    notesPlaceholder: 'Contoh: Sortir Kolam A1',
+    notesPlaceholder: 'Contoh: Hasil sortir panen Kolam Budidaya 1',
   },
-  mortality: {
+  kematian: {
     title: 'Catat Ikan Mati',
     description:
       'Catat pengurangan stok akibat ikan mati di kolam penampungan.',
     submitLabel: 'Simpan Catatan Kematian',
-    notesPlaceholder: 'Contoh: Kolam jual / kualitas air',
+    notesPlaceholder: 'Contoh: Ikan mati di kolam penjualan',
   },
-  correction: {
+  koreksi: {
     title: 'Koreksi Stok',
     description:
       'Sesuaikan berat atau jumlah ikan dengan kondisi aktual timbangan.',
     submitLabel: 'Simpan Koreksi Stok',
-    notesPlaceholder: 'Contoh: Susut bobot / selisih hitung',
+    notesPlaceholder: 'Contoh: Hitung ulang saat bersih kolam',
   },
 };
 
@@ -79,6 +79,7 @@ function InventoryDialogForm({
   mode,
   product,
   initialNotes,
+  initialReferenceId,
   harvestContext,
   onClose,
   onSuccess,
@@ -88,6 +89,7 @@ function InventoryDialogForm({
   mode: ManualMovementReason;
   product: AdminProduct;
   initialNotes?: string | undefined;
+  initialReferenceId?: string | undefined;
   harvestContext?: HarvestRestockContext | null | undefined;
   onClose: () => void;
   onSuccess: (result: RecordMovementResult) => void;
@@ -95,15 +97,18 @@ function InventoryDialogForm({
   onSubmittingChange: (submitting: boolean) => void;
 }) {
   const [weightInput, setWeightInput] = useState(
-    mode === 'correction' ? formatDecimalInput(product.availableWeightKg) : '',
+    mode === 'koreksi' ? formatDecimalInput(product.saldo_kg) : '',
   );
   const [fishInput, setFishInput] = useState(
-    mode === 'correction' ? String(product.availableFishCount) : '',
+    mode === 'koreksi' ? String(product.saldo_ekor) : '',
   );
   const [correctionMode, setCorrectionMode] =
     useState<CorrectionInputMode>('target');
+  const [referenceId, setReferenceId] = useState(
+    mode === 'masuk' ? (initialReferenceId ?? '').slice(0, 64) : '',
+  );
   const [notes, setNotes] = useState(
-    mode === 'restock' ? (initialNotes ?? '').slice(0, 500) : '',
+    mode === 'masuk' ? (initialNotes ?? '').slice(0, 500) : '',
   );
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
@@ -141,8 +146,8 @@ function InventoryDialogForm({
     setFieldErrors({});
     setFormError(null);
     if (nextMode === 'target') {
-      setWeightInput(formatDecimalInput(product.availableWeightKg));
-      setFishInput(String(product.availableFishCount));
+      setWeightInput(formatDecimalInput(product.saldo_kg));
+      setFishInput(String(product.saldo_ekor));
     } else {
       setWeightInput('0');
       setFishInput('0');
@@ -154,16 +159,17 @@ function InventoryDialogForm({
     if (!Number.isFinite(fishCount) || fishCount <= 0) {
       setFieldErrors((prev) => ({
         ...prev,
-        fishCount: 'Isi jumlah ikan mati terlebih dahulu untuk estimasi berat.',
+        jumlah_ekor:
+          'Isi jumlah ikan mati terlebih dahulu untuk estimasi berat.',
       }));
       return;
     }
     const estimatedKg = Math.max(
       0.01,
-      roundTwoDecimals(fishCount / product.avgFishPerKg),
+      roundTwoDecimals(fishCount / product.rata_ikan_per_kg),
     );
     setWeightInput(formatDecimalInput(estimatedKg));
-    clearFieldError('weightKg');
+    clearFieldError('berat_kg');
   }
 
   const preview = useMemo(() => {
@@ -173,16 +179,14 @@ function InventoryDialogForm({
     const parsedFish = parseSignedIntegerInput(fishInput);
     const hasWeight = Number.isFinite(weightHundredths);
     const hasFish = Number.isFinite(parsedFish);
-    const currentWeightHundredths = numberToHundredths(
-      product.availableWeightKg,
-    );
+    const currentWeightHundredths = numberToHundredths(product.saldo_kg);
 
-    if (mode === 'restock') {
+    if (mode === 'masuk') {
       if (!hasWeight || !hasFish || weightHundredths <= 0 || parsedFish <= 0) {
         return null;
       }
       const nextWeight = (currentWeightHundredths + weightHundredths) / 100;
-      const nextFish = product.availableFishCount + parsedFish;
+      const nextFish = product.saldo_ekor + parsedFish;
       return {
         deltaWeightKg: weightHundredths / 100,
         deltaFishCount: parsedFish,
@@ -192,12 +196,12 @@ function InventoryDialogForm({
       };
     }
 
-    if (mode === 'mortality') {
+    if (mode === 'kematian') {
       if (!hasWeight || !hasFish || weightHundredths <= 0 || parsedFish <= 0) {
         return null;
       }
       const nextWeight = (currentWeightHundredths - weightHundredths) / 100;
-      const nextFish = product.availableFishCount - parsedFish;
+      const nextFish = product.saldo_ekor - parsedFish;
       return {
         deltaWeightKg: -(weightHundredths / 100),
         deltaFishCount: -parsedFish,
@@ -211,7 +215,7 @@ function InventoryDialogForm({
     if (correctionMode === 'target') {
       if (weightHundredths < 0 || parsedFish < 0) return null;
       const deltaWeightHundredths = weightHundredths - currentWeightHundredths;
-      const deltaFish = parsedFish - product.availableFishCount;
+      const deltaFish = parsedFish - product.saldo_ekor;
       return {
         deltaWeightKg: deltaWeightHundredths / 100,
         deltaFishCount: deltaFish,
@@ -222,7 +226,7 @@ function InventoryDialogForm({
     }
 
     const nextWeight = (currentWeightHundredths + weightHundredths) / 100;
-    const nextFish = product.availableFishCount + parsedFish;
+    const nextFish = product.saldo_ekor + parsedFish;
     return {
       deltaWeightKg: weightHundredths / 100,
       deltaFishCount: parsedFish,
@@ -243,123 +247,134 @@ function InventoryDialogForm({
 
     const errors: Record<string, string> = {};
     const trimmedNotes = notes.trim();
-    if (mode === 'correction' && !trimmedNotes) {
-      errors.notes = 'Catatan koreksi wajib diisi.';
+    const trimmedReference = referenceId.trim();
+    if (mode === 'koreksi' && !trimmedNotes) {
+      errors.keterangan = 'Catatan koreksi wajib diisi.';
     } else if (trimmedNotes.length > 500) {
-      errors.notes = 'Catatan maksimal 500 karakter.';
+      errors.keterangan = 'Catatan maksimal 500 karakter.';
+    }
+    if (mode === 'masuk' && trimmedReference.length > 64) {
+      errors.id_referensi = 'ID referensi maksimal 64 karakter.';
     }
 
     let payload: RecordMovementPayload | null = null;
 
-    if (mode === 'restock' || mode === 'mortality') {
+    if (mode === 'masuk' || mode === 'kematian') {
       const fishCount = parseSignedIntegerInput(fishInput);
+      let weightKg = Number.NaN;
       if (hasMoreThanTwoDecimals(normalizedWeightInput)) {
-        errors.weightKg = 'Berat (kg) maksimal 2 angka di belakang koma.';
+        errors.berat_kg = 'Berat (kg) maksimal 2 angka di belakang koma.';
       } else {
         const weightHundredths = parseDecimalToHundredths(
           normalizedWeightInput,
         );
-        const weightKg = weightHundredths / 100;
+        weightKg = weightHundredths / 100;
         if (!Number.isFinite(weightKg) || weightHundredths < 1) {
-          errors.weightKg = 'Berat (kg) minimal 0,01 kg.';
+          errors.berat_kg = 'Berat (kg) minimal 0,01 kg.';
         } else if (weightHundredths > 9_999_999_999) {
-          errors.weightKg = 'Berat (kg) melebihi batas maksimum.';
+          errors.berat_kg = 'Berat (kg) melebihi batas maksimum.';
         }
+      }
 
-        if (!Number.isFinite(fishCount) || fishCount < 1) {
-          errors.fishCount = 'Jumlah ikan (ekor) minimal 1 ekor.';
-        } else if (fishCount > 2147483647) {
-          errors.fishCount = 'Jumlah ikan (ekor) melebihi batas maksimum.';
-        }
+      if (!Number.isFinite(fishCount) || fishCount < 1) {
+        errors.jumlah_ekor = 'Jumlah ikan (ekor) minimal 1 ekor.';
+      } else if (fishCount > 2147483647) {
+        errors.jumlah_ekor = 'Jumlah ikan (ekor) melebihi batas maksimum.';
+      }
 
-        if (Object.keys(errors).length === 0) {
-          payload = {
-            reason: mode,
-            weightKg,
-            fishCount,
-            notes: trimmedNotes,
-          };
-        }
+      if (Object.keys(errors).length === 0) {
+        payload =
+          mode === 'masuk'
+            ? {
+                jenis: 'masuk',
+                berat_kg: weightKg,
+                jumlah_ekor: fishCount,
+                id_referensi: trimmedReference || null,
+                keterangan: trimmedNotes,
+              }
+            : {
+                jenis: 'kematian',
+                berat_kg: weightKg,
+                jumlah_ekor: fishCount,
+                keterangan: trimmedNotes,
+              };
       }
     } else if (correctionMode === 'target') {
       const targetFish = parseSignedIntegerInput(fishInput);
+      let targetWeightHundredths = Number.NaN;
       if (hasMoreThanTwoDecimals(normalizedWeightInput)) {
-        errors.deltaWeightKg =
-          'Berat aktual maksimal 2 angka di belakang koma.';
+        errors.perubahan_kg = 'Berat aktual maksimal 2 angka di belakang koma.';
       } else {
-        const targetWeightHundredths = parseDecimalToHundredths(
+        targetWeightHundredths = parseDecimalToHundredths(
           normalizedWeightInput,
         );
         const targetWeight = targetWeightHundredths / 100;
         if (!Number.isFinite(targetWeight) || targetWeightHundredths < 0) {
-          errors.deltaWeightKg = 'Berat aktual tidak boleh kurang dari 0 kg.';
+          errors.perubahan_kg = 'Berat aktual tidak boleh kurang dari 0 kg.';
         } else if (targetWeightHundredths > 9_999_999_999) {
-          errors.deltaWeightKg = 'Berat aktual melebihi batas maksimum.';
+          errors.perubahan_kg = 'Berat aktual melebihi batas maksimum.';
         }
+      }
 
-        if (!Number.isFinite(targetFish) || targetFish < 0) {
-          errors.deltaFishCount =
-            'Jumlah ikan aktual tidak boleh kurang dari 0.';
-        } else if (targetFish > 2147483647) {
-          errors.deltaFishCount = 'Jumlah ikan aktual melebihi batas maksimum.';
-        }
+      if (!Number.isFinite(targetFish) || targetFish < 0) {
+        errors.perubahan_ekor = 'Jumlah ikan aktual tidak boleh kurang dari 0.';
+      } else if (targetFish > 2147483647) {
+        errors.perubahan_ekor = 'Jumlah ikan aktual melebihi batas maksimum.';
+      }
 
-        if (Object.keys(errors).length === 0) {
-          const deltaWeightKg =
-            (targetWeightHundredths -
-              numberToHundredths(product.availableWeightKg)) /
-            100;
-          const deltaFishCount = targetFish - product.availableFishCount;
-          if (deltaWeightKg === 0 && deltaFishCount === 0) {
-            errors.form =
-              'Nilai aktual sama dengan stok saat ini. Ubah salah satu nilai.';
-          } else {
-            payload = {
-              reason: 'correction',
-              deltaWeightKg,
-              deltaFishCount,
-              notes: trimmedNotes,
-            };
-          }
+      if (Object.keys(errors).length === 0) {
+        const deltaWeightKg =
+          (targetWeightHundredths - numberToHundredths(product.saldo_kg)) / 100;
+        const deltaFishCount = targetFish - product.saldo_ekor;
+        if (deltaWeightKg === 0 && deltaFishCount === 0) {
+          errors.form =
+            'Nilai aktual sama dengan stok saat ini. Ubah salah satu nilai.';
+        } else {
+          payload = {
+            jenis: 'koreksi',
+            perubahan_kg: deltaWeightKg,
+            perubahan_ekor: deltaFishCount,
+            keterangan: trimmedNotes,
+          };
         }
       }
     } else {
       const deltaFishCount = parseSignedIntegerInput(fishInput);
+      let deltaWeightHundredths = Number.NaN;
+      let deltaWeightKg = Number.NaN;
       if (hasMoreThanTwoDecimals(normalizedWeightInput)) {
-        errors.deltaWeightKg =
+        errors.perubahan_kg =
           'Perubahan berat maksimal 2 angka di belakang koma.';
       } else {
-        const deltaWeightHundredths = parseDecimalToHundredths(
-          normalizedWeightInput,
-        );
-        const deltaWeightKg = deltaWeightHundredths / 100;
+        deltaWeightHundredths = parseDecimalToHundredths(normalizedWeightInput);
+        deltaWeightKg = deltaWeightHundredths / 100;
         if (!Number.isFinite(deltaWeightKg)) {
-          errors.deltaWeightKg =
+          errors.perubahan_kg =
             'Masukkan perubahan berat yang valid (contoh: -0,30 atau 1,50).';
         } else if (Math.abs(deltaWeightHundredths) > 9_999_999_999) {
-          errors.deltaWeightKg = 'Perubahan berat melebihi batas maksimum.';
+          errors.perubahan_kg = 'Perubahan berat melebihi batas maksimum.';
         }
+      }
 
-        if (!Number.isFinite(deltaFishCount)) {
-          errors.deltaFishCount =
-            'Masukkan perubahan jumlah ikan bulat (contoh: 0, -2, atau 5).';
-        } else if (Math.abs(deltaFishCount) > 2147483647) {
-          errors.deltaFishCount =
-            'Perubahan jumlah ikan melebihi batas maksimum.';
-        }
+      if (!Number.isFinite(deltaFishCount)) {
+        errors.perubahan_ekor =
+          'Masukkan perubahan jumlah ikan bulat (contoh: 0, -2, atau 5).';
+      } else if (Math.abs(deltaFishCount) > 2147483647) {
+        errors.perubahan_ekor =
+          'Perubahan jumlah ikan melebihi batas maksimum.';
+      }
 
-        if (Object.keys(errors).length === 0) {
-          if (deltaWeightHundredths === 0 && deltaFishCount === 0) {
-            errors.form =
-              'Perubahan berat atau jumlah ikan tidak boleh keduanya 0.';
-          } else {
-            payload = {
-              reason: 'correction',
-              deltaWeightKg,
-              deltaFishCount,
-              notes: trimmedNotes,
-            };
-          }
+      if (Object.keys(errors).length === 0) {
+        if (deltaWeightHundredths === 0 && deltaFishCount === 0) {
+          errors.form =
+            'Perubahan berat atau jumlah ikan tidak boleh keduanya 0.';
+        } else {
+          payload = {
+            jenis: 'koreksi',
+            perubahan_kg: deltaWeightKg,
+            perubahan_ekor: deltaFishCount,
+            keterangan: trimmedNotes,
+          };
         }
       }
     }
@@ -401,8 +416,8 @@ function InventoryDialogForm({
   }
 
   const copy = DIALOG_COPY[mode];
-  const weightErrorKey = mode === 'correction' ? 'deltaWeightKg' : 'weightKg';
-  const fishErrorKey = mode === 'correction' ? 'deltaFishCount' : 'fishCount';
+  const weightErrorKey = mode === 'koreksi' ? 'perubahan_kg' : 'berat_kg';
+  const fishErrorKey = mode === 'koreksi' ? 'perubahan_ekor' : 'jumlah_ekor';
   const weightError = fieldErrors[weightErrorKey];
   const fishError = fieldErrors[fishErrorKey];
 
@@ -418,12 +433,11 @@ function InventoryDialogForm({
       <div className="rounded-[var(--radius-control)] border border-border bg-muted px-4 py-3 text-[13px]">
         <span className="text-muted-foreground">Stok saat ini: </span>
         <span className="font-mono font-medium text-foreground">
-          {formatKg(product.availableWeightKg)} kg •{' '}
-          {product.availableFishCount} ekor
+          {formatKg(product.saldo_kg)} kg • {product.saldo_ekor} ekor
         </span>
       </div>
 
-      {mode === 'correction' && (
+      {mode === 'koreksi' && (
         <div
           role="group"
           aria-label="Mode koreksi stok"
@@ -468,13 +482,13 @@ function InventoryDialogForm({
         </Alert>
       )}
 
-      {mode === 'mortality' ? (
+      {mode === 'kematian' ? (
         <>
           <div className="grid gap-2">
             <Label htmlFor="inventory-fish">Jumlah Ikan Mati</Label>
             <UnitInput
               id="inventory-fish"
-              name="fishCount"
+              name="jumlah_ekor"
               type="text"
               inputMode="numeric"
               autoFocus
@@ -503,7 +517,7 @@ function InventoryDialogForm({
             <Label htmlFor="inventory-weight">Berat Ikan Mati</Label>
             <UnitInput
               id="inventory-weight"
-              name="weightKg"
+              name="berat_kg"
               type="text"
               inputMode="decimal"
               placeholder="0,50"
@@ -532,7 +546,7 @@ function InventoryDialogForm({
             >
               <Calculator aria-hidden="true" />
               Estimasi dari acuan (~
-              {product.avgFishPerKg.toLocaleString('id-ID', {
+              {product.rata_ikan_per_kg.toLocaleString('id-ID', {
                 minimumFractionDigits: 1,
                 maximumFractionDigits: 2,
               })}{' '}
@@ -552,7 +566,7 @@ function InventoryDialogForm({
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="grid gap-2">
             <Label htmlFor="inventory-weight">
-              {mode === 'restock'
+              {mode === 'masuk'
                 ? 'Berat Masuk'
                 : correctionMode === 'target'
                   ? 'Berat Aktual Timbangan'
@@ -562,10 +576,14 @@ function InventoryDialogForm({
               id="inventory-weight"
               name={weightErrorKey}
               type="text"
-              inputMode="decimal"
+              inputMode={
+                mode === 'koreksi' && correctionMode === 'delta'
+                  ? 'text'
+                  : 'decimal'
+              }
               autoFocus
               placeholder={
-                mode === 'restock'
+                mode === 'masuk'
                   ? '30,00'
                   : correctionMode === 'target'
                     ? '26,90'
@@ -598,7 +616,7 @@ function InventoryDialogForm({
 
           <div className="grid gap-2">
             <Label htmlFor="inventory-fish">
-              {mode === 'restock'
+              {mode === 'masuk'
                 ? 'Jumlah Ikan'
                 : correctionMode === 'target'
                   ? 'Jumlah Ikan Aktual'
@@ -608,9 +626,9 @@ function InventoryDialogForm({
               id="inventory-fish"
               name={fishErrorKey}
               type="text"
-              inputMode={mode === 'correction' ? 'text' : 'numeric'}
+              inputMode={mode === 'koreksi' ? 'text' : 'numeric'}
               placeholder={
-                mode === 'restock'
+                mode === 'masuk'
                   ? '80'
                   : correctionMode === 'target'
                     ? '73'
@@ -638,13 +656,51 @@ function InventoryDialogForm({
         </div>
       )}
 
+      {mode === 'masuk' && (
+        <div className="grid gap-2">
+          <Label htmlFor="inventory-reference-id">
+            ID Referensi{' '}
+            <span className="font-normal text-muted-foreground">
+              (opsional)
+            </span>
+          </Label>
+          <Input
+            id="inventory-reference-id"
+            name="id_referensi"
+            maxLength={64}
+            placeholder="Contoh: PN001"
+            className="font-mono"
+            value={referenceId}
+            disabled={submitting}
+            aria-invalid={!!fieldErrors.id_referensi}
+            aria-describedby={
+              fieldErrors.id_referensi
+                ? 'inventory-reference-id-error'
+                : undefined
+            }
+            onChange={(e) => {
+              setReferenceId(e.target.value);
+              clearFieldError('id_referensi');
+            }}
+          />
+          {fieldErrors.id_referensi && (
+            <p
+              id="inventory-reference-id-error"
+              className="text-[13px] text-destructive"
+            >
+              {fieldErrors.id_referensi}
+            </p>
+          )}
+        </div>
+      )}
+
       <div className="grid gap-2">
         <Label htmlFor="inventory-notes">
-          {mode === 'correction' ? (
-            'Catatan / Alasan Koreksi'
+          {mode === 'koreksi' ? (
+            'Keterangan / Alasan Koreksi'
           ) : (
             <>
-              Catatan / Referensi{' '}
+              Keterangan{' '}
               <span className="font-normal text-muted-foreground">
                 (opsional)
               </span>
@@ -653,32 +709,32 @@ function InventoryDialogForm({
         </Label>
         <Input
           id="inventory-notes"
-          name="notes"
+          name="keterangan"
           maxLength={500}
-          required={mode === 'correction'}
+          required={mode === 'koreksi'}
           placeholder={copy.notesPlaceholder}
           value={notes}
           disabled={submitting}
-          aria-invalid={!!fieldErrors.notes}
+          aria-invalid={!!fieldErrors.keterangan}
           aria-describedby={
-            fieldErrors.notes ? 'inventory-notes-error' : undefined
+            fieldErrors.keterangan ? 'inventory-notes-error' : undefined
           }
           onChange={(e) => {
             setNotes(e.target.value);
-            clearFieldError('notes');
+            clearFieldError('keterangan');
           }}
         />
-        {fieldErrors.notes && (
+        {fieldErrors.keterangan && (
           <p
             id="inventory-notes-error"
             className="text-[13px] text-destructive"
           >
-            {fieldErrors.notes}
+            {fieldErrors.keterangan}
           </p>
         )}
       </div>
 
-      {mode === 'restock' && harvestContext && (
+      {mode === 'masuk' && harvestContext && (
         <Alert variant="info">
           <Info className="mt-0.5 size-[18px] shrink-0" aria-hidden="true" />
           <span>
@@ -745,6 +801,7 @@ export function InventoryDialog({
   sessionKey,
   product,
   initialNotes,
+  initialReferenceId,
   harvestContext,
   onClose,
   onSuccess,
@@ -755,13 +812,14 @@ export function InventoryDialog({
   sessionKey: number;
   product: AdminProduct | null;
   initialNotes?: string | undefined;
+  initialReferenceId?: string | undefined;
   harvestContext?: HarvestRestockContext | null | undefined;
   onClose: () => void;
   onSuccess: (result: RecordMovementResult) => void;
   onConflict?: (() => void) | undefined;
 }) {
   const [submitting, setSubmitting] = useState(false);
-  const activeMode = mode ?? 'restock';
+  const activeMode = mode ?? 'masuk';
   const copy = DIALOG_COPY[activeMode];
   const isOpen = open && !!mode && !!product;
 
@@ -775,10 +833,11 @@ export function InventoryDialog({
     >
       {isOpen && (
         <InventoryDialogForm
-          key={`${mode}-${sessionKey}-${initialNotes ?? ''}-${harvestContext?.weightKg ?? ''}-${harvestContext?.fishCount ?? ''}`}
+          key={`${mode}-${sessionKey}-${initialReferenceId ?? ''}-${initialNotes ?? ''}-${harvestContext?.weightKg ?? ''}-${harvestContext?.fishCount ?? ''}`}
           mode={mode}
           product={product}
           initialNotes={initialNotes}
+          initialReferenceId={initialReferenceId}
           harvestContext={harvestContext}
           onClose={onClose}
           onSuccess={onSuccess}

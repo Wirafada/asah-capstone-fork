@@ -71,7 +71,11 @@ export function DeveloperSidebar({
 
   return (
     <div className="flex min-w-0 flex-col gap-5">
-      <search className="relative min-w-0">
+      <div
+        role="search"
+        aria-label="Filter guides and endpoints"
+        className="relative min-w-0"
+      >
         <Search
           className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
           aria-hidden="true"
@@ -84,7 +88,7 @@ export function DeveloperSidebar({
           onChange={(event) => onSearchChange(event.target.value)}
           className="min-h-10 pl-9 text-sm"
         />
-      </search>
+      </div>
 
       <nav
         aria-label="Developer documentation"

@@ -2,8 +2,8 @@ import { createContext, useContext } from 'react';
 import type { AdminProduct } from '@/api/product';
 
 export interface DashboardPeriodFilter {
-  dateFrom: string;
-  dateTo: string;
+  tanggal_mulai: string;
+  tanggal_akhir: string;
 }
 
 export interface AdminProductContextValue {

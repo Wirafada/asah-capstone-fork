@@ -27,20 +27,23 @@ const session = vi.hoisted(
 const initialProduct: AdminProduct = {
   id: 'prod-1',
   slug: 'gurame-segar',
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  lowStockThresholdKg: 10,
-  availableWeightKg: 26.9,
-  availableFishCount: 73,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12, Bogor',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
-  isActive: true,
-  updatedAt: '2026-11-24T12:00:00.000Z',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 45000,
+  rata_ikan_per_kg: 2.5,
+  minimal_pemesanan_kg: 1,
+  batas_stok_menipis_kg: 10,
+  saldo_kg: 26.9,
+  saldo_ekor: 73,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  aktif: true,
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sistem',
+  ref_sumber: '',
+  diperbarui_pada: '2026-11-24T19:00:00+07:00',
 };
 
 vi.mock('../src/hooks/use-auth', () => ({ useAuth: () => session }));
@@ -91,10 +94,10 @@ describe('AdminLayout & ProductSettingsPage', () => {
 
   it('validates invalid fields before submitting and saves valid changes', async () => {
     vi.mocked(updateAdminProduct).mockResolvedValue({
-      product: {
+      produk: {
         ...initialProduct,
-        pricePerKgIdr: 52000,
-        whatsappNumber: '6281999888777',
+        harga_per_kg_rp: 52000,
+        nomor_whatsapp: '6281999888777',
       },
       message: 'Pengaturan produk dan toko berhasil disimpan.',
     });
@@ -121,10 +124,10 @@ describe('AdminLayout & ProductSettingsPage', () => {
     await waitFor(() => expect(updateAdminProduct).toHaveBeenCalledOnce());
     expect(updateAdminProduct).toHaveBeenCalledWith(
       expect.objectContaining({
-        name: 'Ikan Gurame Segar',
-        pricePerKgIdr: 52000,
-        whatsappNumber: '081999888777',
-        imageUrl: null,
+        nama_produk: 'Ikan Gurame Segar',
+        harga_per_kg_rp: 52000,
+        nomor_whatsapp: '081999888777',
+        url_foto: null,
       }),
     );
     expect(screen.getByLabelText('Nomor WhatsApp Tujuan')).toHaveValue(
@@ -134,7 +137,7 @@ describe('AdminLayout & ProductSettingsPage', () => {
 
   it('displays Indonesian comma decimals, converts dot input to comma on submit, and validates precision', async () => {
     vi.mocked(updateAdminProduct).mockResolvedValue({
-      product: { ...initialProduct, avgFishPerKg: 2.75 },
+      produk: { ...initialProduct, rata_ikan_per_kg: 2.75 },
       message: 'Pengaturan produk dan toko berhasil disimpan.',
     });
 
@@ -177,8 +180,8 @@ describe('AdminLayout & ProductSettingsPage', () => {
     expect(avgFishInput).toHaveValue('2,75');
     expect(updateAdminProduct).toHaveBeenCalledWith(
       expect.objectContaining({
-        avgFishPerKg: 2.75,
-        lowStockThresholdKg: 10,
+        rata_ikan_per_kg: 2.75,
+        batas_stok_menipis_kg: 10,
       }),
     );
   });
@@ -199,7 +202,7 @@ describe('AdminLayout & ProductSettingsPage', () => {
             message: 'Periksa kembali data yang Anda masukkan.',
             details: [
               {
-                path: 'body.whatsappNumber',
+                path: 'body.nomor_whatsapp',
                 message: 'Nomor WhatsApp tidak valid.',
               },
             ],

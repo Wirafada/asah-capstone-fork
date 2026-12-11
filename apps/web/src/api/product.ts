@@ -1,107 +1,77 @@
-import axios from 'axios';
 import { apiClient } from './client';
+import { describeApiError, type ApiFailure } from './error';
+
+export type { ApiFailure };
+
+export type SumberData = 'sintetis' | 'asli' | 'sistem';
 
 export interface PublicProduct {
-  name: string;
-  description: string;
-  pricePerKgIdr: number;
-  avgFishPerKg: number;
-  minOrderKg: number;
-  availableWeightKg: number;
-  imageUrl: string | null;
-  whatsappNumber: string;
-  storeAddress: string;
-  operatingHours: string;
+  nama_produk: string;
+  deskripsi: string;
+  harga_per_kg_rp: number;
+  rata_ikan_per_kg: number;
+  minimal_pemesanan_kg: number;
+  saldo_kg: number;
+  url_foto: string | null;
+  nomor_whatsapp: string;
+  alamat: string;
+  jam_operasional: string;
+  tanggal_update: string;
+  sumber_data: SumberData;
+  ref_sumber: string;
 }
 
 export interface AdminProduct extends PublicProduct {
   id: string;
   slug: string;
-  availableFishCount: number;
-  lowStockThresholdKg: number;
-  isActive: boolean;
-  updatedAt: string;
+  saldo_ekor: number;
+  batas_stok_menipis_kg: number;
+  aktif: boolean;
+  diperbarui_pada: string;
 }
 
 export interface UpdateProductPayload {
-  name: string;
-  description: string;
-  pricePerKgIdr: number;
-  avgFishPerKg: number;
-  minOrderKg: number;
-  lowStockThresholdKg: number;
-  imageUrl: string | null;
-  whatsappNumber: string;
-  storeAddress: string;
-  operatingHours: string;
-}
-
-export interface ApiFailure {
-  message: string;
-  fields: Record<string, string>;
+  nama_produk: string;
+  deskripsi: string;
+  harga_per_kg_rp: number;
+  rata_ikan_per_kg: number;
+  minimal_pemesanan_kg: number;
+  batas_stok_menipis_kg: number;
+  url_foto: string | null;
+  nomor_whatsapp: string;
+  alamat: string;
+  jam_operasional: string;
 }
 
 export function describeProductError(error: unknown): ApiFailure {
-  if (axios.isAxiosError(error)) {
-    const status = error.response?.status;
-    if (!status) {
-      return {
-        message:
-          'Tidak dapat terhubung ke server. Periksa koneksi Anda lalu coba lagi.',
-        fields: {},
-      };
-    }
-    const failure = error.response?.data?.error;
-    const fields: Record<string, string> = {};
-    if (Array.isArray(failure?.details)) {
-      for (const detail of failure.details) {
-        if (
-          typeof detail.path === 'string' &&
-          typeof detail.message === 'string'
-        ) {
-          fields[detail.path.replace(/^body\./, '')] = detail.message;
-        }
-      }
-    }
-    return {
-      message:
-        typeof failure?.message === 'string'
-          ? failure.message
-          : 'Permintaan tidak berhasil. Silakan coba lagi.',
-      fields,
-    };
-  }
-  return {
-    message: 'Permintaan tidak berhasil. Silakan coba lagi.',
-    fields: {},
-  };
+  return describeApiError(error);
 }
 
 export async function fetchPublicProduct(
   signal?: AbortSignal,
 ): Promise<PublicProduct> {
-  const response = await apiClient.get<{ data: { product: PublicProduct } }>(
+  const response = await apiClient.get<{ data: { produk: PublicProduct } }>(
     '/product',
     signal ? { signal } : undefined,
   );
-  return response.data.data.product;
+  return response.data.data.produk;
 }
 
 export async function fetchAdminProduct(
   signal?: AbortSignal,
 ): Promise<AdminProduct> {
-  const response = await apiClient.get<{ data: { product: AdminProduct } }>(
+  const response = await apiClient.get<{ data: { produk: AdminProduct } }>(
     '/admin/product',
     signal ? { signal } : undefined,
   );
-  return response.data.data.product;
+  return response.data.data.produk;
 }
 
 export async function updateAdminProduct(
   payload: UpdateProductPayload,
-): Promise<{ product: AdminProduct; message: string }> {
+): Promise<{ produk: AdminProduct; message: string }> {
   const response = await apiClient.put<{
-    data: { product: AdminProduct; message: string };
+    data: { produk: AdminProduct; message: string };
   }>('/admin/product', payload);
   return response.data.data;
 }

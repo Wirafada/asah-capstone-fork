@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertTriangle, Fish, LoaderCircle, Plus, Waves } from 'lucide-react';
 import {
@@ -18,11 +18,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAdminProduct } from '@/hooks/use-admin-product';
 import {
+  diffCalendarDaysInclusive,
   formatDateRangeLabel,
   formatKg,
   formatRupiah,
   getJakartaDateRangePreset,
   getTodayJakartaYmd,
+  MAX_DASHBOARD_SPAN_DAYS,
+  MIN_DASHBOARD_DATE,
 } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
@@ -95,7 +98,7 @@ export function DashboardPage() {
   }, []);
 
   useEffect(() => {
-    setDashboardPeriod({ dateFrom, dateTo });
+    setDashboardPeriod({ tanggal_mulai: dateFrom, tanggal_akhir: dateTo });
     return () => {
       setDashboardPeriod(null);
     };
@@ -106,14 +109,22 @@ export function DashboardPage() {
     [dateFrom, dateTo, refreshTick],
   );
   const pendingSubtitle = computePeriodSubtitle(activePreset, dateFrom, dateTo);
+  const pendingSubtitleRef = useRef(pendingSubtitle);
+
+  useEffect(() => {
+    pendingSubtitleRef.current = pendingSubtitle;
+  }, [pendingSubtitle]);
 
   useEffect(() => {
     const controller = new AbortController();
 
-    void fetchDashboardSummary({ dateFrom, dateTo }, controller.signal).then(
+    void fetchDashboardSummary(
+      { tanggal_mulai: dateFrom, tanggal_akhir: dateTo },
+      controller.signal,
+    ).then(
       (data) => {
         if (controller.signal.aborted) return;
-        setResolvedSummary({ data, subtitle: pendingSubtitle });
+        setResolvedSummary({ data, subtitle: pendingSubtitleRef.current });
         setError(null);
         setResolvedQueryKey(queryKey);
       },
@@ -127,7 +138,7 @@ export function DashboardPage() {
     return () => {
       controller.abort();
     };
-  }, [dateFrom, dateTo, pendingSubtitle, queryKey]);
+  }, [dateFrom, dateTo, queryKey]);
 
   const loading = resolvedQueryKey !== queryKey;
   const summary = resolvedSummary?.data ?? null;
@@ -157,12 +168,26 @@ export function DashboardPage() {
       setCustomError('Pilih tanggal mulai dan tanggal akhir.');
       return;
     }
+    if (draftFrom < MIN_DASHBOARD_DATE || draftTo < MIN_DASHBOARD_DATE) {
+      setCustomError(
+        `Tanggal filter tidak boleh sebelum ${MIN_DASHBOARD_DATE}.`,
+      );
+      return;
+    }
     if (draftFrom > draftTo) {
       setCustomError('Tanggal mulai tidak boleh melebihi tanggal akhir.');
       return;
     }
     if (draftFrom > freshToday || draftTo > freshToday) {
       setCustomError('Tanggal filter tidak boleh melebihi hari ini.');
+      return;
+    }
+    if (
+      diffCalendarDaysInclusive(draftFrom, draftTo) > MAX_DASHBOARD_SPAN_DAYS
+    ) {
+      setCustomError(
+        `Rentang tanggal dasbor maksimal ${MAX_DASHBOARD_SPAN_DAYS} hari (5 tahun).`,
+      );
       return;
     }
     setCustomError(null);
@@ -173,11 +198,9 @@ export function DashboardPage() {
   }
 
   const isOutOfStock = summary
-    ? summary.stockSnapshot.availableWeightKg <= 0 ||
-      summary.stockSnapshot.availableFishCount <= 0
-    : !product ||
-      product.availableWeightKg <= 0 ||
-      product.availableFishCount <= 0;
+    ? summary.ringkasan_stok.saldo_kg <= 0 ||
+      summary.ringkasan_stok.saldo_ekor <= 0
+    : !product || product.saldo_kg <= 0 || product.saldo_ekor <= 0;
 
   return (
     <div className="grid gap-6">
@@ -226,6 +249,7 @@ export function DashboardPage() {
                   <Input
                     id={customFromId}
                     type="date"
+                    min={MIN_DASHBOARD_DATE}
                     max={todayYmd}
                     value={draftFrom}
                     onChange={(e) => {
@@ -239,6 +263,7 @@ export function DashboardPage() {
                   <Input
                     id={customToId}
                     type="date"
+                    min={MIN_DASHBOARD_DATE}
                     max={todayYmd}
                     value={draftTo}
                     onChange={(e) => {
@@ -294,7 +319,7 @@ export function DashboardPage() {
         </Alert>
       )}
 
-      {summary?.stockSnapshot.isLowStock && (
+      {summary?.ringkasan_stok.stok_menipis && (
         <Alert
           variant="warning"
           className="flex-col items-stretch gap-3 sm:flex-row sm:items-center sm:justify-between"
@@ -306,9 +331,9 @@ export function DashboardPage() {
             />
             <span>
               Stok siap jual menipis (
-              {formatKg(summary.stockSnapshot.availableWeightKg)} kg tersisa
-              dari batas minimum{' '}
-              {formatKg(summary.stockSnapshot.lowStockThresholdKg)} kg).
+              {formatKg(summary.ringkasan_stok.saldo_kg)} kg tersisa dari batas
+              minimum {formatKg(summary.ringkasan_stok.batas_stok_menipis_kg)}{' '}
+              kg).
             </span>
           </div>
           <Button
@@ -317,7 +342,7 @@ export function DashboardPage() {
             asChild
             className="min-h-11 shrink-0 sm:min-h-9"
           >
-            <Link to="/dashboard/inventory?action=restock">Tambah Stok</Link>
+            <Link to="/dashboard/inventory?action=masuk">Tambah Stok</Link>
           </Button>
         </Alert>
       )}
@@ -338,10 +363,10 @@ export function DashboardPage() {
                 Total Kas Masuk
               </span>
               <span className="font-mono text-[26px] leading-[1.3] font-semibold tracking-[-0.04em] text-foreground md:text-2xl">
-                {formatRupiah(resolvedSummary.data.sales.totalCashInflowIdr)}
+                {formatRupiah(resolvedSummary.data.penjualan.total_rp)}
               </span>
               <span className="font-mono text-[13px] leading-[1.6] text-muted-foreground">
-                {resolvedSummary.data.sales.completedCount.toLocaleString(
+                {resolvedSummary.data.penjualan.jumlah_selesai.toLocaleString(
                   'id-ID',
                 )}{' '}
                 transaksi selesai
@@ -353,15 +378,15 @@ export function DashboardPage() {
                 Ikan Terjual
               </span>
               <span className="font-mono text-[26px] leading-[1.3] font-semibold tracking-[-0.04em] text-foreground md:text-2xl">
-                {formatKg(resolvedSummary.data.sales.totalSoldWeightKg)} kg
+                {formatKg(resolvedSummary.data.penjualan.total_berat_kg)} kg
               </span>
               <span className="font-mono text-[13px] leading-[1.6] text-muted-foreground">
-                {resolvedSummary.data.sales.totalSoldFishCount.toLocaleString(
+                {resolvedSummary.data.penjualan.total_ekor.toLocaleString(
                   'id-ID',
                 )}{' '}
                 ekor • rata-rata{' '}
-                {resolvedSummary.data.sales.avgRealizedPricePerKgIdr > 0
-                  ? `${formatRupiah(resolvedSummary.data.sales.avgRealizedPricePerKgIdr)}/kg`
+                {resolvedSummary.data.penjualan.rata_harga_per_kg_rp > 0
+                  ? `${formatRupiah(resolvedSummary.data.penjualan.rata_harga_per_kg_rp)}/kg`
                   : '—'}
               </span>
             </Card>
@@ -371,11 +396,10 @@ export function DashboardPage() {
                 Stok Siap Jual Saat Ini
               </span>
               <span className="font-mono text-[26px] leading-[1.3] font-semibold tracking-[-0.04em] text-foreground md:text-2xl">
-                {formatKg(resolvedSummary.data.stockSnapshot.availableWeightKg)}{' '}
-                kg
+                {formatKg(resolvedSummary.data.ringkasan_stok.saldo_kg)} kg
               </span>
               <span className="font-mono text-[13px] leading-[1.6] text-muted-foreground">
-                {resolvedSummary.data.stockSnapshot.availableFishCount.toLocaleString(
+                {resolvedSummary.data.ringkasan_stok.saldo_ekor.toLocaleString(
                   'id-ID',
                 )}{' '}
                 ekor hidup di kolam jual
@@ -387,9 +411,8 @@ export function DashboardPage() {
                 Kematian Ikan (Kerugian)
               </span>
               <span className="font-mono text-[26px] leading-[1.3] font-semibold tracking-[-0.04em] text-kematian-text md:text-xl">
-                {formatKg(resolvedSummary.data.mortality.mortalityWeightKg)} kg
-                •{' '}
-                {resolvedSummary.data.mortality.mortalityFishCount.toLocaleString(
+                {formatKg(resolvedSummary.data.kematian.berat_kg)} kg •{' '}
+                {resolvedSummary.data.kematian.jumlah_ekor.toLocaleString(
                   'id-ID',
                 )}{' '}
                 ekor
@@ -397,7 +420,7 @@ export function DashboardPage() {
               <span className="font-mono text-[13px] leading-[1.6] text-muted-foreground">
                 Estimasi potensi hilang:{' '}
                 {formatRupiah(
-                  resolvedSummary.data.mortality.estimatedMortalityLossIdr,
+                  resolvedSummary.data.kematian.estimasi_kerugian_rp,
                 )}
               </span>
             </Card>
@@ -405,31 +428,29 @@ export function DashboardPage() {
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.7fr_1fr]">
             <CashInflowTrendCard
-              totalCashInflowIdr={resolvedSummary.data.sales.totalCashInflowIdr}
+              total_rp={resolvedSummary.data.penjualan.total_rp}
               periodSubtitle={resolvedSummary.subtitle}
-              dateFrom={resolvedSummary.data.period.dateFrom}
-              dateTo={resolvedSummary.data.period.dateTo}
-              seriesGranularity={resolvedSummary.data.period.seriesGranularity}
-              series={resolvedSummary.data.sales.cashInflowSeries}
+              tanggal_mulai={resolvedSummary.data.periode.tanggal_mulai}
+              tanggal_akhir={resolvedSummary.data.periode.tanggal_akhir}
+              granularitas_seri={resolvedSummary.data.periode.granularitas_seri}
+              series={resolvedSummary.data.penjualan.seri_kas_masuk}
             />
 
             <div className="grid content-start gap-4">
               <PickupMethodCard
-                breakdown={resolvedSummary.data.sales.pickupBreakdown}
+                breakdown={
+                  resolvedSummary.data.penjualan.rincian_metode_pengambilan
+                }
               />
               <HarvestVsRestockCard
-                harvestedWeightKg={
-                  resolvedSummary.data.harvestVsRestock.harvestedWeightKg
+                panen_berat_kg={
+                  resolvedSummary.data.panen_vs_stok_masuk.panen_berat_kg
                 }
-                harvestedFishCount={
-                  resolvedSummary.data.harvestVsRestock.harvestedFishCount
+                panen_ekor={resolvedSummary.data.panen_vs_stok_masuk.panen_ekor}
+                masuk_berat_kg={
+                  resolvedSummary.data.panen_vs_stok_masuk.masuk_berat_kg
                 }
-                restockedWeightKg={
-                  resolvedSummary.data.harvestVsRestock.restockedWeightKg
-                }
-                restockedFishCount={
-                  resolvedSummary.data.harvestVsRestock.restockedFishCount
-                }
+                masuk_ekor={resolvedSummary.data.panen_vs_stok_masuk.masuk_ekor}
               />
             </div>
           </div>
@@ -444,7 +465,7 @@ export function DashboardPage() {
           </Link>
         </Button>
         <Button variant="outline" asChild className="w-full justify-center">
-          <Link to="/dashboard/inventory?action=restock">
+          <Link to="/dashboard/inventory?action=masuk">
             <Plus aria-hidden="true" />
             Tambah Stok Jual
           </Link>
@@ -467,7 +488,7 @@ export function DashboardPage() {
           </Button>
         ) : (
           <Button variant="outline" asChild className="w-full justify-center">
-            <Link to="/dashboard/inventory?action=mortality">
+            <Link to="/dashboard/inventory?action=kematian">
               <Fish aria-hidden="true" />
               Catat Ikan Mati
             </Link>

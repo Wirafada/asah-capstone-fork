@@ -27,98 +27,101 @@ const session = vi.hoisted(
 const sampleProduct: AdminProduct = {
   id: 'prod-1',
   slug: 'gurame-segar',
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  lowStockThresholdKg: 10,
-  availableWeightKg: 26.9,
-  availableFishCount: 73,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12, Bogor',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
-  isActive: true,
-  updatedAt: '2026-11-24T12:00:00.000Z',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 45000,
+  rata_ikan_per_kg: 2.5,
+  minimal_pemesanan_kg: 1,
+  batas_stok_menipis_kg: 10,
+  saldo_kg: 26.9,
+  saldo_ekor: 73,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  aktif: true,
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sistem',
+  ref_sumber: '',
+  diperbarui_pada: '2026-11-24T19:00:00+07:00',
 };
 
 const sampleSummary: DashboardSummary = {
-  period: {
-    dateFrom: '2026-11-18',
-    dateTo: '2026-11-24',
-    seriesGranularity: 'day',
+  periode: {
+    tanggal_mulai: '2026-11-18',
+    tanggal_akhir: '2026-11-24',
+    granularitas_seri: 'hari',
   },
-  stockSnapshot: {
-    availableWeightKg: 26.9,
-    availableFishCount: 73,
-    lowStockThresholdKg: 10,
-    isLowStock: false,
-    currentPricePerKgIdr: 45000,
+  ringkasan_stok: {
+    saldo_kg: 26.9,
+    saldo_ekor: 73,
+    batas_stok_menipis_kg: 10,
+    stok_menipis: false,
+    harga_per_kg_rp: 45000,
   },
-  sales: {
-    completedCount: 38,
-    totalCashInflowIdr: 4860000,
-    totalSoldWeightKg: 108,
-    totalSoldFishCount: 274,
-    avgRealizedPricePerKgIdr: 45000,
-    pickupBreakdown: [
+  penjualan: {
+    jumlah_selesai: 38,
+    total_rp: 4860000,
+    total_berat_kg: 108,
+    total_ekor: 274,
+    rata_harga_per_kg_rp: 45000,
+    rincian_metode_pengambilan: [
       {
-        pickupMethod: 'pickup_at_store',
-        count: 20,
-        percentage: 52,
-        weightKg: 56,
-        cashInflowIdr: 2520000,
+        metode_pengambilan: 'lokasi',
+        jumlah: 20,
+        persentase: 52,
+        berat_kg: 56,
+        total_rp: 2520000,
       },
       {
-        pickupMethod: 'cod',
-        count: 12,
-        percentage: 31,
-        weightKg: 34,
-        cashInflowIdr: 1530000,
+        metode_pengambilan: 'cod',
+        jumlah: 12,
+        persentase: 31,
+        berat_kg: 34,
+        total_rp: 1530000,
       },
       {
-        pickupMethod: 'deliver',
-        count: 6,
-        percentage: 17,
-        weightKg: 18,
-        cashInflowIdr: 810000,
+        metode_pengambilan: 'antar',
+        jumlah: 6,
+        persentase: 17,
+        berat_kg: 18,
+        total_rp: 810000,
       },
     ],
-    cashInflowSeries: [
+    seri_kas_masuk: [
       {
-        key: '2026-11-18',
+        kunci: '2026-11-18',
         label: '18 Nov 2026',
-        shortLabel: '18 Nov',
-        compactLabel: '18',
-        dateFrom: '2026-11-18',
-        dateTo: '2026-11-18',
-        cashInflowIdr: 540000,
-        transactionCount: 4,
+        label_singkat: '18 Nov',
+        label_ringkas: '18',
+        tanggal_mulai: '2026-11-18',
+        tanggal_akhir: '2026-11-18',
+        total_rp: 540000,
+        jumlah_transaksi: 4,
       },
       {
-        key: '2026-11-24',
+        kunci: '2026-11-24',
         label: '24 Nov 2026',
-        shortLabel: '24 Nov',
-        compactLabel: '24',
-        dateFrom: '2026-11-24',
-        dateTo: '2026-11-24',
-        cashInflowIdr: 855000,
-        transactionCount: 7,
+        label_singkat: '24 Nov',
+        label_ringkas: '24',
+        tanggal_mulai: '2026-11-24',
+        tanggal_akhir: '2026-11-24',
+        total_rp: 855000,
+        jumlah_transaksi: 7,
       },
     ],
   },
-  mortality: {
-    eventCount: 2,
-    mortalityWeightKg: 4.2,
-    mortalityFishCount: 11,
-    estimatedMortalityLossIdr: 189000,
+  kematian: {
+    jumlah_kejadian: 2,
+    berat_kg: 4.2,
+    jumlah_ekor: 11,
+    estimasi_kerugian_rp: 189000,
   },
-  harvestVsRestock: {
-    harvestedWeightKg: 165,
-    harvestedFishCount: 420,
-    restockedWeightKg: 124.5,
-    restockedFishCount: 310,
+  panen_vs_stok_masuk: {
+    panen_berat_kg: 165,
+    panen_ekor: 420,
+    masuk_berat_kg: 124.5,
+    masuk_ekor: 310,
   },
 };
 
@@ -187,7 +190,7 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
       screen.getByText('18 Nov 2026: Rp 540.000 (4 transaksi)'),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('progressbar', { name: /Ambil di Toko: 52%/ }),
+      screen.getByRole('progressbar', { name: /Ambil di Lokasi: 52%/ }),
     ).toBeInTheDocument();
     expect(screen.getByText('165,00 kg')).toBeInTheDocument();
     expect(screen.getByText('124,50 kg')).toBeInTheDocument();
@@ -197,14 +200,14 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
     ).toHaveAttribute('href', '/dashboard/transactions?action=create');
     expect(
       screen.getByRole('link', { name: /Tambah Stok Jual/i }),
-    ).toHaveAttribute('href', '/dashboard/inventory?action=restock');
+    ).toHaveAttribute('href', '/dashboard/inventory?action=masuk');
     expect(screen.getByRole('link', { name: /Catat Panen/i })).toHaveAttribute(
       'href',
       '/dashboard/harvests?action=create',
     );
     expect(
       screen.getByRole('link', { name: /Catat Ikan Mati/i }),
-    ).toHaveAttribute('href', '/dashboard/inventory?action=mortality');
+    ).toHaveAttribute('href', '/dashboard/inventory?action=kematian');
   });
 
   it('switches period presets, validates custom dates, and updates chart granularity heading', async () => {
@@ -212,18 +215,18 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
       .mockResolvedValueOnce(sampleSummary)
       .mockResolvedValueOnce({
         ...sampleSummary,
-        period: {
-          dateFrom: '2026-10-26',
-          dateTo: '2026-11-24',
-          seriesGranularity: 'week',
+        periode: {
+          tanggal_mulai: '2026-10-26',
+          tanggal_akhir: '2026-11-24',
+          granularitas_seri: 'minggu',
         },
       })
       .mockResolvedValue({
         ...sampleSummary,
-        period: {
-          dateFrom: '2026-07-01',
-          dateTo: '2026-11-24',
-          seriesGranularity: 'month',
+        periode: {
+          tanggal_mulai: '2026-07-01',
+          tanggal_akhir: '2026-11-24',
+          granularitas_seri: 'bulan',
         },
       });
 
@@ -253,6 +256,24 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
     ).toBeInTheDocument();
 
     await user.clear(fromInput);
+    await user.type(fromInput, '1969-12-31');
+    await user.clear(toInput);
+    await user.type(toInput, '1970-01-10');
+    await user.click(screen.getByRole('button', { name: 'Terapkan' }));
+    expect(
+      screen.getByText('Tanggal filter tidak boleh sebelum 1970-01-01.'),
+    ).toBeInTheDocument();
+
+    await user.clear(fromInput);
+    await user.type(fromInput, '2020-01-01');
+    await user.clear(toInput);
+    await user.type(toInput, '2026-11-24');
+    await user.click(screen.getByRole('button', { name: 'Terapkan' }));
+    expect(
+      screen.getByText('Rentang tanggal dasbor maksimal 1827 hari (5 tahun).'),
+    ).toBeInTheDocument();
+
+    await user.clear(fromInput);
     await user.type(fromInput, '2026-07-01');
     await user.clear(toInput);
     await user.type(toInput, '2026-11-24');
@@ -264,7 +285,7 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
       }),
     ).toBeInTheDocument();
     expect(fetchDashboardSummary).toHaveBeenLastCalledWith(
-      { dateFrom: '2026-07-01', dateTo: '2026-11-24' },
+      { tanggal_mulai: '2026-07-01', tanggal_akhir: '2026-11-24' },
       expect.any(AbortSignal),
     );
   });
@@ -272,19 +293,19 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
   it('shows low-stock alert, disables mortality action at 0 stock, and retries failed summary fetch', async () => {
     vi.mocked(fetchAdminProduct).mockResolvedValue({
       ...sampleProduct,
-      availableWeightKg: 0,
-      availableFishCount: 0,
+      saldo_kg: 0,
+      saldo_ekor: 0,
     });
     vi.mocked(fetchDashboardSummary)
       .mockRejectedValueOnce(new Error('Network down'))
       .mockResolvedValueOnce({
         ...sampleSummary,
-        stockSnapshot: {
-          availableWeightKg: 0,
-          availableFishCount: 0,
-          lowStockThresholdKg: 10,
-          isLowStock: true,
-          currentPricePerKgIdr: 45000,
+        ringkasan_stok: {
+          saldo_kg: 0,
+          saldo_ekor: 0,
+          batas_stok_menipis_kg: 10,
+          stok_menipis: true,
+          harga_per_kg_rp: 45000,
         },
       });
 
@@ -333,8 +354,8 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
 
     await waitFor(() =>
       expect(downloadCsvExport).toHaveBeenCalledWith('transactions', {
-        dateFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        tanggal_mulai: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        tanggal_akhir: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
     );
 
@@ -344,8 +365,8 @@ describe('DashboardPage (Phase 7 KPI & CSV hub)', () => {
     await user.click(within(sheet).getByRole('button', { name: 'Panen.csv' }));
     await waitFor(() =>
       expect(downloadCsvExport).toHaveBeenCalledWith('harvests', {
-        dateFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        tanggal_mulai: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        tanggal_akhir: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
       }),
     );
     await waitFor(() =>

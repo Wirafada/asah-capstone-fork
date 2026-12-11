@@ -54,35 +54,35 @@ const REASON_META: Record<
   InventoryReason,
   { label: string; badgeVariant: BadgeVariant }
 > = {
-  restock: { label: 'Masuk', badgeVariant: 'masuk' },
-  sale: { label: 'Terjual', badgeVariant: 'terjual' },
-  mortality: { label: 'Kematian', badgeVariant: 'kematian' },
-  correction: { label: 'Koreksi', badgeVariant: 'koreksi' },
-  void_reversal: { label: 'Batal Transaksi', badgeVariant: 'neutral' },
+  masuk: { label: 'Masuk', badgeVariant: 'masuk' },
+  terjual: { label: 'Terjual', badgeVariant: 'terjual' },
+  kematian: { label: 'Kematian', badgeVariant: 'kematian' },
+  koreksi: { label: 'Koreksi', badgeVariant: 'koreksi' },
+  batal_transaksi: { label: 'Batal Transaksi', badgeVariant: 'neutral' },
 };
 
 const FILTER_REASON_OPTIONS: { value: '' | InventoryReason; label: string }[] =
   [
-    { value: '', label: 'Semua Alasan' },
-    { value: 'restock', label: 'Masuk' },
-    { value: 'mortality', label: 'Kematian' },
-    { value: 'correction', label: 'Koreksi' },
-    { value: 'sale', label: 'Terjual' },
-    { value: 'void_reversal', label: 'Batal Transaksi' },
+    { value: '', label: 'Semua Jenis' },
+    { value: 'masuk', label: 'Masuk' },
+    { value: 'kematian', label: 'Kematian' },
+    { value: 'koreksi', label: 'Koreksi' },
+    { value: 'terjual', label: 'Terjual' },
+    { value: 'batal_transaksi', label: 'Batal Transaksi' },
   ];
 
 const LEGEND_ORDER: InventoryReason[] = [
-  'restock',
-  'sale',
-  'mortality',
-  'correction',
-  'void_reversal',
+  'masuk',
+  'terjual',
+  'kematian',
+  'koreksi',
+  'batal_transaksi',
 ];
 
 const PAGE_LIMIT = 20;
 
 function isManualReason(value: string | null): value is ManualMovementReason {
-  return value === 'restock' || value === 'mortality' || value === 'correction';
+  return value === 'masuk' || value === 'kematian' || value === 'koreksi';
 }
 
 export function InventoryPage() {
@@ -104,10 +104,10 @@ export function InventoryPage() {
 
   const [movements, setMovements] = useState<InventoryMovement[]>([]);
   const [pagination, setPagination] = useState<MovementPagination>({
-    page: 1,
-    limit: PAGE_LIMIT,
+    halaman: 1,
+    batas: PAGE_LIMIT,
     total: 0,
-    totalPages: 1,
+    total_halaman: 1,
   });
   const [ledgerError, setLedgerError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -118,6 +118,7 @@ export function InventoryPage() {
   const [dialogSessionKey, setDialogSessionKey] = useState(0);
   const { downloading: exportingCsv, exportCsv } = useCsvExport();
   const ledgerController = useRef<AbortController | null>(null);
+  const skipFetchKeyRef = useRef<string | null>(null);
 
   const returnTo =
     (location.state as { returnTo?: unknown } | null)?.returnTo ===
@@ -126,23 +127,24 @@ export function InventoryPage() {
       : null;
 
   const isOutOfStock =
-    !product ||
-    product.availableWeightKg <= 0 ||
-    product.availableFishCount <= 0;
+    !product || product.saldo_kg <= 0 || product.saldo_ekor <= 0;
   const actionParam = searchParams.get('action');
   const urlAction =
-    isManualReason(actionParam) &&
-    !(actionParam === 'mortality' && isOutOfStock)
+    isManualReason(actionParam) && !(actionParam === 'kematian' && isOutOfStock)
       ? actionParam
       : null;
   const activeDialogMode = urlAction ?? localDialogMode;
 
   const urlInitialNotes =
-    urlAction === 'restock'
+    urlAction === 'masuk'
       ? (searchParams.get('notes')?.trim().slice(0, 500) ?? undefined)
       : undefined;
+  const urlInitialReferenceId =
+    urlAction === 'masuk'
+      ? (searchParams.get('idReferensi')?.trim().slice(0, 64) ?? undefined)
+      : undefined;
   const urlHarvestContext = useMemo<HarvestRestockContext | null>(() => {
-    if (urlAction !== 'restock') return null;
+    if (urlAction !== 'masuk') return null;
     const rawWeight = Number(searchParams.get('harvestWeight'));
     const rawFish = Number(searchParams.get('harvestFish'));
     if (
@@ -169,12 +171,14 @@ export function InventoryPage() {
   const clearActionSearchParams = useCallback(() => {
     if (
       searchParams.has('action') ||
+      searchParams.has('idReferensi') ||
       searchParams.has('notes') ||
       searchParams.has('harvestWeight') ||
       searchParams.has('harvestFish')
     ) {
       const next = new URLSearchParams(searchParams);
       next.delete('action');
+      next.delete('idReferensi');
       next.delete('notes');
       next.delete('harvestWeight');
       next.delete('harvestFish');
@@ -193,7 +197,7 @@ export function InventoryPage() {
 
   const handleMovementSuccess = useCallback(
     (result: RecordMovementResult) => {
-      setProduct(result.product);
+      setProduct(result.produk);
       setLocalDialogMode(null);
       clearActionSearchParams();
       setPage(1);
@@ -221,26 +225,44 @@ export function InventoryPage() {
       return;
     }
 
+    const shouldSkip = skipFetchKeyRef.current === queryKey;
+    skipFetchKeyRef.current = null;
+    if (shouldSkip) {
+      return;
+    }
+
     ledgerController.current?.abort();
     const controller = new AbortController();
     ledgerController.current = controller;
 
     void fetchInventoryMovements(
       {
-        ...(reasonFilter ? { reason: reasonFilter } : {}),
-        ...(dateFrom ? { dateFrom } : {}),
-        ...(dateTo ? { dateTo } : {}),
-        page,
-        limit: PAGE_LIMIT,
+        ...(reasonFilter ? { jenis: reasonFilter } : {}),
+        ...(dateFrom ? { tanggal_mulai: dateFrom } : {}),
+        ...(dateTo ? { tanggal_akhir: dateTo } : {}),
+        halaman: page,
+        batas: PAGE_LIMIT,
       },
       controller.signal,
     ).then(
       (data) => {
         if (controller.signal.aborted) return;
-        setMovements(data.movements);
-        setPagination(data.pagination);
+        setMovements(data.mutasi_stok);
+        setPagination(data.paginasi);
+        const effectiveKey = JSON.stringify({
+          productId,
+          reasonFilter,
+          dateFrom,
+          dateTo,
+          page: data.paginasi.halaman,
+          refreshTick,
+        });
+        if (data.paginasi.halaman !== page) {
+          skipFetchKeyRef.current = effectiveKey;
+          setPage(data.paginasi.halaman);
+        }
         setLedgerError(null);
-        setResolvedQueryKey(queryKey);
+        setResolvedQueryKey(effectiveKey);
       },
       (failure) => {
         if (controller.signal.aborted) return;
@@ -252,16 +274,13 @@ export function InventoryPage() {
     return () => {
       controller.abort();
     };
-  }, [dateFrom, dateTo, page, productId, queryKey, reasonFilter]);
+  }, [dateFrom, dateTo, page, productId, queryKey, reasonFilter, refreshTick]);
 
   const ledgerLoading = Boolean(productId) && resolvedQueryKey !== queryKey;
 
   const actualAverage = useMemo(() => {
     if (!product) return null;
-    return formatActualAverage(
-      product.availableWeightKg,
-      product.availableFishCount,
-    );
+    return formatActualAverage(product.saldo_kg, product.saldo_ekor);
   }, [product]);
 
   if (productLoading && !product) {
@@ -299,9 +318,9 @@ export function InventoryPage() {
     return null;
   }
 
-  const isLowStock = product.availableWeightKg <= product.lowStockThresholdKg;
+  const isLowStock = product.saldo_kg <= product.batas_stok_menipis_kg;
   const dateRangeLabel = formatDateRangeLabel(dateFrom, dateTo);
-  const referenceAvgLabel = `Acuan produk: ~${product.avgFishPerKg.toLocaleString(
+  const referenceAvgLabel = `Acuan produk: ~${product.rata_ikan_per_kg.toLocaleString(
     'id-ID',
     {
       minimumFractionDigits: 1,
@@ -328,9 +347,9 @@ export function InventoryPage() {
               aria-hidden="true"
             />
             <span>
-              Stok siap jual menipis ({formatKg(product.availableWeightKg)} kg
-              dari batas minimal {formatKg(product.lowStockThresholdKg)} kg).
-              Segera lakukan sortir panen dan tambah stok jual.
+              Stok siap jual menipis ({formatKg(product.saldo_kg)} kg dari batas
+              minimal {formatKg(product.batas_stok_menipis_kg)} kg). Segera
+              lakukan sortir panen dan tambah stok jual.
             </span>
           </Alert>
         )}
@@ -341,7 +360,7 @@ export function InventoryPage() {
               Berat Siap Jual
             </span>
             <span className="font-mono text-[26px] leading-[1.3] font-semibold tracking-[-0.04em] md:text-2xl">
-              {formatKg(product.availableWeightKg)} kg
+              {formatKg(product.saldo_kg)} kg
             </span>
             <span className="text-[13px] leading-[1.6] text-muted-foreground">
               Berat tersedia saat ini
@@ -353,7 +372,7 @@ export function InventoryPage() {
               Jumlah Ikan Hidup
             </span>
             <span className="font-mono text-[26px] leading-[1.3] font-semibold tracking-[-0.04em] md:text-2xl">
-              {product.availableFishCount} ekor
+              {product.saldo_ekor} ekor
             </span>
             <span className="text-[13px] leading-[1.6] text-muted-foreground">
               Ikan di kolam penampungan
@@ -379,7 +398,7 @@ export function InventoryPage() {
           <Button
             type="button"
             variant="default"
-            onClick={() => openActionDialog('restock')}
+            onClick={() => openActionDialog('masuk')}
           >
             <Plus aria-hidden="true" />
             Tambah Stok Jual
@@ -388,7 +407,7 @@ export function InventoryPage() {
             type="button"
             variant="outline"
             disabled={isOutOfStock}
-            onClick={() => openActionDialog('mortality')}
+            onClick={() => openActionDialog('kematian')}
           >
             <Fish aria-hidden="true" />
             Catat Ikan Mati
@@ -396,7 +415,7 @@ export function InventoryPage() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => openActionDialog('correction')}
+            onClick={() => openActionDialog('koreksi')}
           >
             <Scale aria-hidden="true" />
             Koreksi Stok
@@ -470,9 +489,9 @@ export function InventoryPage() {
             disabled={exportingCsv !== null}
             onClick={() => {
               void exportCsv('inventory-movements', {
-                ...(reasonFilter ? { reason: reasonFilter } : {}),
-                ...(dateFrom ? { dateFrom } : {}),
-                ...(dateTo ? { dateTo } : {}),
+                ...(reasonFilter ? { jenis: reasonFilter } : {}),
+                ...(dateFrom ? { tanggal_mulai: dateFrom } : {}),
+                ...(dateTo ? { tanggal_akhir: dateTo } : {}),
               });
             }}
             className="w-full justify-center"
@@ -530,8 +549,14 @@ export function InventoryPage() {
               className="hidden overflow-x-auto rounded-[var(--radius-card)] border border-border bg-card focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none lg:block"
             >
               <table className="w-full border-collapse text-left text-xs">
+                <caption className="sr-only">
+                  Riwayat mutasi stok siap jual
+                </caption>
                 <thead className="bg-muted text-muted-foreground">
                   <tr>
+                    <th scope="col" className="px-4 py-4 font-medium">
+                      ID
+                    </th>
                     <th scope="col" className="px-4 py-4 font-medium">
                       Waktu
                     </th>
@@ -548,7 +573,7 @@ export function InventoryPage() {
                       Saldo Akhir
                     </th>
                     <th scope="col" className="px-4 py-4 font-medium">
-                      Referensi
+                      Referensi &amp; Keterangan
                     </th>
                     <th scope="col" className="px-4 py-4 font-medium">
                       Admin
@@ -557,30 +582,43 @@ export function InventoryPage() {
                 </thead>
                 <tbody className="divide-y divide-border text-foreground">
                   {movements.map((movement) => {
-                    const meta = REASON_META[movement.reason];
+                    const meta = REASON_META[movement.jenis];
                     return (
                       <tr key={movement.id}>
                         <td className="px-4 py-5 font-mono whitespace-nowrap">
-                          {formatMovementTimestamp(movement.createdAt)}
+                          {movement.id_mutasi}
+                        </td>
+                        <td className="px-4 py-5 font-mono whitespace-nowrap">
+                          {formatMovementTimestamp(movement.waktu)}
                         </td>
                         <td className="px-4 py-5 whitespace-nowrap">
                           {meta.label}
                         </td>
                         <td className="px-4 py-5 font-mono whitespace-nowrap">
-                          {formatSignedKg(movement.deltaWeightKg)}
+                          {formatSignedKg(movement.perubahan_kg)}
                         </td>
                         <td className="px-4 py-5 font-mono whitespace-nowrap">
-                          {formatSignedFish(movement.deltaFishCount)}
+                          {formatSignedFish(movement.perubahan_ekor)}
                         </td>
                         <td className="px-4 py-5 font-mono whitespace-nowrap">
-                          {formatKg(movement.balanceWeightKg)} kg •{' '}
-                          {movement.balanceFishCount} ekor
+                          {formatKg(movement.saldo_kg)} kg •{' '}
+                          {movement.saldo_ekor} ekor
                         </td>
                         <td className="px-4 py-5 [overflow-wrap:anywhere]">
-                          {movement.notes || '—'}
+                          <div className="grid gap-1">
+                            {movement.id_referensi && (
+                              <span className="font-mono text-[11px] font-medium text-foreground">
+                                {movement.id_referensi}
+                              </span>
+                            )}
+                            <span className="text-muted-foreground">
+                              {movement.keterangan ||
+                                (movement.id_referensi ? '' : '—')}
+                            </span>
+                          </div>
                         </td>
                         <td className="px-4 py-5 whitespace-nowrap">
-                          {movement.createdByName}
+                          {movement.admin}
                         </td>
                       </tr>
                     );
@@ -591,35 +629,38 @@ export function InventoryPage() {
 
             <div className="grid gap-3 lg:hidden">
               {movements.map((movement) => {
-                const meta = REASON_META[movement.reason];
+                const meta = REASON_META[movement.jenis];
                 return (
                   <div
                     key={movement.id}
                     className="grid gap-2 rounded-[var(--radius-control)] border border-border bg-card p-4"
                   >
                     <p className="text-sm font-medium [overflow-wrap:anywhere] text-foreground">
+                      <span className="font-mono">{movement.id_mutasi}</span> •{' '}
                       {meta.label}
-                      {movement.notes ? ` • ${movement.notes}` : ''}
+                      {movement.id_referensi
+                        ? ` (${movement.id_referensi})`
+                        : ''}
+                      {movement.keterangan ? ` • ${movement.keterangan}` : ''}
                     </p>
                     <p className="font-mono text-[13px] text-foreground">
-                      {formatSignedKg(movement.deltaWeightKg)} •{' '}
-                      {formatSignedFish(movement.deltaFishCount)}
+                      {formatSignedKg(movement.perubahan_kg)} •{' '}
+                      {formatSignedFish(movement.perubahan_ekor)}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      {formatMovementTimestamp(movement.createdAt)} • Saldo{' '}
-                      {formatKg(movement.balanceWeightKg)} kg •{' '}
-                      {movement.balanceFishCount} ekor •{' '}
-                      {movement.createdByName}
+                      {formatMovementTimestamp(movement.waktu)} • Saldo{' '}
+                      {formatKg(movement.saldo_kg)} kg • {movement.saldo_ekor}{' '}
+                      ekor • {movement.admin}
                     </p>
                   </div>
                 );
               })}
             </div>
 
-            {pagination.totalPages > 1 && (
+            {pagination.total_halaman > 1 && (
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <p className="font-mono text-xs text-muted-foreground">
-                  Halaman {pagination.page} dari {pagination.totalPages} (
+                  Halaman {pagination.halaman} dari {pagination.total_halaman} (
                   {pagination.total} mutasi)
                 </p>
                 <div className="flex items-center gap-2">
@@ -628,7 +669,7 @@ export function InventoryPage() {
                     variant="outline"
                     size="sm"
                     className="min-h-11 sm:min-h-9"
-                    disabled={pagination.page <= 1}
+                    disabled={pagination.halaman <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
                     <ChevronLeft aria-hidden="true" />
@@ -639,9 +680,9 @@ export function InventoryPage() {
                     variant="outline"
                     size="sm"
                     className="min-h-11 sm:min-h-9"
-                    disabled={pagination.page >= pagination.totalPages}
+                    disabled={pagination.halaman >= pagination.total_halaman}
                     onClick={() =>
-                      setPage((p) => Math.min(pagination.totalPages, p + 1))
+                      setPage((p) => Math.min(pagination.total_halaman, p + 1))
                     }
                   >
                     Berikutnya
@@ -674,6 +715,7 @@ export function InventoryPage() {
         sessionKey={dialogSessionKey}
         product={product}
         initialNotes={urlInitialNotes}
+        initialReferenceId={urlInitialReferenceId}
         harvestContext={urlHarvestContext}
         onClose={closeActionDialog}
         onSuccess={handleMovementSuccess}

@@ -1,71 +1,76 @@
 import { apiClient } from './client';
 import { describeApiError, type ApiFailure } from './error';
-import type { AdminProduct } from './product';
+import type { AdminProduct, SumberData } from './product';
 
 export type InventoryReason =
-  'restock' | 'mortality' | 'correction' | 'sale' | 'void_reversal';
+  'masuk' | 'kematian' | 'koreksi' | 'terjual' | 'batal_transaksi';
 
-export type ManualMovementReason = 'restock' | 'mortality' | 'correction';
+export type ManualMovementReason = 'masuk' | 'kematian' | 'koreksi';
 
 export interface InventoryMovement {
   id: string;
-  productId: string;
-  transactionId: string | null;
-  reason: InventoryReason;
-  deltaWeightKg: number;
-  deltaFishCount: number;
-  balanceWeightKg: number;
-  balanceFishCount: number;
-  notes: string;
-  createdBy: string;
-  createdByName: string;
-  createdAt: string;
+  id_mutasi: string;
+  id_produk: string;
+  id_transaksi_ref: string | null;
+  waktu: string;
+  jenis: InventoryReason;
+  perubahan_kg: number;
+  perubahan_ekor: number;
+  saldo_kg: number;
+  saldo_ekor: number;
+  id_referensi: string | null;
+  keterangan: string;
+  dibuat_oleh: string;
+  admin: string;
+  sumber_data: SumberData;
 }
 
 export interface MovementPagination {
-  page: number;
-  limit: number;
+  halaman: number;
+  batas: number;
   total: number;
-  totalPages: number;
+  total_halaman: number;
 }
 
 export type RecordMovementPayload =
   | {
-      reason: 'restock';
-      weightKg: number;
-      fishCount: number;
-      notes: string;
+      jenis: 'masuk';
+      berat_kg: number;
+      jumlah_ekor: number;
+      id_referensi?: string | null;
+      keterangan: string;
     }
   | {
-      reason: 'mortality';
-      weightKg: number;
-      fishCount: number;
-      notes: string;
+      jenis: 'kematian';
+      berat_kg: number;
+      jumlah_ekor: number;
+      keterangan: string;
     }
   | {
-      reason: 'correction';
-      deltaWeightKg: number;
-      deltaFishCount: number;
-      notes: string;
+      jenis: 'koreksi';
+      perubahan_kg: number;
+      perubahan_ekor: number;
+      keterangan: string;
     };
 
 export interface ListMovementsParams {
-  reason?: InventoryReason;
-  dateFrom?: string;
-  dateTo?: string;
-  page?: number;
-  limit?: number;
+  jenis?: InventoryReason;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  sumber_data?: SumberData;
+  halaman?: number;
+  batas?: number;
 }
 
 export interface RecordMovementResult {
-  product: AdminProduct;
-  movement: InventoryMovement;
+  produk: AdminProduct;
+  mutasi: InventoryMovement;
   message: string;
 }
 
 export interface ListMovementsResult {
-  movements: InventoryMovement[];
-  pagination: MovementPagination;
+  mutasi_stok: InventoryMovement[];
+  paginasi: MovementPagination;
 }
 
 export type InventoryApiFailure = ApiFailure;
@@ -80,11 +85,16 @@ export async function fetchInventoryMovements(
     '/admin/inventory/movements',
     {
       params: {
-        ...(params.reason ? { reason: params.reason } : {}),
-        ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
-        ...(params.dateTo ? { dateTo: params.dateTo } : {}),
-        page: params.page ?? 1,
-        limit: params.limit ?? 20,
+        ...(params.jenis ? { jenis: params.jenis } : {}),
+        ...(params.tanggal_mulai
+          ? { tanggal_mulai: params.tanggal_mulai }
+          : {}),
+        ...(params.tanggal_akhir
+          ? { tanggal_akhir: params.tanggal_akhir }
+          : {}),
+        ...(params.sumber_data ? { sumber_data: params.sumber_data } : {}),
+        halaman: params.halaman ?? 1,
+        batas: params.batas ?? 20,
       },
       ...(signal ? { signal } : {}),
     },

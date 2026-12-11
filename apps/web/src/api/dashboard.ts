@@ -1,67 +1,69 @@
 import { apiClient } from './client';
 import { describeApiError } from './error';
+import type { SumberData } from './product';
 import type { PickupMethod } from './transaction';
 
-export type SeriesGranularity = 'day' | 'week' | 'month';
+export type SeriesGranularity = 'hari' | 'minggu' | 'bulan';
 
 export interface DashboardPickupBreakdownItem {
-  pickupMethod: PickupMethod;
-  count: number;
-  percentage: number;
-  weightKg: number;
-  cashInflowIdr: number;
+  metode_pengambilan: PickupMethod;
+  jumlah: number;
+  persentase: number;
+  berat_kg: number;
+  total_rp: number;
 }
 
 export interface DashboardCashInflowPoint {
-  key: string;
+  kunci: string;
   label: string;
-  shortLabel: string;
-  compactLabel: string;
-  dateFrom: string;
-  dateTo: string;
-  cashInflowIdr: number;
-  transactionCount: number;
+  label_singkat: string;
+  label_ringkas: string;
+  tanggal_mulai: string;
+  tanggal_akhir: string;
+  total_rp: number;
+  jumlah_transaksi: number;
 }
 
 export interface DashboardSummary {
-  period: {
-    dateFrom: string;
-    dateTo: string;
-    seriesGranularity: SeriesGranularity;
+  periode: {
+    tanggal_mulai: string;
+    tanggal_akhir: string;
+    granularitas_seri: SeriesGranularity;
   };
-  stockSnapshot: {
-    availableWeightKg: number;
-    availableFishCount: number;
-    lowStockThresholdKg: number;
-    isLowStock: boolean;
-    currentPricePerKgIdr: number;
+  ringkasan_stok: {
+    saldo_kg: number;
+    saldo_ekor: number;
+    batas_stok_menipis_kg: number;
+    stok_menipis: boolean;
+    harga_per_kg_rp: number;
   };
-  sales: {
-    completedCount: number;
-    totalCashInflowIdr: number;
-    totalSoldWeightKg: number;
-    totalSoldFishCount: number;
-    avgRealizedPricePerKgIdr: number;
-    pickupBreakdown: DashboardPickupBreakdownItem[];
-    cashInflowSeries: DashboardCashInflowPoint[];
+  penjualan: {
+    jumlah_selesai: number;
+    total_rp: number;
+    total_berat_kg: number;
+    total_ekor: number;
+    rata_harga_per_kg_rp: number;
+    rincian_metode_pengambilan: DashboardPickupBreakdownItem[];
+    seri_kas_masuk: DashboardCashInflowPoint[];
   };
-  mortality: {
-    eventCount: number;
-    mortalityWeightKg: number;
-    mortalityFishCount: number;
-    estimatedMortalityLossIdr: number;
+  kematian: {
+    jumlah_kejadian: number;
+    berat_kg: number;
+    jumlah_ekor: number;
+    estimasi_kerugian_rp: number;
   };
-  harvestVsRestock: {
-    harvestedWeightKg: number;
-    harvestedFishCount: number;
-    restockedWeightKg: number;
-    restockedFishCount: number;
+  panen_vs_stok_masuk: {
+    panen_berat_kg: number;
+    panen_ekor: number;
+    masuk_berat_kg: number;
+    masuk_ekor: number;
   };
 }
 
 export interface DashboardSummaryParams {
-  dateFrom?: string;
-  dateTo?: string;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  sumber_data?: SumberData;
 }
 
 export const describeDashboardError = describeApiError;
@@ -74,8 +76,13 @@ export async function fetchDashboardSummary(
     '/admin/dashboard/summary',
     {
       params: {
-        ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
-        ...(params.dateTo ? { dateTo: params.dateTo } : {}),
+        ...(params.tanggal_mulai
+          ? { tanggal_mulai: params.tanggal_mulai }
+          : {}),
+        ...(params.tanggal_akhir
+          ? { tanggal_akhir: params.tanggal_akhir }
+          : {}),
+        ...(params.sumber_data ? { sumber_data: params.sumber_data } : {}),
       },
       ...(signal ? { signal } : {}),
     },

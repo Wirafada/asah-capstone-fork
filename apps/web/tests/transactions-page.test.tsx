@@ -20,7 +20,7 @@ const session = vi.hoisted(
       status: 'authenticated',
       user: {
         id: 'admin-1',
-        name: 'Fathir',
+        name: 'Pemilik',
         email: 'admin@example.test',
         role: 'admin',
       },
@@ -31,62 +31,69 @@ const session = vi.hoisted(
 const initialProduct: AdminProduct = {
   id: 'prod-1',
   slug: 'gurame-segar',
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  lowStockThresholdKg: 10,
-  availableWeightKg: 26.9,
-  availableFishCount: 73,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12, Bogor',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
-  isActive: true,
-  updatedAt: '2026-11-24T12:00:00.000Z',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 45000,
+  rata_ikan_per_kg: 2.5,
+  minimal_pemesanan_kg: 1,
+  batas_stok_menipis_kg: 10,
+  saldo_kg: 26.9,
+  saldo_ekor: 73,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  aktif: true,
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sistem',
+  ref_sumber: 'ADMIN',
+  diperbarui_pada: '2026-11-24T12:00:00+07:00',
 };
 
 const completedTx: TransactionRecord = {
   id: 'tx-1',
-  productId: 'prod-1',
-  transactionDate: '2026-11-24',
-  fishCount: 7,
-  weightKg: 3.1,
-  pricePerKgIdr: 45000,
-  cashInflowIdr: 139500,
-  pickupMethod: 'cod',
-  buyerName: 'Budi Santoso',
-  notes: 'Dibersihkan',
-  status: 'completed',
-  voidReason: null,
-  voidedAt: null,
-  voidedBy: null,
-  voidedByName: null,
-  createdBy: 'admin-1',
-  createdByName: 'Fathir',
-  createdAt: '2026-11-24T03:30:00.000Z',
+  id_transaksi: 'TRX0001',
+  id_produk: 'prod-1',
+  tanggal_transaksi: '2026-11-24',
+  waktu_dicatat: '2026-11-24T10:30:00+07:00',
+  nama_pembeli: 'Budi Santoso',
+  berat_kg: 3.1,
+  jumlah_ekor: 7,
+  harga_per_kg_rp: 45000,
+  total_rp: 139500,
+  metode_pengambilan: 'cod',
+  status: 'selesai',
+  alasan_pembatalan: null,
+  waktu_dibatalkan: null,
+  catatan: 'Dibersihkan',
+  sumber_data: 'sistem',
+  dibatalkan_oleh: null,
+  nama_pembatal: null,
+  dibuat_oleh: 'admin-1',
+  nama_pembuat: 'Pemilik',
 };
 
 const voidedTx: TransactionRecord = {
   id: 'tx-2',
-  productId: 'prod-1',
-  transactionDate: '2026-11-23',
-  fishCount: 7,
-  weightKg: 3.1,
-  pricePerKgIdr: 45000,
-  cashInflowIdr: 139500,
-  pickupMethod: 'pickup_at_store',
-  buyerName: 'Rina',
-  notes: 'Salah catat',
-  status: 'voided',
-  voidReason: 'Salah memasukkan berat transaksi',
-  voidedAt: '2026-11-23T05:00:00.000Z',
-  voidedBy: 'admin-1',
-  voidedByName: 'Fathir',
-  createdBy: 'admin-1',
-  createdByName: 'Fathir',
-  createdAt: '2026-11-23T03:00:00.000Z',
+  id_transaksi: 'TRX0002',
+  id_produk: 'prod-1',
+  tanggal_transaksi: '2026-11-23',
+  waktu_dicatat: '2026-11-23T10:00:00+07:00',
+  nama_pembeli: 'Rina',
+  berat_kg: 3.1,
+  jumlah_ekor: 7,
+  harga_per_kg_rp: 45000,
+  total_rp: 139500,
+  metode_pengambilan: 'lokasi',
+  status: 'dibatalkan',
+  alasan_pembatalan: 'Salah memasukkan berat transaksi',
+  waktu_dibatalkan: '2026-11-23T12:00:00+07:00',
+  catatan: 'Salah catat',
+  sumber_data: 'sistem',
+  dibatalkan_oleh: 'admin-1',
+  nama_pembatal: 'Pemilik',
+  dibuat_oleh: 'admin-1',
+  nama_pembuat: 'Pemilik',
 };
 
 vi.mock('../src/hooks/use-auth', () => ({ useAuth: () => session }));
@@ -130,14 +137,14 @@ beforeEach(() => {
 
   vi.mocked(fetchAdminProduct).mockResolvedValue(initialProduct);
   vi.mocked(fetchTransactions).mockResolvedValue({
-    transactions: [completedTx, voidedTx],
-    summary: {
-      completedCount: 1,
-      totalCashInflowIdr: 139500,
-      totalSoldWeightKg: 3.1,
-      totalSoldFishCount: 7,
+    transaksi: [completedTx, voidedTx],
+    ringkasan: {
+      jumlah_selesai: 1,
+      total_rp: 139500,
+      total_berat_kg: 3.1,
+      total_ekor: 7,
     },
-    pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+    paginasi: { halaman: 1, batas: 20, total: 2, total_halaman: 1 },
   });
 });
 
@@ -148,36 +155,40 @@ describe('TransactionsPage', () => {
     const savedTx: TransactionRecord = {
       ...completedTx,
       id: 'tx-3',
-      transactionDate: today,
-      fishCount: 7,
-      weightKg: 3.1,
-      pricePerKgIdr: 43000,
-      cashInflowIdr: 133300,
-      pickupMethod: 'deliver',
-      buyerName: 'Warung Sari',
-      notes: 'Antar jam 10',
+      id_transaksi: 'TRX0003',
+      tanggal_transaksi: today,
+      jumlah_ekor: 7,
+      berat_kg: 3.1,
+      harga_per_kg_rp: 43000,
+      total_rp: 133300,
+      metode_pengambilan: 'antar',
+      nama_pembeli: 'Warung Sari',
+      catatan: 'Antar jam 10',
     };
 
     vi.mocked(createTransaction).mockResolvedValueOnce({
-      transaction: savedTx,
-      product: {
+      transaksi: savedTx,
+      produk: {
         ...initialProduct,
-        availableWeightKg: 23.8,
-        availableFishCount: 66,
+        saldo_kg: 23.8,
+        saldo_ekor: 66,
       },
-      movement: {
+      mutasi: {
         id: 'mov-3',
-        productId: 'prod-1',
-        transactionId: 'tx-3',
-        reason: 'sale',
-        deltaWeightKg: -3.1,
-        deltaFishCount: -7,
-        balanceWeightKg: 23.8,
-        balanceFishCount: 66,
-        notes: 'Penjualan • Warung Sari',
-        createdBy: 'admin-1',
-        createdByName: 'Fathir',
-        createdAt: '2026-11-24T03:30:00.000Z',
+        id_mutasi: 'MS0003',
+        id_produk: 'prod-1',
+        id_transaksi_ref: 'tx-3',
+        waktu: '2026-11-24T10:30:00+07:00',
+        jenis: 'terjual',
+        perubahan_kg: -3.1,
+        perubahan_ekor: -7,
+        saldo_kg: 23.8,
+        saldo_ekor: 66,
+        id_referensi: 'TRX0003',
+        keterangan: 'Penjualan • Warung Sari',
+        dibuat_oleh: 'admin-1',
+        admin: 'Pemilik',
+        sumber_data: 'sistem',
       },
       message: 'Transaksi penjualan berhasil disimpan.',
     });
@@ -188,7 +199,6 @@ describe('TransactionsPage', () => {
       await screen.findByText(/Stok tersedia: 26,90 kg • 73 ekor/i),
     ).toBeInTheDocument();
 
-    // Default filter is 7 Hari Terakhir
     expect(
       screen.getByRole('button', { name: /7 Hari Terakhir/i }),
     ).toBeInTheDocument();
@@ -223,13 +233,13 @@ describe('TransactionsPage', () => {
 
     await waitFor(() => {
       expect(createTransaction).toHaveBeenCalledWith({
-        transactionDate: today,
-        fishCount: 7,
-        weightKg: 3.1,
-        pricePerKgIdr: 43000,
-        pickupMethod: 'deliver',
-        buyerName: 'Warung Sari',
-        notes: 'Antar jam 10',
+        tanggal_transaksi: today,
+        jumlah_ekor: 7,
+        berat_kg: 3.1,
+        harga_per_kg_rp: 43000,
+        metode_pengambilan: 'antar',
+        nama_pembeli: 'Warung Sari',
+        catatan: 'Antar jam 10',
       });
     });
 
@@ -238,6 +248,9 @@ describe('TransactionsPage', () => {
     });
     expect(
       within(dialog).getByText(/\*STRUK PEMBELIAN — USAHA GURAME\*/),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(/No\. Transaksi: TRX0003/),
     ).toBeInTheDocument();
     expect(
       within(dialog).getByText(/Pengambilan: Diantar/),
@@ -267,24 +280,27 @@ describe('TransactionsPage', () => {
   it('shows insufficient stock warning and opens InventoryDialog in-place without losing form state', async () => {
     const user = userEvent.setup();
     vi.mocked(recordInventoryMovement).mockResolvedValueOnce({
-      product: {
+      produk: {
         ...initialProduct,
-        availableWeightKg: 36.9,
-        availableFishCount: 103,
+        saldo_kg: 36.9,
+        saldo_ekor: 103,
       },
-      movement: {
+      mutasi: {
         id: 'mov-restock',
-        productId: 'prod-1',
-        transactionId: null,
-        reason: 'restock',
-        deltaWeightKg: 10,
-        deltaFishCount: 30,
-        balanceWeightKg: 36.9,
-        balanceFishCount: 103,
-        notes: 'Tambah dari kolam',
-        createdBy: 'admin-1',
-        createdByName: 'Fathir',
-        createdAt: '2026-11-24T04:00:00.000Z',
+        id_mutasi: 'MS0004',
+        id_produk: 'prod-1',
+        id_transaksi_ref: null,
+        waktu: '2026-11-24T11:00:00+07:00',
+        jenis: 'masuk',
+        perubahan_kg: 10,
+        perubahan_ekor: 30,
+        saldo_kg: 36.9,
+        saldo_ekor: 103,
+        id_referensi: null,
+        keterangan: 'Tambah dari kolam',
+        dibuat_oleh: 'admin-1',
+        admin: 'Pemilik',
+        sumber_data: 'sistem',
       },
       message: 'Stok siap jual berhasil ditambahkan.',
     });
@@ -316,14 +332,14 @@ describe('TransactionsPage', () => {
 
     await waitFor(() => {
       expect(recordInventoryMovement).toHaveBeenCalledWith({
-        reason: 'restock',
-        weightKg: 10,
-        fishCount: 30,
-        notes: '',
+        jenis: 'masuk',
+        berat_kg: 10,
+        jumlah_ekor: 30,
+        id_referensi: null,
+        keterangan: '',
       });
     });
 
-    // Form inputs are preserved and live stock is updated
     expect(screen.getByLabelText(/Berat Terjual/i)).not.toHaveAttribute(
       'aria-invalid',
       'true',
@@ -337,6 +353,7 @@ describe('TransactionsPage', () => {
     expect(
       screen.queryByText(/melebihi stok siap jual/i),
     ).not.toBeInTheDocument();
+    expect(fetchTransactions).toHaveBeenCalledTimes(1);
   });
 
   it('links insufficient-stock alerts via aria-describedby and keeps Reset ke harga produk visible when price is cleared', async () => {
@@ -374,32 +391,35 @@ describe('TransactionsPage', () => {
   it('copies row receipt in 1 click, hides copy on voided rows, and voids a transaction with reason', async () => {
     const { user, writeText } = setupUserWithClipboard();
     vi.mocked(voidTransaction).mockResolvedValueOnce({
-      transaction: {
+      transaksi: {
         ...completedTx,
-        status: 'voided',
-        voidReason: 'Salah timbang',
-        voidedAt: '2026-11-24T04:00:00.000Z',
-        voidedBy: 'admin-1',
-        voidedByName: 'Fathir',
+        status: 'dibatalkan',
+        alasan_pembatalan: 'Salah timbang',
+        waktu_dibatalkan: '2026-11-24T11:00:00+07:00',
+        dibatalkan_oleh: 'admin-1',
+        nama_pembatal: 'Pemilik',
       },
-      product: {
+      produk: {
         ...initialProduct,
-        availableWeightKg: 30,
-        availableFishCount: 80,
+        saldo_kg: 30,
+        saldo_ekor: 80,
       },
-      movement: {
+      mutasi: {
         id: 'mov-void',
-        productId: 'prod-1',
-        transactionId: 'tx-1',
-        reason: 'void_reversal',
-        deltaWeightKg: 3.1,
-        deltaFishCount: 7,
-        balanceWeightKg: 30,
-        balanceFishCount: 80,
-        notes: 'Salah timbang',
-        createdBy: 'admin-1',
-        createdByName: 'Fathir',
-        createdAt: '2026-11-24T04:00:00.000Z',
+        id_mutasi: 'MS0005',
+        id_produk: 'prod-1',
+        id_transaksi_ref: 'tx-1',
+        waktu: '2026-11-24T11:00:00+07:00',
+        jenis: 'batal_transaksi',
+        perubahan_kg: 3.1,
+        perubahan_ekor: 7,
+        saldo_kg: 30,
+        saldo_ekor: 80,
+        id_referensi: 'TRX0001',
+        keterangan: 'Salah timbang',
+        dibuat_oleh: 'admin-1',
+        admin: 'Pemilik',
+        sumber_data: 'sistem',
       },
       message: 'Transaksi berhasil dibatalkan dan stok dipulihkan.',
     });
@@ -410,8 +430,8 @@ describe('TransactionsPage', () => {
       name: /Daftar Transaksi/i,
     });
     const rows = within(tableRegion).getAllByRole('row');
-    // Header + 2 rows; only the completed row has "Salin Struk WA" and "Batalkan"
     expect(rows).toHaveLength(3);
+    expect(within(tableRegion).getByText('TRX0001')).toBeInTheDocument();
     expect(
       within(tableRegion).getAllByRole('button', { name: /Salin Struk WA/i }),
     ).toHaveLength(1);
@@ -434,11 +454,10 @@ describe('TransactionsPage', () => {
       name: /Batalkan Transaksi/i,
     });
     expect(
-      within(voidDialog).getByText(/24 Nov 2026 • Budi Santoso/),
+      within(voidDialog).getByText(/TRX0001 • 24 Nov 2026 • Budi Santoso/),
     ).toBeInTheDocument();
     expect(within(voidDialog).getByText(/\+3,10 kg/)).toBeInTheDocument();
 
-    // Validation requires voidReason
     await user.click(
       within(voidDialog).getByRole('button', { name: /Batalkan Transaksi/i }),
     );
@@ -457,7 +476,7 @@ describe('TransactionsPage', () => {
 
     await waitFor(() => {
       expect(voidTransaction).toHaveBeenCalledWith('tx-1', {
-        voidReason: 'Salah timbang',
+        alasan_pembatalan: 'Salah timbang',
       });
     });
 
@@ -476,18 +495,19 @@ describe('TransactionsPage', () => {
     const backdatedTx: TransactionRecord = {
       ...completedTx,
       id: 'tx-backdated',
-      transactionDate: '2026-11-22',
-      createdAt: '2026-11-24T03:30:00.000Z',
+      id_transaksi: 'TRX0099',
+      tanggal_transaksi: '2026-11-22',
+      waktu_dicatat: '2026-11-24T10:30:00+07:00',
     };
     vi.mocked(fetchTransactions).mockResolvedValueOnce({
-      transactions: [completedTx, backdatedTx],
-      summary: {
-        completedCount: 2,
-        totalCashInflowIdr: 279000,
-        totalSoldWeightKg: 6.2,
-        totalSoldFishCount: 14,
+      transaksi: [completedTx, backdatedTx],
+      ringkasan: {
+        jumlah_selesai: 2,
+        total_rp: 279000,
+        total_berat_kg: 6.2,
+        total_ekor: 14,
       },
-      pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+      paginasi: { halaman: 1, batas: 20, total: 2, total_halaman: 1 },
     });
 
     openTransactionsPage();
@@ -513,14 +533,14 @@ describe('TransactionsPage', () => {
     vi.mocked(fetchTransactions)
       .mockRejectedValueOnce(new Error('Network fail'))
       .mockResolvedValue({
-        transactions: [],
-        summary: {
-          completedCount: 0,
-          totalCashInflowIdr: 0,
-          totalSoldWeightKg: 0,
-          totalSoldFishCount: 0,
+        transaksi: [],
+        ringkasan: {
+          jumlah_selesai: 0,
+          total_rp: 0,
+          total_berat_kg: 0,
+          total_ekor: 0,
         },
-        pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+        paginasi: { halaman: 1, batas: 20, total: 0, total_halaman: 1 },
       });
 
     openTransactionsPage('?action=create');
@@ -539,16 +559,16 @@ describe('TransactionsPage', () => {
     );
     await user.selectOptions(
       screen.getByLabelText(/Filter status transaksi/i),
-      'completed',
+      'selesai',
     );
 
     await waitFor(() => {
       expect(fetchTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          pickupMethod: 'cod',
-          status: 'completed',
-          page: 1,
-          limit: 20,
+          metode_pengambilan: 'cod',
+          status: 'selesai',
+          halaman: 1,
+          batas: 20,
         }),
         expect.any(AbortSignal),
       );
@@ -558,10 +578,10 @@ describe('TransactionsPage', () => {
     await user.click(screen.getByRole('button', { name: 'Unduh CSV' }));
     await waitFor(() =>
       expect(downloadCsvExport).toHaveBeenCalledWith('transactions', {
-        dateFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-        pickupMethod: 'cod',
-        status: 'completed',
+        tanggal_mulai: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        tanggal_akhir: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        metode_pengambilan: 'cod',
+        status: 'selesai',
       }),
     );
   });

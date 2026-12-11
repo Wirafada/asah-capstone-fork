@@ -79,10 +79,21 @@ function getSummarySubtitle(
   return `Total Panen ${formatDateRangeLabel(dateFrom, dateTo)}${pondSuffix}`;
 }
 
+function buildHarvestQueryKey(params: {
+  dateFrom: string;
+  dateTo: string;
+  pondFilter: string;
+  page: number;
+  refreshTick: number;
+}): string {
+  return JSON.stringify(params);
+}
+
 function getHarvestAccessibleContext(harvest: HarvestRecord): string {
-  const dateLabel = formatCalendarDate(harvest.harvestDate);
-  const pond = harvest.pondLocation.trim();
-  return pond ? `panen ${dateLabel} ${pond}` : `panen ${dateLabel}`;
+  const dateLabel = formatCalendarDate(harvest.tanggal_panen);
+  const pond = harvest.kolam.trim();
+  const base = pond ? `panen ${dateLabel} ${pond}` : `panen ${dateLabel}`;
+  return `${harvest.id_panen} (${base})`;
 }
 
 export function HarvestsPage() {
@@ -102,14 +113,14 @@ export function HarvestsPage() {
 
   const [harvests, setHarvests] = useState<HarvestRecord[]>([]);
   const [summary, setSummary] = useState<HarvestSummary>({
-    totalHarvestedWeightKg: 0,
-    totalHarvestedFishCount: 0,
+    total_berat_kg: 0,
+    total_ekor: 0,
   });
   const [pagination, setPagination] = useState<HarvestPagination>({
-    page: 1,
-    limit: PAGE_LIMIT,
+    halaman: 1,
+    batas: PAGE_LIMIT,
     total: 0,
-    totalPages: 1,
+    total_halaman: 1,
   });
   const [listError, setListError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -126,6 +137,7 @@ export function HarvestsPage() {
   const createDateInputRef = useRef<HTMLInputElement>(null);
   const historyHeadingRef = useRef<HTMLHeadingElement>(null);
   const fetchController = useRef<AbortController | null>(null);
+  const skipFetchKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (searchParams.get('action') === 'create') {
@@ -152,7 +164,7 @@ export function HarvestsPage() {
 
   const queryKey = useMemo(
     () =>
-      JSON.stringify({
+      buildHarvestQueryKey({
         dateFrom,
         dateTo,
         pondFilter,
@@ -163,30 +175,44 @@ export function HarvestsPage() {
   );
 
   useEffect(() => {
+    const shouldSkip = skipFetchKeyRef.current === queryKey;
+    skipFetchKeyRef.current = null;
+    if (shouldSkip) {
+      return;
+    }
+
     fetchController.current?.abort();
     const controller = new AbortController();
     fetchController.current = controller;
 
     void fetchHarvests(
       {
-        ...(dateFrom ? { dateFrom } : {}),
-        ...(dateTo ? { dateTo } : {}),
-        ...(pondFilter ? { pondLocation: pondFilter } : {}),
-        page,
-        limit: PAGE_LIMIT,
+        ...(dateFrom ? { tanggal_mulai: dateFrom } : {}),
+        ...(dateTo ? { tanggal_akhir: dateTo } : {}),
+        ...(pondFilter ? { kolam: pondFilter } : {}),
+        halaman: page,
+        batas: PAGE_LIMIT,
       },
       controller.signal,
     ).then(
       (data) => {
         if (controller.signal.aborted) return;
-        setHarvests(data.harvests);
-        setSummary(data.summary);
-        setPagination(data.pagination);
-        if (data.pagination.page !== page) {
-          setPage(data.pagination.page);
+        setHarvests(data.panen);
+        setSummary(data.ringkasan);
+        setPagination(data.paginasi);
+        const effectiveKey = buildHarvestQueryKey({
+          dateFrom,
+          dateTo,
+          pondFilter,
+          page: data.paginasi.halaman,
+          refreshTick,
+        });
+        if (data.paginasi.halaman !== page) {
+          skipFetchKeyRef.current = effectiveKey;
+          setPage(data.paginasi.halaman);
         }
         setListError(null);
-        setResolvedQueryKey(queryKey);
+        setResolvedQueryKey(effectiveKey);
       },
       (failure) => {
         if (controller.signal.aborted) return;
@@ -198,16 +224,17 @@ export function HarvestsPage() {
     return () => {
       controller.abort();
     };
-  }, [dateFrom, dateTo, page, pondFilter, queryKey]);
+  }, [dateFrom, dateTo, page, pondFilter, queryKey, refreshTick]);
 
   const loading = resolvedQueryKey !== queryKey;
 
   function openRestockShortcut(harvest: HarvestRecord) {
     const params = new URLSearchParams({
-      action: 'restock',
+      action: 'masuk',
+      idReferensi: harvest.id_panen,
       notes: buildHarvestRestockNote(harvest),
-      harvestWeight: harvest.weightKg.toFixed(2),
-      harvestFish: String(harvest.fishCount),
+      harvestWeight: harvest.berat_kg.toFixed(2),
+      harvestFish: String(harvest.jumlah_ekor),
     });
     navigate(`/dashboard/inventory?${params.toString()}`, {
       state: { returnTo: '/dashboard/harvests' },
@@ -276,8 +303,8 @@ export function HarvestsPage() {
                 Riwayat Panen
               </h2>
               <p className="font-mono text-2xl font-semibold tracking-[-0.02em] text-foreground">
-                {summary.totalHarvestedFishCount.toLocaleString('id-ID')} ekor •{' '}
-                {formatKg(summary.totalHarvestedWeightKg)} kg
+                {summary.total_ekor.toLocaleString('id-ID')} ekor •{' '}
+                {formatKg(summary.total_berat_kg)} kg
               </p>
               <p className="text-[13px] leading-[1.6] text-muted-foreground">
                 {summarySubtitle}
@@ -285,7 +312,11 @@ export function HarvestsPage() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-              <search className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)]">
+              <div
+                role="search"
+                aria-label="Filter riwayat panen"
+                className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-[auto_minmax(0,1fr)]"
+              >
                 <DateRangePopover
                   id="harvest-date-range-popover"
                   triggerLabel={triggerLabel}
@@ -347,7 +378,7 @@ export function HarvestsPage() {
                     </button>
                   )}
                 </div>
-              </search>
+              </div>
 
               <Button
                 type="button"
@@ -356,9 +387,9 @@ export function HarvestsPage() {
                 aria-label="Unduh CSV riwayat panen"
                 onClick={() => {
                   void exportCsv('harvests', {
-                    ...(dateFrom ? { dateFrom } : {}),
-                    ...(dateTo ? { dateTo } : {}),
-                    ...(pondFilter ? { pondLocation: pondFilter } : {}),
+                    ...(dateFrom ? { tanggal_mulai: dateFrom } : {}),
+                    ...(dateTo ? { tanggal_akhir: dateTo } : {}),
+                    ...(pondFilter ? { kolam: pondFilter } : {}),
                   });
                 }}
                 className="w-full justify-center sm:w-auto"
@@ -423,6 +454,9 @@ export function HarvestsPage() {
                   <thead className="bg-muted text-muted-foreground">
                     <tr>
                       <th scope="col" className="px-3 py-3 font-medium">
+                        ID
+                      </th>
+                      <th scope="col" className="px-3 py-3 font-medium">
                         Tanggal
                       </th>
                       <th scope="col" className="px-3 py-3 font-medium">
@@ -448,19 +482,22 @@ export function HarvestsPage() {
                       return (
                         <tr key={harvest.id} className="align-top">
                           <td className="px-3 py-3 font-mono whitespace-nowrap">
-                            {formatCalendarDate(harvest.harvestDate)}
+                            {harvest.id_panen}
+                          </td>
+                          <td className="px-3 py-3 font-mono whitespace-nowrap">
+                            {formatCalendarDate(harvest.tanggal_panen)}
                           </td>
                           <td className="px-3 py-3 text-[13px]">
-                            {harvest.pondLocation || '—'}
+                            {harvest.kolam || '—'}
                           </td>
                           <td className="px-3 py-3 font-mono whitespace-nowrap">
-                            {harvest.fishCount} ekor
+                            {harvest.jumlah_ekor} ekor
                           </td>
                           <td className="px-3 py-3 font-mono whitespace-nowrap">
-                            {formatKg(harvest.weightKg)} kg
+                            {formatKg(harvest.berat_kg)} kg
                           </td>
                           <td className="px-3 py-3 leading-[1.6] [overflow-wrap:anywhere]">
-                            {harvest.notes || '—'}
+                            {harvest.catatan || '—'}
                           </td>
                           <td className="px-3 py-3">
                             <div className="grid min-w-[168px] gap-2">
@@ -516,20 +553,21 @@ export function HarvestsPage() {
                     <div key={harvest.id} className="grid gap-3 p-3">
                       <div className="grid gap-1">
                         <p className="font-mono text-xs text-foreground">
-                          {formatCalendarDate(harvest.harvestDate)}
+                          {harvest.id_panen} •{' '}
+                          {formatCalendarDate(harvest.tanggal_panen)}
                         </p>
                         <p className="text-[13px] text-foreground">
-                          {harvest.pondLocation || '—'}
+                          {harvest.kolam || '—'}
                         </p>
                         <p className="font-mono text-xs text-foreground">
-                          {harvest.fishCount} ekor
+                          {harvest.jumlah_ekor} ekor
                         </p>
                         <p className="font-mono text-xs text-foreground">
-                          {formatKg(harvest.weightKg)} kg
+                          {formatKg(harvest.berat_kg)} kg
                         </p>
-                        {harvest.notes && (
+                        {harvest.catatan && (
                           <p className="text-xs leading-[1.6] [overflow-wrap:anywhere] text-foreground">
-                            {harvest.notes}
+                            {harvest.catatan}
                           </p>
                         )}
                       </div>
@@ -570,11 +608,11 @@ export function HarvestsPage() {
                 })}
               </div>
 
-              {pagination.totalPages > 1 && (
+              {pagination.total_halaman > 1 && (
                 <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
                   <p className="font-mono text-xs text-muted-foreground">
-                    Halaman {pagination.page} dari {pagination.totalPages} (
-                    {pagination.total} catatan)
+                    Halaman {pagination.halaman} dari {pagination.total_halaman}{' '}
+                    ({pagination.total} catatan)
                   </p>
                   <div className="flex items-center gap-2">
                     <Button
@@ -582,7 +620,7 @@ export function HarvestsPage() {
                       variant="outline"
                       size="sm"
                       className="min-h-11 sm:min-h-9"
-                      disabled={pagination.page <= 1}
+                      disabled={pagination.halaman <= 1}
                       onClick={() => setPage((p) => Math.max(1, p - 1))}
                     >
                       <ChevronLeft aria-hidden="true" />
@@ -593,9 +631,11 @@ export function HarvestsPage() {
                       variant="outline"
                       size="sm"
                       className="min-h-11 sm:min-h-9"
-                      disabled={pagination.page >= pagination.totalPages}
+                      disabled={pagination.halaman >= pagination.total_halaman}
                       onClick={() =>
-                        setPage((p) => Math.min(pagination.totalPages, p + 1))
+                        setPage((p) =>
+                          Math.min(pagination.total_halaman, p + 1),
+                        )
                       }
                     >
                       Berikutnya
@@ -632,7 +672,9 @@ export function HarvestsPage() {
             setPage((p) => Math.max(1, p - 1));
           }
           setRefreshTick((t) => t + 1);
-          historyHeadingRef.current?.focus();
+          window.requestAnimationFrame(() => {
+            historyHeadingRef.current?.focus();
+          });
         }}
       />
     </div>

@@ -101,10 +101,16 @@ export function ActionSheet({
           event.preventDefault();
         }
       }}
-      onClose={() => {
-        if (dismissible) {
-          onClose();
+      onClose={(event) => {
+        const dialog = event.currentTarget;
+        dialog.returnValue = '';
+        if (!dismissible) {
+          if (open && !dialog.open && typeof dialog.showModal === 'function') {
+            dialog.showModal();
+          }
+          return;
         }
+        onClose();
       }}
       className="fixed inset-x-0 top-auto bottom-0 m-0 mx-auto max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-border bg-card p-6 text-foreground shadow-lg sm:inset-0 sm:m-auto sm:rounded-[var(--radius-card)]"
     >

@@ -34,6 +34,7 @@ import {
   formatFishRange,
   formatKg,
   formatRupiah,
+  isValidHttpUrl,
   numberToHundredths,
 } from '@/lib/format';
 import {
@@ -100,9 +101,9 @@ function StorefrontFooter({ product }: { product: PublicProduct | null }) {
       <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 py-8 sm:px-8 md:grid-cols-[1fr_auto] md:items-end">
         <div className="grid gap-4">
           <p className="text-[15px] font-semibold">Usaha Gurame</p>
-          {product && (product.storeAddress || product.operatingHours) && (
+          {product && (product.alamat || product.jam_operasional) && (
             <dl className="grid gap-3 text-[13px] leading-[1.6]">
-              {product.storeAddress && (
+              {product.alamat && (
                 <div className="flex items-start gap-3">
                   <MapPin
                     className="mt-0.5 size-[18px] shrink-0 text-primary"
@@ -110,13 +111,11 @@ function StorefrontFooter({ product }: { product: PublicProduct | null }) {
                   />
                   <div>
                     <dt className="font-medium text-foreground">Alamat</dt>
-                    <dd className="text-muted-foreground">
-                      {product.storeAddress}
-                    </dd>
+                    <dd className="text-muted-foreground">{product.alamat}</dd>
                   </div>
                 </div>
               )}
-              {product.operatingHours && (
+              {product.jam_operasional && (
                 <div className="flex items-start gap-3">
                   <Clock
                     className="mt-0.5 size-[18px] shrink-0 text-primary"
@@ -127,7 +126,7 @@ function StorefrontFooter({ product }: { product: PublicProduct | null }) {
                       Jam operasional
                     </dt>
                     <dd className="font-mono text-muted-foreground">
-                      {product.operatingHours}
+                      {product.jam_operasional}
                     </dd>
                   </div>
                 </div>
@@ -148,13 +147,17 @@ function StorefrontFooter({ product }: { product: PublicProduct | null }) {
 
 function ProductHero({ product }: { product: PublicProduct }) {
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
+  const safeImageUrl =
+    product.url_foto && isValidHttpUrl(product.url_foto)
+      ? product.url_foto
+      : null;
   const imageSrc =
-    product.imageUrl && product.imageUrl !== failedImageUrl
-      ? product.imageUrl
+    safeImageUrl && safeImageUrl !== failedImageUrl
+      ? safeImageUrl
       : gurameFallback;
-  const inStock = numberToHundredths(product.availableWeightKg) > 0;
+  const inStock = numberToHundredths(product.saldo_kg) > 0;
   const stockLabel = inStock
-    ? `Stok tersedia: ${formatKg(product.availableWeightKg)} kg`
+    ? `Stok tersedia: ${formatKg(product.saldo_kg)} kg`
     : 'Stok sedang kosong';
 
   return (
@@ -162,12 +165,14 @@ function ProductHero({ product }: { product: PublicProduct }) {
       <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-border bg-muted">
         <img
           src={imageSrc}
-          alt={`Foto ${product.name}`}
+          alt={`Foto ${product.nama_produk}`}
           width={1200}
           height={900}
           decoding="async"
+          fetchPriority="high"
+          referrerPolicy="no-referrer"
           onError={() => {
-            if (product.imageUrl) setFailedImageUrl(product.imageUrl);
+            if (product.url_foto) setFailedImageUrl(product.url_foto);
           }}
           className="aspect-[4/3] w-full object-cover"
         />
@@ -186,24 +191,24 @@ function ProductHero({ product }: { product: PublicProduct }) {
             {stockLabel}
           </Badge>
           <Badge variant="neutral" className="font-mono">
-            ~{formatFishPerKg(product.avgFishPerKg)} ekor/kg
+            ~{formatFishPerKg(product.rata_ikan_per_kg)} ekor/kg
           </Badge>
         </div>
         <h1
           id="storefront-product-name"
           className="text-3xl leading-[1.15] font-semibold tracking-[-0.03em] sm:text-4xl"
         >
-          {product.name}
+          {product.nama_produk}
         </h1>
         <p className="font-mono text-2xl font-semibold sm:text-[28px]">
-          {formatRupiah(product.pricePerKgIdr)}
+          {formatRupiah(product.harga_per_kg_rp)}
           <span className="ml-1 text-base font-normal text-muted-foreground">
             / kg
           </span>
         </p>
-        {product.description && (
+        {product.deskripsi && (
           <p className="max-w-prose text-[15px] leading-[1.7] whitespace-pre-line text-muted-foreground">
-            {product.description}
+            {product.deskripsi}
           </p>
         )}
       </div>
@@ -242,20 +247,23 @@ function OrderCalculator({ product }: { product: PublicProduct }) {
   const weightErrorId = `${idPrefix}-weight-error`;
   const nameId = `${idPrefix}-name`;
   const [weightInput, setWeightInput] = useState(() =>
-    getDefaultOrderWeightInput(product.minOrderKg),
+    getDefaultOrderWeightInput(product.minimal_pemesanan_kg),
   );
   const [customerName, setCustomerName] = useState('');
   const [pickupMethod, setPickupMethod] =
-    useState<StorefrontPickupMethod>('pickup_at_store');
+    useState<StorefrontPickupMethod>('lokasi');
 
-  const evaluation = evaluateOrderWeight(weightInput, product.minOrderKg);
+  const evaluation = evaluateOrderWeight(
+    weightInput,
+    product.minimal_pemesanan_kg,
+  );
   const weightHundredths = evaluation.hundredths;
   const weightKg = weightHundredths !== null ? weightHundredths / 100 : null;
   const minOrderHundredths = Math.max(
     1,
-    numberToHundredths(product.minOrderKg),
+    numberToHundredths(product.minimal_pemesanan_kg),
   );
-  const availableHundredths = numberToHundredths(product.availableWeightKg);
+  const availableHundredths = numberToHundredths(product.saldo_kg);
   const outOfStock = availableHundredths <= 0;
   const exceedsStock =
     !outOfStock &&
@@ -265,32 +273,34 @@ function OrderCalculator({ product }: { product: PublicProduct }) {
     exceedsStock && availableHundredths >= minOrderHundredths;
   const estimatedTotalIdr =
     weightHundredths !== null
-      ? calculateCashInflowIdr(weightHundredths, product.pricePerKgIdr)
+      ? calculateCashInflowIdr(weightHundredths, product.harga_per_kg_rp)
       : null;
   const fishRange =
-    weightKg !== null ? formatFishRange(weightKg, product.avgFishPerKg) : null;
+    weightKg !== null
+      ? formatFishRange(weightKg, product.rata_ikan_per_kg)
+      : null;
   const pickup = getStorefrontPickupOption(pickupMethod);
 
   let whatsappMessage: string | null = null;
   if (outOfStock) {
     whatsappMessage = buildWhatsappStockInquiryMessage(
       weightKg !== null
-        ? { productName: product.name, weightKg }
-        : { productName: product.name },
+        ? { productName: product.nama_produk, weightKg }
+        : { productName: product.nama_produk },
     );
   } else if (weightKg !== null) {
     whatsappMessage = buildWhatsappOrderMessage({
-      productName: product.name,
+      productName: product.nama_produk,
       weightKg,
-      pricePerKgIdr: product.pricePerKgIdr,
-      avgFishPerKg: product.avgFishPerKg,
+      pricePerKgIdr: product.harga_per_kg_rp,
+      avgFishPerKg: product.rata_ikan_per_kg,
       pickupLabel: pickup.messageLabel,
       customerName: customerName.trim(),
-      availableWeightKg: product.availableWeightKg,
+      availableWeightKg: product.saldo_kg,
     });
   }
   const whatsappUrl = whatsappMessage
-    ? buildWhatsappUrl(product.whatsappNumber, whatsappMessage)
+    ? buildWhatsappUrl(product.nomor_whatsapp, whatsappMessage)
     : null;
   const ctaLabel = outOfStock
     ? 'Tanya Ketersediaan Stok via WhatsApp'
@@ -342,8 +352,8 @@ function OrderCalculator({ product }: { product: PublicProduct }) {
             id={weightHintId}
             className="text-[13px] leading-[1.6] text-muted-foreground"
           >
-            Minimal {formatKg(product.minOrderKg)} kg. Gunakan koma untuk
-            desimal, misalnya 2,5.
+            Minimal {formatKg(product.minimal_pemesanan_kg)} kg. Gunakan koma
+            untuk desimal, misalnya 2,5.
           </p>
           {evaluation.error && (
             <p id={weightErrorId} className="text-[13px] text-destructive">
@@ -416,9 +426,9 @@ function OrderCalculator({ product }: { product: PublicProduct }) {
             />
             <div className="grid gap-3">
               <span>
-                Stok siap jual saat ini {formatKg(product.availableWeightKg)}{' '}
-                kg. Sesuaikan pesanan Anda, atau tetap kirim pesan untuk
-                menanyakan pesanan yang lebih besar ke admin.
+                Stok siap jual saat ini {formatKg(product.saldo_kg)} kg.
+                Sesuaikan pesanan Anda, atau tetap kirim pesan untuk menanyakan
+                pesanan yang lebih besar ke admin.
               </span>
               {canCapToStock && (
                 <Button
@@ -426,10 +436,10 @@ function OrderCalculator({ product }: { product: PublicProduct }) {
                   variant="outline"
                   className="w-fit"
                   onClick={() =>
-                    setWeightInput(formatWeightInput(product.availableWeightKg))
+                    setWeightInput(formatWeightInput(product.saldo_kg))
                   }
                 >
-                  Sesuaikan ke {formatKg(product.availableWeightKg)} kg
+                  Sesuaikan ke {formatKg(product.saldo_kg)} kg
                 </Button>
               )}
             </div>
@@ -577,7 +587,7 @@ export function StorefrontPage() {
           <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-10">
             <ProductHero product={state.product} />
             <OrderCalculator
-              key={state.product.minOrderKg}
+              key={state.product.minimal_pemesanan_kg}
               product={state.product}
             />
           </div>

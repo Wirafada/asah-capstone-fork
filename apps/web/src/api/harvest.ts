@@ -1,62 +1,66 @@
 import { apiClient } from './client';
 import { describeApiError, type ApiFailure } from './error';
+import type { SumberData } from './product';
 
 export interface HarvestRecord {
   id: string;
-  harvestDate: string;
-  fishCount: number;
-  weightKg: number;
-  pondLocation: string;
-  notes: string;
-  createdBy: string;
-  createdByName: string;
-  updatedBy: string;
-  updatedByName: string;
-  createdAt: string;
-  updatedAt: string;
+  id_panen: string;
+  tanggal_panen: string;
+  kolam: string;
+  jumlah_ekor: number;
+  berat_kg: number;
+  catatan: string;
+  sumber_data: SumberData;
+  dibuat_oleh: string;
+  nama_pembuat: string;
+  diperbarui_oleh: string;
+  nama_pembaru: string;
+  dibuat_pada: string;
+  diperbarui_pada: string;
 }
 
 export interface HarvestSummary {
-  totalHarvestedWeightKg: number;
-  totalHarvestedFishCount: number;
+  total_berat_kg: number;
+  total_ekor: number;
 }
 
 export interface HarvestPagination {
-  page: number;
-  limit: number;
+  halaman: number;
+  batas: number;
   total: number;
-  totalPages: number;
+  total_halaman: number;
 }
 
 export interface HarvestPayload {
-  harvestDate: string;
-  fishCount: number;
-  weightKg: number;
-  pondLocation: string;
-  notes: string;
+  tanggal_panen: string;
+  jumlah_ekor: number;
+  berat_kg: number;
+  kolam: string;
+  catatan: string;
 }
 
 export interface ListHarvestsParams {
-  dateFrom?: string;
-  dateTo?: string;
-  pondLocation?: string;
-  page?: number;
-  limit?: number;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  kolam?: string;
+  sumber_data?: SumberData;
+  halaman?: number;
+  batas?: number;
 }
 
 export interface ListHarvestsResult {
-  harvests: HarvestRecord[];
-  summary: HarvestSummary;
-  pagination: HarvestPagination;
+  panen: HarvestRecord[];
+  ringkasan: HarvestSummary;
+  paginasi: HarvestPagination;
 }
 
 export interface SaveHarvestResult {
-  harvest: HarvestRecord;
+  panen: HarvestRecord;
   message: string;
 }
 
 export interface DeleteHarvestResult {
-  deletedId: string;
+  id_terhapus: string;
   message: string;
 }
 
@@ -72,13 +76,16 @@ export async function fetchHarvests(
     '/admin/harvests',
     {
       params: {
-        ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
-        ...(params.dateTo ? { dateTo: params.dateTo } : {}),
-        ...(params.pondLocation?.trim()
-          ? { pondLocation: params.pondLocation.trim() }
+        ...(params.tanggal_mulai
+          ? { tanggal_mulai: params.tanggal_mulai }
           : {}),
-        page: params.page ?? 1,
-        limit: params.limit ?? 20,
+        ...(params.tanggal_akhir
+          ? { tanggal_akhir: params.tanggal_akhir }
+          : {}),
+        ...(params.kolam?.trim() ? { kolam: params.kolam.trim() } : {}),
+        ...(params.sumber_data ? { sumber_data: params.sumber_data } : {}),
+        halaman: params.halaman ?? 1,
+        batas: params.batas ?? 20,
       },
       ...(signal ? { signal } : {}),
     },

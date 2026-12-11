@@ -18,7 +18,7 @@ const session = vi.hoisted(
       status: 'authenticated',
       user: {
         id: 'admin-1',
-        name: 'Fathir',
+        name: 'Pemilik',
         email: 'admin@example.test',
         role: 'admin',
       },
@@ -29,50 +29,59 @@ const session = vi.hoisted(
 const initialProduct: AdminProduct = {
   id: 'prod-1',
   slug: 'gurame-segar',
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  lowStockThresholdKg: 10,
-  availableWeightKg: 26.9,
-  availableFishCount: 73,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12, Bogor',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
-  isActive: true,
-  updatedAt: '2026-11-24T12:00:00.000Z',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 45000,
+  rata_ikan_per_kg: 2.5,
+  minimal_pemesanan_kg: 1,
+  batas_stok_menipis_kg: 10,
+  saldo_kg: 26.9,
+  saldo_ekor: 73,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  aktif: true,
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sistem',
+  ref_sumber: 'ADMIN',
+  diperbarui_pada: '2026-11-24T12:00:00+07:00',
 };
 
 const sampleMovements: InventoryMovement[] = [
   {
     id: 'mov-1',
-    productId: 'prod-1',
-    transactionId: null,
-    reason: 'restock',
-    deltaWeightKg: 30,
-    deltaFishCount: 80,
-    balanceWeightKg: 30,
-    balanceFishCount: 80,
-    notes: 'Sortir Kolam A1',
-    createdBy: 'admin-1',
-    createdByName: 'Fathir',
-    createdAt: '2026-11-24T00:30:00.000Z',
+    id_mutasi: 'MS0001',
+    id_produk: 'prod-1',
+    id_transaksi_ref: null,
+    waktu: '2026-11-24T07:30:00+07:00',
+    jenis: 'masuk',
+    perubahan_kg: 30,
+    perubahan_ekor: 80,
+    saldo_kg: 30,
+    saldo_ekor: 80,
+    id_referensi: 'PN001',
+    keterangan: 'Sortir Kolam Budidaya 1',
+    dibuat_oleh: 'admin-1',
+    admin: 'Pemilik',
+    sumber_data: 'sistem',
   },
   {
     id: 'mov-2',
-    productId: 'prod-1',
-    transactionId: null,
-    reason: 'mortality',
-    deltaWeightKg: -0.5,
-    deltaFishCount: -2,
-    balanceWeightKg: 29.5,
-    balanceFishCount: 78,
-    notes: 'Kolam jual',
-    createdBy: 'admin-1',
-    createdByName: 'Fathir',
-    createdAt: '2026-11-24T01:40:00.000Z',
+    id_mutasi: 'MS0002',
+    id_produk: 'prod-1',
+    id_transaksi_ref: null,
+    waktu: '2026-11-24T08:40:00+07:00',
+    jenis: 'kematian',
+    perubahan_kg: -0.5,
+    perubahan_ekor: -2,
+    saldo_kg: 29.5,
+    saldo_ekor: 78,
+    id_referensi: null,
+    keterangan: 'Kolam jual',
+    dibuat_oleh: 'admin-1',
+    admin: 'Pemilik',
+    sumber_data: 'sistem',
   },
 ];
 
@@ -101,13 +110,13 @@ beforeEach(() => {
   window.localStorage.clear();
   vi.mocked(fetchAdminProduct).mockResolvedValue(initialProduct);
   vi.mocked(fetchInventoryMovements).mockResolvedValue({
-    movements: sampleMovements,
-    pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+    mutasi_stok: sampleMovements,
+    paginasi: { halaman: 1, batas: 20, total: 2, total_halaman: 1 },
   });
 });
 
 describe('InventoryPage', () => {
-  it('renders hero summary cards, movement ledger, and legend badges', async () => {
+  it('renders hero summary cards, movement ledger with ID & reference, and legend badges', async () => {
     openInventoryPage();
 
     expect(
@@ -122,8 +131,13 @@ describe('InventoryPage', () => {
     expect(screen.getByText('0,37 kg/ekor')).toBeInTheDocument();
     expect(screen.getByText('~2,7 ekor/kg')).toBeInTheDocument();
 
-    expect(await screen.findByText('Sortir Kolam A1')).toBeInTheDocument();
-    expect(screen.getByText('Kolam jual')).toBeInTheDocument();
+    const ledgerTable = await screen.findByRole('table');
+    expect(within(ledgerTable).getByText('MS0001')).toBeInTheDocument();
+    expect(within(ledgerTable).getByText('PN001')).toBeInTheDocument();
+    expect(
+      within(ledgerTable).getByText('Sortir Kolam Budidaya 1'),
+    ).toBeInTheDocument();
+    expect(within(ledgerTable).getByText('Kolam jual')).toBeInTheDocument();
 
     const legend = screen.getByLabelText('Keterangan jenis mutasi');
     expect(within(legend).getByText('Masuk')).toBeInTheDocument();
@@ -136,12 +150,12 @@ describe('InventoryPage', () => {
   it('shows low-stock warning alert and zero-stock average fallback', async () => {
     vi.mocked(fetchAdminProduct).mockResolvedValue({
       ...initialProduct,
-      availableWeightKg: 0,
-      availableFishCount: 0,
+      saldo_kg: 0,
+      saldo_ekor: 0,
     });
     vi.mocked(fetchInventoryMovements).mockResolvedValue({
-      movements: [],
-      pagination: { page: 1, limit: 20, total: 0, totalPages: 1 },
+      mutasi_stok: [],
+      paginasi: { halaman: 1, batas: 20, total: 0, total_halaman: 1 },
     });
 
     openInventoryPage();
@@ -162,10 +176,10 @@ describe('InventoryPage', () => {
   it('disables Catat Ikan Mati when only one stock unit is zero', async () => {
     vi.mocked(fetchAdminProduct).mockResolvedValue({
       ...initialProduct,
-      availableWeightKg: 0,
-      availableFishCount: 5,
+      saldo_kg: 0,
+      saldo_ekor: 5,
     });
-    openInventoryPage('?action=mortality');
+    openInventoryPage('?action=kematian');
 
     expect(
       await screen.findByRole('button', { name: 'Catat Ikan Mati' }),
@@ -175,24 +189,27 @@ describe('InventoryPage', () => {
 
   it('validates and submits Tambah Stok Jual, updating live header stock', async () => {
     vi.mocked(recordInventoryMovement).mockResolvedValue({
-      product: {
+      produk: {
         ...initialProduct,
-        availableWeightKg: 39.4,
-        availableFishCount: 103,
+        saldo_kg: 39.4,
+        saldo_ekor: 103,
       },
-      movement: {
+      mutasi: {
         id: 'mov-3',
-        productId: 'prod-1',
-        transactionId: null,
-        reason: 'restock',
-        deltaWeightKg: 12.5,
-        deltaFishCount: 30,
-        balanceWeightKg: 39.4,
-        balanceFishCount: 103,
-        notes: 'Sortir pagi',
-        createdBy: 'admin-1',
-        createdByName: 'Fathir',
-        createdAt: '2026-11-24T03:00:00.000Z',
+        id_mutasi: 'MS0003',
+        id_produk: 'prod-1',
+        id_transaksi_ref: null,
+        waktu: '2026-11-24T10:00:00+07:00',
+        jenis: 'masuk',
+        perubahan_kg: 12.5,
+        perubahan_ekor: 30,
+        saldo_kg: 39.4,
+        saldo_ekor: 103,
+        id_referensi: 'PN001',
+        keterangan: 'Sortir pagi',
+        dibuat_oleh: 'admin-1',
+        admin: 'Pemilik',
+        sumber_data: 'sistem',
       },
       message: 'Stok siap jual berhasil ditambahkan.',
     });
@@ -215,20 +232,19 @@ describe('InventoryPage', () => {
 
     await user.type(within(dialog).getByLabelText('Berat Masuk'), '12.50');
     await user.type(within(dialog).getByLabelText('Jumlah Ikan'), '30');
-    await user.type(
-      within(dialog).getByLabelText(/Catatan \/ Referensi/),
-      'Sortir pagi',
-    );
+    await user.type(within(dialog).getByLabelText(/ID Referensi/), 'PN001');
+    await user.type(within(dialog).getByLabelText(/Keterangan/), 'Sortir pagi');
     await user.click(
       within(dialog).getByRole('button', { name: 'Simpan Tambah Stok' }),
     );
 
     await waitFor(() => expect(recordInventoryMovement).toHaveBeenCalledOnce());
     expect(recordInventoryMovement).toHaveBeenCalledWith({
-      reason: 'restock',
-      weightKg: 12.5,
-      fishCount: 30,
-      notes: 'Sortir pagi',
+      jenis: 'masuk',
+      berat_kg: 12.5,
+      jumlah_ekor: 30,
+      id_referensi: 'PN001',
+      keterangan: 'Sortir pagi',
     });
     expect(
       await screen.findByLabelText('Stok siap jual 39,40 kg • 103 ekor'),
@@ -281,12 +297,12 @@ describe('InventoryPage', () => {
 
   it('supports Target Stok Aktual, Penyesuaian (+/-), dot-to-comma conversion, and mandatory notes in Koreksi Stok', async () => {
     vi.mocked(recordInventoryMovement).mockResolvedValue({
-      product: {
+      produk: {
         ...initialProduct,
-        availableWeightKg: 26.6,
-        availableFishCount: 73,
+        saldo_kg: 26.6,
+        saldo_ekor: 73,
       },
-      movement: sampleMovements[0]!,
+      mutasi: sampleMovements[0]!,
       message: 'Koreksi stok berhasil disimpan.',
     });
 
@@ -315,7 +331,7 @@ describe('InventoryPage', () => {
     expect(recordInventoryMovement).not.toHaveBeenCalled();
 
     await user.type(
-      within(dialog).getByLabelText('Catatan / Alasan Koreksi'),
+      within(dialog).getByLabelText('Keterangan / Alasan Koreksi'),
       'Susut bobot',
     );
     await user.click(
@@ -324,10 +340,10 @@ describe('InventoryPage', () => {
 
     await waitFor(() => expect(recordInventoryMovement).toHaveBeenCalledOnce());
     expect(recordInventoryMovement).toHaveBeenCalledWith({
-      reason: 'correction',
-      deltaWeightKg: -0.3,
-      deltaFishCount: 0,
-      notes: 'Susut bobot',
+      jenis: 'koreksi',
+      perubahan_kg: -0.3,
+      perubahan_ekor: 0,
+      keterangan: 'Susut bobot',
     });
 
     await user.click(screen.getByRole('button', { name: 'Koreksi Stok' }));
@@ -346,7 +362,7 @@ describe('InventoryPage', () => {
     await user.clear(deltaFish);
     await user.type(deltaFish, '3');
     await user.type(
-      within(deltaDialog).getByLabelText('Catatan / Alasan Koreksi'),
+      within(deltaDialog).getByLabelText('Keterangan / Alasan Koreksi'),
       'Sortir ulang',
     );
     await user.click(
@@ -357,26 +373,26 @@ describe('InventoryPage', () => {
       expect(recordInventoryMovement).toHaveBeenCalledTimes(2),
     );
     expect(recordInventoryMovement).toHaveBeenLastCalledWith({
-      reason: 'correction',
-      deltaWeightKg: 1.25,
-      deltaFishCount: 3,
-      notes: 'Sortir ulang',
+      jenis: 'koreksi',
+      perubahan_kg: 1.25,
+      perubahan_ekor: 3,
+      keterangan: 'Sortir ulang',
     });
   });
 
-  it('filters ledger, validates custom date range, paginates, retries errors, and handles ?action=restock', async () => {
+  it('filters ledger, validates custom date range, paginates, retries errors, and handles ?action=masuk', async () => {
     vi.mocked(fetchInventoryMovements)
       .mockRejectedValueOnce(new AxiosError('Network Error'))
       .mockResolvedValueOnce({
-        movements: sampleMovements,
-        pagination: { page: 1, limit: 20, total: 25, totalPages: 2 },
+        mutasi_stok: sampleMovements,
+        paginasi: { halaman: 1, batas: 20, total: 25, total_halaman: 2 },
       })
       .mockResolvedValue({
-        movements: sampleMovements,
-        pagination: { page: 2, limit: 20, total: 25, totalPages: 2 },
+        mutasi_stok: sampleMovements,
+        paginasi: { halaman: 2, batas: 20, total: 25, total_halaman: 2 },
       });
 
-    openInventoryPage('?action=restock');
+    openInventoryPage('?action=masuk');
     const user = userEvent.setup();
 
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
@@ -390,18 +406,18 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Berikutnya' }));
     await waitFor(() =>
       expect(fetchInventoryMovements).toHaveBeenLastCalledWith(
-        expect.objectContaining({ page: 2 }),
+        expect.objectContaining({ halaman: 2 }),
         expect.any(AbortSignal),
       ),
     );
 
     await user.selectOptions(
       screen.getByLabelText('Filter alasan mutasi'),
-      'mortality',
+      'kematian',
     );
     await waitFor(() =>
       expect(fetchInventoryMovements).toHaveBeenLastCalledWith(
-        expect.objectContaining({ reason: 'mortality', page: 1 }),
+        expect.objectContaining({ jenis: 'kematian', halaman: 1 }),
         expect.any(AbortSignal),
       ),
     );
@@ -418,26 +434,27 @@ describe('InventoryPage', () => {
     await waitFor(() =>
       expect(fetchInventoryMovements).toHaveBeenLastCalledWith(
         expect.objectContaining({
-          reason: 'mortality',
-          dateFrom: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          dateTo: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
-          page: 1,
+          jenis: 'kematian',
+          tanggal_mulai: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          tanggal_akhir: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          halaman: 1,
         }),
         expect.any(AbortSignal),
       ),
     );
   });
 
-  it('pre-fills restock notes and shows harvest reference alert when opened from harvest shortcut', async () => {
+  it('pre-fills masuk reference and notes and shows harvest reference alert when opened from harvest shortcut', async () => {
     openInventoryPage(
-      '?action=restock&notes=Hasil+sortir+panen+Kolam+A1+%E2%80%94+24+Nov+2026&harvestWeight=36.50&harvestFish=100',
+      '?action=masuk&idReferensi=PN001&notes=Hasil+sortir+panen+Kolam+Budidaya+1+%E2%80%94+24+Nov+2026&harvestWeight=36.50&harvestFish=100',
     );
 
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByLabelText('Berat Masuk')).toHaveValue('');
     expect(within(dialog).getByLabelText('Jumlah Ikan')).toHaveValue('');
-    expect(within(dialog).getByLabelText(/Catatan \/ Referensi/)).toHaveValue(
-      'Hasil sortir panen Kolam A1 — 24 Nov 2026',
+    expect(within(dialog).getByLabelText(/ID Referensi/)).toHaveValue('PN001');
+    expect(within(dialog).getByLabelText(/Keterangan/)).toHaveValue(
+      'Hasil sortir panen Kolam Budidaya 1 — 24 Nov 2026',
     );
     expect(
       within(dialog).getByText(
@@ -451,14 +468,14 @@ describe('InventoryPage', () => {
     openInventoryPage();
     const user = userEvent.setup();
 
-    await screen.findByText('Sortir Kolam A1');
+    await screen.findByText('Sortir Kolam Budidaya 1');
     await user.selectOptions(
       screen.getByLabelText('Filter alasan mutasi'),
-      'restock',
+      'masuk',
     );
     await waitFor(() =>
       expect(fetchInventoryMovements).toHaveBeenLastCalledWith(
-        expect.objectContaining({ reason: 'restock' }),
+        expect.objectContaining({ jenis: 'masuk' }),
         expect.any(AbortSignal),
       ),
     );
@@ -466,7 +483,7 @@ describe('InventoryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Unduh CSV' }));
     await waitFor(() =>
       expect(downloadCsvExport).toHaveBeenCalledWith('inventory-movements', {
-        reason: 'restock',
+        jenis: 'masuk',
       }),
     );
   });

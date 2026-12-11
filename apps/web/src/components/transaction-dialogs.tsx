@@ -172,6 +172,7 @@ function VoidTransactionContent({
   const [serverError, setServerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const inFlight = useRef(false);
+  const reasonInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     return () => {
@@ -179,9 +180,9 @@ function VoidTransactionContent({
     };
   }, [onSubmittingChange]);
 
-  const badgeLabel = transaction.buyerName.trim()
-    ? `${formatCalendarDate(transaction.transactionDate)} • ${transaction.buyerName.trim()}`
-    : formatCalendarDate(transaction.transactionDate);
+  const badgeLabel = transaction.nama_pembeli.trim()
+    ? `${transaction.id_transaksi} • ${formatCalendarDate(transaction.tanggal_transaksi)} • ${transaction.nama_pembeli.trim()}`
+    : `${transaction.id_transaksi} • ${formatCalendarDate(transaction.tanggal_transaksi)}`;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -190,10 +191,12 @@ function VoidTransactionContent({
     const trimmed = voidReason.trim();
     if (!trimmed) {
       setFieldError('Alasan pembatalan wajib diisi.');
+      reasonInputRef.current?.focus();
       return;
     }
     if (trimmed.length > 500) {
       setFieldError('Alasan pembatalan maksimal 500 karakter.');
+      reasonInputRef.current?.focus();
       return;
     }
 
@@ -205,12 +208,12 @@ function VoidTransactionContent({
 
     try {
       const result = await voidTransaction(transaction.id, {
-        voidReason: trimmed,
+        alasan_pembatalan: trimmed,
       });
       onVoided(result);
     } catch (failure) {
       const described = describeTransactionError(failure);
-      const reasonFieldError = described.fields.voidReason;
+      const reasonFieldError = described.fields.alasan_pembatalan;
       if (reasonFieldError) {
         setFieldError(reasonFieldError);
       }
@@ -237,16 +240,16 @@ function VoidTransactionContent({
       <Badge variant="neutral">{badgeLabel}</Badge>
 
       <p className="font-mono text-[28px] leading-tight font-semibold tracking-tight text-foreground">
-        {formatRupiah(transaction.cashInflowIdr)}
+        {formatRupiah(transaction.total_rp)}
       </p>
 
       <Alert variant="info">
         <Info className="mt-0.5 size-[18px] shrink-0" aria-hidden="true" />
         <span>
           Membatalkan transaksi ini mengembalikan{' '}
-          <strong>+{formatKg(transaction.weightKg)} kg</strong> dan{' '}
-          <strong>+{transaction.fishCount} ekor</strong> ke Stok Siap Jual serta
-          mengecualikan transaksi dari total kas masuk.
+          <strong>+{formatKg(transaction.berat_kg)} kg</strong> dan{' '}
+          <strong>+{transaction.jumlah_ekor} ekor</strong> ke Stok Siap Jual
+          serta mengecualikan transaksi dari total kas masuk.
         </span>
       </Alert>
 
@@ -263,8 +266,9 @@ function VoidTransactionContent({
       <div className="grid gap-2">
         <Label htmlFor={reasonId}>Alasan Pembatalan (wajib)</Label>
         <Input
+          ref={reasonInputRef}
           id={reasonId}
-          name="voidReason"
+          name="alasan_pembatalan"
           type="text"
           autoFocus
           required
@@ -281,7 +285,11 @@ function VoidTransactionContent({
           }}
         />
         {fieldError && (
-          <p id={reasonErrorId} className="text-[13px] text-destructive">
+          <p
+            id={reasonErrorId}
+            role="alert"
+            className="text-[13px] text-destructive"
+          >
             {fieldError}
           </p>
         )}

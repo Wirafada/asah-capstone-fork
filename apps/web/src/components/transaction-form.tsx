@@ -137,13 +137,14 @@ export function TransactionForm({
 }) {
   const idPrefix = useId();
   const [todayYmd, setTodayYmd] = useState(() => getTodayJakartaYmd());
-  const [transactionDate, setTransactionDate] = useState(todayYmd);
-  const [buyerName, setBuyerName] = useState('');
+  const [tanggalTransaksi, setTanggalTransaksi] = useState(todayYmd);
+  const [namaPembeli, setNamaPembeli] = useState('');
   const [weightInput, setWeightInput] = useState('');
   const [fishInput, setFishInput] = useState('');
   const [priceOverride, setPriceOverride] = useState<string | null>(null);
-  const [notes, setNotes] = useState('');
-  const [pickupMethod, setPickupMethod] = useState<PickupMethod>('cod');
+  const [catatan, setCatatan] = useState('');
+  const [metodePengambilan, setMetodePengambilan] =
+    useState<PickupMethod>('cod');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [errorCount, setErrorCount] = useState(0);
@@ -153,18 +154,20 @@ export function TransactionForm({
   const dateDirtyRef = useRef(false);
   const editedFieldsRef = useRef<Set<string>>(new Set());
   const inFlight = useRef(false);
+  const lastTodayRef = useRef(todayYmd);
 
-  const priceInput = priceOverride ?? String(product.pricePerKgIdr);
+  const priceInput = priceOverride ?? String(product.harga_per_kg_rp);
 
   useEffect(() => {
     const syncToday = () => {
       const current = getTodayJakartaYmd();
-      setTodayYmd((prev) => {
-        if (prev !== current && !dateDirtyRef.current) {
-          setTransactionDate(current);
+      if (lastTodayRef.current !== current) {
+        lastTodayRef.current = current;
+        setTodayYmd(current);
+        if (!dateDirtyRef.current) {
+          setTanggalTransaksi(current);
         }
-        return current;
-      });
+      }
     };
 
     window.addEventListener('focus', syncToday);
@@ -187,10 +190,10 @@ export function TransactionForm({
       clearStockErrors() {
         setFormError(null);
         setFieldErrors((prev) => {
-          if (!prev.weightKg && !prev.fishCount) return prev;
+          if (!prev.berat_kg && !prev.jumlah_ekor) return prev;
           const next = { ...prev };
-          delete next.weightKg;
-          delete next.fishCount;
+          delete next.berat_kg;
+          delete next.jumlah_ekor;
           return next;
         });
       },
@@ -217,26 +220,21 @@ export function TransactionForm({
   );
 
   const stockEvaluation = useMemo(() => {
-    const availableWeightHundredths = Math.round(
-      product.availableWeightKg * 100,
-    );
+    const availableWeightHundredths = Math.round(product.saldo_kg * 100);
     const hasWeight =
       Number.isFinite(parsedWeightHundredths) && parsedWeightHundredths > 0;
     const hasFish = Number.isFinite(parsedFishCount) && parsedFishCount > 0;
 
     const weightExceeded =
       hasWeight && parsedWeightHundredths > availableWeightHundredths;
-    const fishExceeded =
-      hasFish && parsedFishCount > product.availableFishCount;
+    const fishExceeded = hasFish && parsedFishCount > product.saldo_ekor;
 
     const nextWeightKg =
       hasWeight && !weightExceeded
         ? (availableWeightHundredths - parsedWeightHundredths) / 100
         : null;
     const nextFishCount =
-      hasFish && !fishExceeded
-        ? product.availableFishCount - parsedFishCount
-        : null;
+      hasFish && !fishExceeded ? product.saldo_ekor - parsedFishCount : null;
 
     return {
       weightExceeded,
@@ -291,13 +289,13 @@ export function TransactionForm({
     setTodayYmd(currentToday);
 
     const dateError = validateTransactionDateField(
-      transactionDate,
+      tanggalTransaksi,
       currentToday,
     );
-    if (dateError) errors.transactionDate = dateError;
+    if (dateError) errors.tanggal_transaksi = dateError;
 
     const weightCheck = validateWeightInput(normalizedWeight);
-    if (weightCheck.error) errors.weightKg = weightCheck.error;
+    if (weightCheck.error) errors.berat_kg = weightCheck.error;
 
     const fishCheck = validatePositiveWholeInput(
       fishInput,
@@ -308,7 +306,7 @@ export function TransactionForm({
       },
       MAX_FISH_COUNT,
     );
-    if (fishCheck.error) errors.fishCount = fishCheck.error;
+    if (fishCheck.error) errors.jumlah_ekor = fishCheck.error;
 
     const priceCheck = validatePositiveWholeInput(
       priceInput,
@@ -320,16 +318,16 @@ export function TransactionForm({
       },
       MAX_PRICE_PER_KG_IDR,
     );
-    if (priceCheck.error) errors.pricePerKgIdr = priceCheck.error;
+    if (priceCheck.error) errors.harga_per_kg_rp = priceCheck.error;
 
-    const trimmedBuyer = buyerName.trim();
+    const trimmedBuyer = namaPembeli.trim();
     if (trimmedBuyer.length > 120) {
-      errors.buyerName = 'Nama pembeli maksimal 120 karakter.';
+      errors.nama_pembeli = 'Nama pembeli maksimal 120 karakter.';
     }
 
-    const trimmedNotes = notes.trim();
+    const trimmedNotes = catatan.trim();
     if (trimmedNotes.length > 1000) {
-      errors.notes = 'Catatan transaksi maksimal 1000 karakter.';
+      errors.catatan = 'Catatan transaksi maksimal 1000 karakter.';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -348,13 +346,13 @@ export function TransactionForm({
     }
 
     const payload: CreateTransactionPayload = {
-      transactionDate: transactionDate.trim(),
-      fishCount: fishCheck.value,
-      weightKg: weightCheck.weightKg,
-      pricePerKgIdr: priceCheck.value,
-      pickupMethod,
-      buyerName: trimmedBuyer,
-      notes: trimmedNotes,
+      tanggal_transaksi: tanggalTransaksi.trim(),
+      jumlah_ekor: fishCheck.value,
+      berat_kg: weightCheck.weightKg,
+      harga_per_kg_rp: priceCheck.value,
+      metode_pengambilan: metodePengambilan,
+      nama_pembeli: trimmedBuyer,
+      catatan: trimmedNotes,
     };
 
     inFlight.current = true;
@@ -368,14 +366,14 @@ export function TransactionForm({
 
       const freshToday = getTodayJakartaYmd();
       setTodayYmd(freshToday);
-      setTransactionDate(freshToday);
+      setTanggalTransaksi(freshToday);
       dateDirtyRef.current = false;
       editedFieldsRef.current.clear();
       setPriceOverride(null);
-      setBuyerName('');
+      setNamaPembeli('');
       setWeightInput('');
       setFishInput('');
-      setNotes('');
+      setCatatan('');
 
       onSuccess(result);
     } catch (failure) {
@@ -395,7 +393,7 @@ export function TransactionForm({
 
   const priceModified =
     priceOverride !== null &&
-    priceOverride.trim() !== String(product.pricePerKgIdr);
+    priceOverride.trim() !== String(product.harga_per_kg_rp);
   const hasInsufficientStock =
     stockEvaluation.weightExceeded || stockEvaluation.fishExceeded;
 
@@ -403,14 +401,14 @@ export function TransactionForm({
   const fishAlertId = `${idPrefix}-stock-fish-alert`;
   const weightDescribedBy =
     [
-      fieldErrors.weightKg ? `${idPrefix}-weight-error` : null,
+      fieldErrors.berat_kg ? `${idPrefix}-weight-error` : null,
       stockEvaluation.weightExceeded ? weightAlertId : null,
     ]
       .filter(Boolean)
       .join(' ') || undefined;
   const fishDescribedBy =
     [
-      fieldErrors.fishCount ? `${idPrefix}-fish-error` : null,
+      fieldErrors.jumlah_ekor ? `${idPrefix}-fish-error` : null,
       stockEvaluation.fishExceeded ? fishAlertId : null,
     ]
       .filter(Boolean)
@@ -426,11 +424,11 @@ export function TransactionForm({
       </h2>
 
       <Badge
-        variant={product.availableWeightKg > 0 ? 'masuk' : 'neutral'}
+        variant={product.saldo_kg > 0 ? 'masuk' : 'neutral'}
         className="font-mono"
       >
-        Stok tersedia: {formatKg(product.availableWeightKg)} kg •{' '}
-        {product.availableFishCount} ekor
+        Stok tersedia: {formatKg(product.saldo_kg)} kg • {product.saldo_ekor}{' '}
+        ekor
       </Badge>
 
       <form
@@ -458,25 +456,25 @@ export function TransactionForm({
             <Input
               ref={dateInputRef}
               id={`${idPrefix}-date`}
-              name="transactionDate"
+              name="tanggal_transaksi"
               type="date"
               required
               max={todayYmd}
-              value={transactionDate}
+              value={tanggalTransaksi}
               disabled={submitting}
               className="font-mono"
-              aria-invalid={!!fieldErrors.transactionDate}
+              aria-invalid={!!fieldErrors.tanggal_transaksi}
               aria-describedby={
-                fieldErrors.transactionDate
+                fieldErrors.tanggal_transaksi
                   ? `${idPrefix}-date-error`
                   : undefined
               }
               onBlur={() => {
-                if (editedFieldsRef.current.has('transactionDate')) {
+                if (editedFieldsRef.current.has('tanggal_transaksi')) {
                   setSingleFieldError(
-                    'transactionDate',
+                    'tanggal_transaksi',
                     validateTransactionDateField(
-                      transactionDate,
+                      tanggalTransaksi,
                       getTodayJakartaYmd(),
                     ),
                   );
@@ -484,17 +482,17 @@ export function TransactionForm({
               }}
               onChange={(e) => {
                 dateDirtyRef.current = true;
-                editedFieldsRef.current.add('transactionDate');
-                setTransactionDate(e.target.value);
-                clearFieldError('transactionDate');
+                editedFieldsRef.current.add('tanggal_transaksi');
+                setTanggalTransaksi(e.target.value);
+                clearFieldError('tanggal_transaksi');
               }}
             />
-            {fieldErrors.transactionDate && (
+            {fieldErrors.tanggal_transaksi && (
               <p
                 id={`${idPrefix}-date-error`}
                 className="text-[13px] text-destructive"
               >
-                {fieldErrors.transactionDate}
+                {fieldErrors.tanggal_transaksi}
               </p>
             )}
           </div>
@@ -503,27 +501,27 @@ export function TransactionForm({
             <Label htmlFor={`${idPrefix}-buyer`}>Nama Pembeli (opsional)</Label>
             <Input
               id={`${idPrefix}-buyer`}
-              name="buyerName"
+              name="nama_pembeli"
               type="text"
               maxLength={120}
               placeholder="Budi Santoso"
-              value={buyerName}
+              value={namaPembeli}
               disabled={submitting}
-              aria-invalid={!!fieldErrors.buyerName}
+              aria-invalid={!!fieldErrors.nama_pembeli}
               aria-describedby={
-                fieldErrors.buyerName ? `${idPrefix}-buyer-error` : undefined
+                fieldErrors.nama_pembeli ? `${idPrefix}-buyer-error` : undefined
               }
               onChange={(e) => {
-                setBuyerName(e.target.value);
-                clearFieldError('buyerName');
+                setNamaPembeli(e.target.value);
+                clearFieldError('nama_pembeli');
               }}
             />
-            {fieldErrors.buyerName && (
+            {fieldErrors.nama_pembeli && (
               <p
                 id={`${idPrefix}-buyer-error`}
                 className="text-[13px] text-destructive"
               >
-                {fieldErrors.buyerName}
+                {fieldErrors.nama_pembeli}
               </p>
             )}
           </div>
@@ -532,7 +530,7 @@ export function TransactionForm({
             <Label htmlFor={`${idPrefix}-weight`}>Berat Terjual</Label>
             <UnitInput
               id={`${idPrefix}-weight`}
-              name="weightKg"
+              name="berat_kg"
               type="text"
               inputMode="decimal"
               required
@@ -541,7 +539,7 @@ export function TransactionForm({
               value={weightInput}
               disabled={submitting}
               aria-invalid={
-                !!fieldErrors.weightKg || stockEvaluation.weightExceeded
+                !!fieldErrors.berat_kg || stockEvaluation.weightExceeded
               }
               aria-describedby={weightDescribedBy}
               onBlur={() => {
@@ -549,25 +547,25 @@ export function TransactionForm({
                 if (normalized !== weightInput) {
                   setWeightInput(normalized);
                 }
-                if (editedFieldsRef.current.has('weightKg')) {
+                if (editedFieldsRef.current.has('berat_kg')) {
                   setSingleFieldError(
-                    'weightKg',
+                    'berat_kg',
                     validateWeightInput(normalized).error,
                   );
                 }
               }}
               onChange={(e) => {
-                editedFieldsRef.current.add('weightKg');
+                editedFieldsRef.current.add('berat_kg');
                 setWeightInput(e.target.value);
-                clearFieldError('weightKg');
+                clearFieldError('berat_kg');
               }}
             />
-            {fieldErrors.weightKg && (
+            {fieldErrors.berat_kg && (
               <p
                 id={`${idPrefix}-weight-error`}
                 className="text-[13px] text-destructive"
               >
-                {fieldErrors.weightKg}
+                {fieldErrors.berat_kg}
               </p>
             )}
           </div>
@@ -576,7 +574,7 @@ export function TransactionForm({
             <Label htmlFor={`${idPrefix}-fish`}>Jumlah Ikan Terjual</Label>
             <UnitInput
               id={`${idPrefix}-fish`}
-              name="fishCount"
+              name="jumlah_ekor"
               type="text"
               inputMode="numeric"
               required
@@ -585,13 +583,13 @@ export function TransactionForm({
               value={fishInput}
               disabled={submitting}
               aria-invalid={
-                !!fieldErrors.fishCount || stockEvaluation.fishExceeded
+                !!fieldErrors.jumlah_ekor || stockEvaluation.fishExceeded
               }
               aria-describedby={fishDescribedBy}
               onBlur={() => {
-                if (editedFieldsRef.current.has('fishCount')) {
+                if (editedFieldsRef.current.has('jumlah_ekor')) {
                   setSingleFieldError(
-                    'fishCount',
+                    'jumlah_ekor',
                     validatePositiveWholeInput(
                       fishInput,
                       {
@@ -607,17 +605,17 @@ export function TransactionForm({
                 }
               }}
               onChange={(e) => {
-                editedFieldsRef.current.add('fishCount');
+                editedFieldsRef.current.add('jumlah_ekor');
                 setFishInput(e.target.value);
-                clearFieldError('fishCount');
+                clearFieldError('jumlah_ekor');
               }}
             />
-            {fieldErrors.fishCount && (
+            {fieldErrors.jumlah_ekor && (
               <p
                 id={`${idPrefix}-fish-error`}
                 className="text-[13px] text-destructive"
               >
-                {fieldErrors.fishCount}
+                {fieldErrors.jumlah_ekor}
               </p>
             )}
           </div>
@@ -626,24 +624,24 @@ export function TransactionForm({
             <Label htmlFor={`${idPrefix}-price`}>Harga per Kg</Label>
             <UnitInput
               id={`${idPrefix}-price`}
-              name="pricePerKgIdr"
+              name="harga_per_kg_rp"
               type="text"
               inputMode="numeric"
               required
-              placeholder={String(product.pricePerKgIdr)}
+              placeholder={String(product.harga_per_kg_rp)}
               unit="Rp"
               value={priceInput}
               disabled={submitting}
-              aria-invalid={!!fieldErrors.pricePerKgIdr}
+              aria-invalid={!!fieldErrors.harga_per_kg_rp}
               aria-describedby={
-                fieldErrors.pricePerKgIdr
+                fieldErrors.harga_per_kg_rp
                   ? `${idPrefix}-price-error`
                   : `${idPrefix}-price-hint`
               }
               onBlur={() => {
-                if (editedFieldsRef.current.has('pricePerKgIdr')) {
+                if (editedFieldsRef.current.has('harga_per_kg_rp')) {
                   setSingleFieldError(
-                    'pricePerKgIdr',
+                    'harga_per_kg_rp',
                     validatePositiveWholeInput(
                       priceInput,
                       {
@@ -658,9 +656,9 @@ export function TransactionForm({
                 }
               }}
               onChange={(e) => {
-                editedFieldsRef.current.add('pricePerKgIdr');
+                editedFieldsRef.current.add('harga_per_kg_rp');
                 setPriceOverride(e.target.value);
-                clearFieldError('pricePerKgIdr');
+                clearFieldError('harga_per_kg_rp');
               }}
             />
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -676,7 +674,7 @@ export function TransactionForm({
                   disabled={submitting}
                   onClick={() => {
                     setPriceOverride(null);
-                    clearFieldError('pricePerKgIdr');
+                    clearFieldError('harga_per_kg_rp');
                   }}
                   className="cursor-pointer text-[13px] font-medium text-primary hover:underline focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
                 >
@@ -684,12 +682,12 @@ export function TransactionForm({
                 </button>
               )}
             </div>
-            {fieldErrors.pricePerKgIdr && (
+            {fieldErrors.harga_per_kg_rp && (
               <p
                 id={`${idPrefix}-price-error`}
                 className="text-[13px] text-destructive"
               >
-                {fieldErrors.pricePerKgIdr}
+                {fieldErrors.harga_per_kg_rp}
               </p>
             )}
           </div>
@@ -698,27 +696,27 @@ export function TransactionForm({
             <Label htmlFor={`${idPrefix}-notes`}>Catatan (opsional)</Label>
             <Input
               id={`${idPrefix}-notes`}
-              name="notes"
+              name="catatan"
               type="text"
               maxLength={1000}
-              placeholder="Gurame dibersihkan; COD pukul 11.00"
-              value={notes}
+              placeholder="Gurame dibersihkan; Diambil sore"
+              value={catatan}
               disabled={submitting}
-              aria-invalid={!!fieldErrors.notes}
+              aria-invalid={!!fieldErrors.catatan}
               aria-describedby={
-                fieldErrors.notes ? `${idPrefix}-notes-error` : undefined
+                fieldErrors.catatan ? `${idPrefix}-notes-error` : undefined
               }
               onChange={(e) => {
-                setNotes(e.target.value);
-                clearFieldError('notes');
+                setCatatan(e.target.value);
+                clearFieldError('catatan');
               }}
             />
-            {fieldErrors.notes && (
+            {fieldErrors.catatan && (
               <p
                 id={`${idPrefix}-notes-error`}
                 className="text-[13px] text-destructive"
               >
-                {fieldErrors.notes}
+                {fieldErrors.catatan}
               </p>
             )}
           </div>
@@ -731,7 +729,7 @@ export function TransactionForm({
           <div className="grid grid-cols-1 gap-2 md:grid-cols-3">
             {PICKUP_METHOD_OPTIONS.map((option) => {
               const optionId = `${idPrefix}-pickup-${option.value}`;
-              const selected = pickupMethod === option.value;
+              const selected = metodePengambilan === option.value;
               return (
                 <label
                   key={option.value}
@@ -746,11 +744,11 @@ export function TransactionForm({
                   <input
                     id={optionId}
                     type="radio"
-                    name="pickupMethod"
+                    name="metode_pengambilan"
                     value={option.value}
                     checked={selected}
                     disabled={submitting}
-                    onChange={() => setPickupMethod(option.value)}
+                    onChange={() => setMetodePengambilan(option.value)}
                     className="sr-only"
                   />
                   <span>{option.label}</span>
@@ -781,9 +779,8 @@ export function TransactionForm({
                 />
                 <span>
                   Berat transaksi ({formatKg(stockEvaluation.enteredWeightKg)}{' '}
-                  kg) melebihi stok siap jual (
-                  {formatKg(product.availableWeightKg)} kg). Tambah atau koreksi
-                  stok terlebih dahulu.
+                  kg) melebihi stok siap jual ({formatKg(product.saldo_kg)} kg).
+                  Tambah atau koreksi stok terlebih dahulu.
                 </span>
               </Alert>
             )}
@@ -795,7 +792,7 @@ export function TransactionForm({
                 />
                 <span>
                   Jumlah ikan ({stockEvaluation.enteredFishCount} ekor) melebihi
-                  stok hidup ({product.availableFishCount} ekor).
+                  stok hidup ({product.saldo_ekor} ekor).
                 </span>
               </Alert>
             )}
@@ -804,7 +801,7 @@ export function TransactionForm({
                 type="button"
                 variant="outline"
                 disabled={submitting}
-                onClick={() => onOpenStockDialog('restock')}
+                onClick={() => onOpenStockDialog('masuk')}
               >
                 <ArrowRight aria-hidden="true" />
                 Tambah Stok Jual
@@ -813,7 +810,7 @@ export function TransactionForm({
                 type="button"
                 variant="outline"
                 disabled={submitting}
-                onClick={() => onOpenStockDialog('correction')}
+                onClick={() => onOpenStockDialog('koreksi')}
               >
                 <Scale aria-hidden="true" />
                 Koreksi Stok
@@ -829,7 +826,7 @@ export function TransactionForm({
           {stockEvaluation.nextWeightKg !== null &&
           stockEvaluation.nextFishCount !== null
             ? `Simpan transaksi mengurangi berat dan jumlah ikan sekaligus. Saldo setelah transaksi: ${formatKg(stockEvaluation.nextWeightKg)} kg • ${stockEvaluation.nextFishCount} ekor.`
-            : `Simpan transaksi mengurangi berat dan jumlah ikan sekaligus. Stok saat ini: ${formatKg(product.availableWeightKg)} kg • ${product.availableFishCount} ekor.`}
+            : `Simpan transaksi mengurangi berat dan jumlah ikan sekaligus. Stok saat ini: ${formatKg(product.saldo_kg)} kg • ${product.saldo_ekor} ekor.`}
         </p>
 
         <Button type="submit" disabled={submitting} className="w-full">

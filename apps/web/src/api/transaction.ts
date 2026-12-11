@@ -2,85 +2,88 @@ import axios from 'axios';
 import { apiClient } from './client';
 import { describeApiError, type ApiFailure } from './error';
 import type { InventoryMovement } from './inventory';
-import type { AdminProduct } from './product';
+import type { AdminProduct, SumberData } from './product';
 
-export type PickupMethod = 'pickup_at_store' | 'cod' | 'deliver';
-export type TransactionStatus = 'completed' | 'voided';
+export type PickupMethod = 'lokasi' | 'cod' | 'antar';
+export type TransactionStatus = 'selesai' | 'dibatalkan';
 
 export interface TransactionRecord {
   id: string;
-  productId: string;
-  transactionDate: string;
-  fishCount: number;
-  weightKg: number;
-  pricePerKgIdr: number;
-  cashInflowIdr: number;
-  pickupMethod: PickupMethod;
-  buyerName: string;
-  notes: string;
+  id_transaksi: string;
+  id_produk: string;
+  tanggal_transaksi: string;
+  waktu_dicatat: string;
+  nama_pembeli: string;
+  berat_kg: number;
+  jumlah_ekor: number;
+  harga_per_kg_rp: number;
+  total_rp: number;
+  metode_pengambilan: PickupMethod;
   status: TransactionStatus;
-  voidReason: string | null;
-  voidedAt: string | null;
-  voidedBy: string | null;
-  voidedByName: string | null;
-  createdBy: string;
-  createdByName: string;
-  createdAt: string;
+  alasan_pembatalan: string | null;
+  waktu_dibatalkan: string | null;
+  catatan: string;
+  sumber_data: SumberData;
+  dibatalkan_oleh: string | null;
+  nama_pembatal: string | null;
+  dibuat_oleh: string;
+  nama_pembuat: string;
 }
 
 export interface TransactionSummary {
-  completedCount: number;
-  totalCashInflowIdr: number;
-  totalSoldWeightKg: number;
-  totalSoldFishCount: number;
+  jumlah_selesai: number;
+  total_rp: number;
+  total_berat_kg: number;
+  total_ekor: number;
 }
 
 export interface TransactionPagination {
-  page: number;
-  limit: number;
+  halaman: number;
+  batas: number;
   total: number;
-  totalPages: number;
+  total_halaman: number;
 }
 
 export interface CreateTransactionPayload {
-  transactionDate: string;
-  fishCount: number;
-  weightKg: number;
-  pricePerKgIdr: number;
-  pickupMethod: PickupMethod;
-  buyerName: string;
-  notes: string;
+  tanggal_transaksi: string;
+  jumlah_ekor: number;
+  berat_kg: number;
+  harga_per_kg_rp: number;
+  metode_pengambilan: PickupMethod;
+  nama_pembeli: string;
+  catatan: string;
 }
 
 export interface VoidTransactionPayload {
-  voidReason: string;
+  alasan_pembatalan: string;
 }
 
 export interface SaveTransactionResult {
-  transaction: TransactionRecord;
-  product: AdminProduct;
-  movement: InventoryMovement;
+  transaksi: TransactionRecord;
+  produk: AdminProduct;
+  mutasi: InventoryMovement;
   message: string;
 }
 
 export interface ListTransactionsParams {
-  dateFrom?: string;
-  dateTo?: string;
-  pickupMethod?: PickupMethod;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  metode_pengambilan?: PickupMethod;
   status?: TransactionStatus;
-  page?: number;
-  limit?: number;
+  sumber_data?: SumberData;
+  halaman?: number;
+  batas?: number;
 }
 
 export interface ListTransactionsResult {
-  transactions: TransactionRecord[];
-  summary: TransactionSummary;
-  pagination: TransactionPagination;
+  transaksi: TransactionRecord[];
+  ringkasan: TransactionSummary;
+  paginasi: TransactionPagination;
 }
 
 export interface TransactionApiFailure extends ApiFailure {
-  availableWeightKg?: number;
-  availableFishCount?: number;
+  saldo_kg?: number;
+  saldo_ekor?: number;
 }
 
 export function describeTransactionError(
@@ -91,16 +94,14 @@ export function describeTransactionError(
     return base;
   }
   const meta = error.response?.data?.error?.meta as
-    { availableWeightKg?: unknown; availableFishCount?: unknown } | undefined;
+    { saldo_kg?: unknown; saldo_ekor?: unknown } | undefined;
   return {
     ...base,
-    ...(typeof meta?.availableWeightKg === 'number' &&
-    Number.isFinite(meta.availableWeightKg)
-      ? { availableWeightKg: meta.availableWeightKg }
+    ...(typeof meta?.saldo_kg === 'number' && Number.isFinite(meta.saldo_kg)
+      ? { saldo_kg: meta.saldo_kg }
       : {}),
-    ...(typeof meta?.availableFishCount === 'number' &&
-    Number.isFinite(meta.availableFishCount)
-      ? { availableFishCount: meta.availableFishCount }
+    ...(typeof meta?.saldo_ekor === 'number' && Number.isFinite(meta.saldo_ekor)
+      ? { saldo_ekor: meta.saldo_ekor }
       : {}),
   };
 }
@@ -113,12 +114,19 @@ export async function fetchTransactions(
     '/admin/transactions',
     {
       params: {
-        ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
-        ...(params.dateTo ? { dateTo: params.dateTo } : {}),
-        ...(params.pickupMethod ? { pickupMethod: params.pickupMethod } : {}),
+        ...(params.tanggal_mulai
+          ? { tanggal_mulai: params.tanggal_mulai }
+          : {}),
+        ...(params.tanggal_akhir
+          ? { tanggal_akhir: params.tanggal_akhir }
+          : {}),
+        ...(params.metode_pengambilan
+          ? { metode_pengambilan: params.metode_pengambilan }
+          : {}),
         ...(params.status ? { status: params.status } : {}),
-        page: params.page ?? 1,
-        limit: params.limit ?? 20,
+        ...(params.sumber_data ? { sumber_data: params.sumber_data } : {}),
+        halaman: params.halaman ?? 1,
+        batas: params.batas ?? 20,
       },
       ...(signal ? { signal } : {}),
     },

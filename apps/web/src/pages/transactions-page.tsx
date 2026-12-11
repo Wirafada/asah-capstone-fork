@@ -75,8 +75,8 @@ const STATUS_FILTER_OPTIONS: {
   label: string;
 }[] = [
   { value: '', label: 'Semua Status' },
-  { value: 'completed', label: 'Selesai' },
-  { value: 'voided', label: 'Dibatalkan' },
+  { value: 'selesai', label: 'Selesai' },
+  { value: 'dibatalkan', label: 'Dibatalkan' },
 ];
 
 function buildTransactionQueryKey(params: {
@@ -116,9 +116,12 @@ function getSummarySubtitle(
 }
 
 function getTransactionContextLabel(tx: TransactionRecord): string {
-  const dateLabel = formatCalendarDate(tx.transactionDate);
-  const buyer = tx.buyerName.trim();
-  return buyer ? `transaksi ${dateLabel} ${buyer}` : `transaksi ${dateLabel}`;
+  const dateLabel = formatCalendarDate(tx.tanggal_transaksi);
+  const buyer = tx.nama_pembeli.trim();
+  const base = buyer
+    ? `transaksi ${dateLabel} ${buyer}`
+    : `transaksi ${dateLabel}`;
+  return `${tx.id_transaksi} (${base})`;
 }
 
 function TransactionRowActions({
@@ -134,15 +137,15 @@ function TransactionRowActions({
 }) {
   const contextLabel = getTransactionContextLabel(transaction);
 
-  if (transaction.status === 'voided') {
+  if (transaction.status === 'dibatalkan') {
     return (
       <div className={cn('grid gap-1', !fullWidth && 'min-w-[132px]')}>
         <span className="text-[11px] font-medium text-muted-foreground">
           Stok dipulihkan
         </span>
-        {transaction.voidReason && (
+        {transaction.alasan_pembatalan && (
           <span className="text-[11px] [overflow-wrap:anywhere] text-muted-foreground">
-            Alasan: {transaction.voidReason}
+            Alasan: {transaction.alasan_pembatalan}
           </span>
         )}
       </div>
@@ -194,16 +197,16 @@ export function TransactionsPage() {
 
   const [transactions, setTransactions] = useState<TransactionRecord[]>([]);
   const [summary, setSummary] = useState<TransactionSummary>({
-    completedCount: 0,
-    totalCashInflowIdr: 0,
-    totalSoldWeightKg: 0,
-    totalSoldFishCount: 0,
+    jumlah_selesai: 0,
+    total_rp: 0,
+    total_berat_kg: 0,
+    total_ekor: 0,
   });
   const [pagination, setPagination] = useState<TransactionPagination>({
-    page: 1,
-    limit: PAGE_LIMIT,
+    halaman: 1,
+    batas: PAGE_LIMIT,
     total: 0,
-    totalPages: 1,
+    total_halaman: 1,
   });
   const [listError, setListError] = useState<string | null>(null);
   const [refreshTick, setRefreshTick] = useState(0);
@@ -226,15 +229,17 @@ export function TransactionsPage() {
   const listController = useRef<AbortController | null>(null);
   const skipFetchKeyRef = useRef<string | null>(null);
 
+  const hasProduct = Boolean(product);
+
   useEffect(() => {
-    if (product && searchParams.get('action') === 'create') {
+    if (hasProduct && searchParams.get('action') === 'create') {
       dateInputRef.current?.scrollIntoView?.({ block: 'center' });
       dateInputRef.current?.focus();
       const next = new URLSearchParams(searchParams);
       next.delete('action');
       setSearchParams(next, { replace: true });
     }
-  }, [product, searchParams, setSearchParams]);
+  }, [hasProduct, searchParams, setSearchParams]);
 
   const queryKey = useMemo(
     () =>
@@ -250,12 +255,13 @@ export function TransactionsPage() {
   );
 
   useEffect(() => {
-    if (!product) {
+    if (!hasProduct) {
       return;
     }
 
-    if (skipFetchKeyRef.current === queryKey) {
-      skipFetchKeyRef.current = null;
+    const shouldSkip = skipFetchKeyRef.current === queryKey;
+    skipFetchKeyRef.current = null;
+    if (shouldSkip) {
       return;
     }
 
@@ -265,31 +271,31 @@ export function TransactionsPage() {
 
     void fetchTransactions(
       {
-        ...(dateFrom ? { dateFrom } : {}),
-        ...(dateTo ? { dateTo } : {}),
-        ...(pickupFilter ? { pickupMethod: pickupFilter } : {}),
+        ...(dateFrom ? { tanggal_mulai: dateFrom } : {}),
+        ...(dateTo ? { tanggal_akhir: dateTo } : {}),
+        ...(pickupFilter ? { metode_pengambilan: pickupFilter } : {}),
         ...(statusFilter ? { status: statusFilter } : {}),
-        page,
-        limit: PAGE_LIMIT,
+        halaman: page,
+        batas: PAGE_LIMIT,
       },
       controller.signal,
     ).then(
       (data) => {
         if (controller.signal.aborted) return;
-        setTransactions(data.transactions);
-        setSummary(data.summary);
-        setPagination(data.pagination);
+        setTransactions(data.transaksi);
+        setSummary(data.ringkasan);
+        setPagination(data.paginasi);
         const effectiveKey = buildTransactionQueryKey({
           dateFrom,
           dateTo,
           pickupFilter,
           statusFilter,
-          page: data.pagination.page,
+          page: data.paginasi.halaman,
           refreshTick,
         });
-        if (data.pagination.page !== page) {
+        if (data.paginasi.halaman !== page) {
           skipFetchKeyRef.current = effectiveKey;
-          setPage(data.pagination.page);
+          setPage(data.paginasi.halaman);
         }
         setListError(null);
         setResolvedQueryKey(effectiveKey);
@@ -307,15 +313,15 @@ export function TransactionsPage() {
   }, [
     dateFrom,
     dateTo,
+    hasProduct,
     page,
     pickupFilter,
-    product,
     queryKey,
     refreshTick,
     statusFilter,
   ]);
 
-  const listLoading = Boolean(product) && resolvedQueryKey !== queryKey;
+  const listLoading = hasProduct && resolvedQueryKey !== queryKey;
 
   const openStockDialog = useCallback((mode: ManualMovementReason) => {
     setStockDialogMode(mode);
@@ -324,7 +330,7 @@ export function TransactionsPage() {
 
   const handleStockUpdated = useCallback(
     (result: RecordMovementResult) => {
-      setProduct(result.product);
+      setProduct(result.produk);
       setStockDialogMode(null);
       formHandleRef.current?.clearStockErrors();
     },
@@ -333,8 +339,8 @@ export function TransactionsPage() {
 
   const handleTransactionCreated = useCallback(
     (result: SaveTransactionResult) => {
-      setProduct(result.product);
-      setReceiptState({ transaction: result.transaction, copyFailed: false });
+      setProduct(result.produk);
+      setReceiptState({ transaction: result.transaksi, copyFailed: false });
       setPage(1);
       setRefreshTick((t) => t + 1);
     },
@@ -429,12 +435,12 @@ export function TransactionsPage() {
             {summarySubtitle}
           </span>
           <p className="font-mono text-2xl font-semibold tracking-[-0.02em] text-foreground">
-            {formatRupiah(summary.totalCashInflowIdr)}
+            {formatRupiah(summary.total_rp)}
           </p>
           <p className="font-mono text-[13px] leading-[1.6] text-muted-foreground">
-            {summary.completedCount.toLocaleString('id-ID')} transaksi selesai •{' '}
-            {formatKg(summary.totalSoldWeightKg)} kg •{' '}
-            {summary.totalSoldFishCount.toLocaleString('id-ID')} ekor
+            {summary.jumlah_selesai.toLocaleString('id-ID')} transaksi selesai •{' '}
+            {formatKg(summary.total_berat_kg)} kg •{' '}
+            {summary.total_ekor.toLocaleString('id-ID')} ekor
           </p>
         </Card>
 
@@ -521,9 +527,9 @@ export function TransactionsPage() {
             disabled={exportingCsv !== null}
             onClick={() => {
               void exportCsv('transactions', {
-                ...(dateFrom ? { dateFrom } : {}),
-                ...(dateTo ? { dateTo } : {}),
-                ...(pickupFilter ? { pickupMethod: pickupFilter } : {}),
+                ...(dateFrom ? { tanggal_mulai: dateFrom } : {}),
+                ...(dateTo ? { tanggal_akhir: dateTo } : {}),
+                ...(pickupFilter ? { metode_pengambilan: pickupFilter } : {}),
                 ...(statusFilter ? { status: statusFilter } : {}),
               });
             }}
@@ -616,6 +622,9 @@ export function TransactionsPage() {
                 <thead className="bg-muted text-muted-foreground">
                   <tr>
                     <th scope="col" className="px-3 py-3 font-medium">
+                      ID
+                    </th>
+                    <th scope="col" className="px-3 py-3 font-medium">
                       Tanggal
                     </th>
                     <th scope="col" className="px-3 py-3 font-medium">
@@ -643,29 +652,32 @@ export function TransactionsPage() {
                 </thead>
                 <tbody className="divide-y divide-border text-foreground">
                   {transactions.map((tx) => {
-                    const isVoided = tx.status === 'voided';
+                    const isVoided = tx.status === 'dibatalkan';
                     return (
                       <tr key={tx.id} className="align-top">
                         <td className="px-3 py-3 font-mono whitespace-nowrap">
-                          {formatCalendarDate(tx.transactionDate)}
+                          {tx.id_transaksi}
+                        </td>
+                        <td className="px-3 py-3 font-mono whitespace-nowrap">
+                          {formatCalendarDate(tx.tanggal_transaksi)}
                         </td>
                         <td className="px-3 py-3">
                           <div className="grid gap-1">
                             <span className="text-[13px] font-medium">
-                              {tx.buyerName.trim() || '—'}
+                              {tx.nama_pembeli.trim() || '—'}
                             </span>
-                            {tx.notes.trim() && (
+                            {tx.catatan.trim() && (
                               <span className="text-xs [overflow-wrap:anywhere] text-muted-foreground">
-                                {tx.notes}
+                                {tx.catatan}
                               </span>
                             )}
                           </div>
                         </td>
                         <td className="px-3 py-3 font-mono whitespace-nowrap">
-                          {tx.fishCount} ekor • {formatKg(tx.weightKg)} kg
+                          {tx.jumlah_ekor} ekor • {formatKg(tx.berat_kg)} kg
                         </td>
                         <td className="px-3 py-3 font-mono whitespace-nowrap">
-                          {formatRupiah(tx.pricePerKgIdr)}
+                          {formatRupiah(tx.harga_per_kg_rp)}
                         </td>
                         <td
                           className={cn(
@@ -675,10 +687,10 @@ export function TransactionsPage() {
                               : 'font-medium text-foreground',
                           )}
                         >
-                          {formatRupiah(tx.cashInflowIdr)}
+                          {formatRupiah(tx.total_rp)}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
-                          {PICKUP_METHOD_LABELS[tx.pickupMethod]}
+                          {PICKUP_METHOD_LABELS[tx.metode_pengambilan]}
                         </td>
                         <td className="px-3 py-3 whitespace-nowrap">
                           <Badge
@@ -709,13 +721,14 @@ export function TransactionsPage() {
               className="divide-y divide-border overflow-hidden rounded-[var(--radius-card)] border border-border bg-card lg:hidden"
             >
               {transactions.map((tx) => {
-                const isVoided = tx.status === 'voided';
+                const isVoided = tx.status === 'dibatalkan';
                 return (
                   <li key={tx.id} className="grid gap-3 p-3">
                     <div className="grid gap-1.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="font-mono text-xs text-foreground">
-                          {formatCalendarDate(tx.transactionDate)}
+                          {tx.id_transaksi} •{' '}
+                          {formatCalendarDate(tx.tanggal_transaksi)}
                         </p>
                         <Badge
                           variant={isVoided ? 'neutral' : 'masuk'}
@@ -726,11 +739,11 @@ export function TransactionsPage() {
                       </div>
                       <div className="grid gap-0.5">
                         <p className="text-[13px] font-medium text-foreground">
-                          {tx.buyerName.trim() || '—'}
+                          {tx.nama_pembeli.trim() || '—'}
                         </p>
-                        {tx.notes.trim() && (
+                        {tx.catatan.trim() && (
                           <p className="text-xs [overflow-wrap:anywhere] text-muted-foreground">
-                            {tx.notes}
+                            {tx.catatan}
                           </p>
                         )}
                       </div>
@@ -740,13 +753,13 @@ export function TransactionsPage() {
                             Ikan &amp; Berat
                           </dt>
                           <dd className="font-mono text-foreground">
-                            {tx.fishCount} ekor • {formatKg(tx.weightKg)} kg
+                            {tx.jumlah_ekor} ekor • {formatKg(tx.berat_kg)} kg
                           </dd>
                         </div>
                         <div className="flex items-center justify-between gap-2">
                           <dt className="text-muted-foreground">Harga/kg</dt>
                           <dd className="font-mono text-foreground">
-                            {formatRupiah(tx.pricePerKgIdr)}
+                            {formatRupiah(tx.harga_per_kg_rp)}
                           </dd>
                         </div>
                         <div className="flex items-center justify-between gap-2">
@@ -759,13 +772,13 @@ export function TransactionsPage() {
                                 : 'font-medium text-foreground',
                             )}
                           >
-                            {formatRupiah(tx.cashInflowIdr)}
+                            {formatRupiah(tx.total_rp)}
                           </dd>
                         </div>
                         <div className="flex items-center justify-between gap-2">
                           <dt className="text-muted-foreground">Metode</dt>
                           <dd className="text-foreground">
-                            {PICKUP_METHOD_LABELS[tx.pickupMethod]}
+                            {PICKUP_METHOD_LABELS[tx.metode_pengambilan]}
                           </dd>
                         </div>
                       </dl>
@@ -784,10 +797,10 @@ export function TransactionsPage() {
               })}
             </ul>
 
-            {pagination.totalPages > 1 && (
+            {pagination.total_halaman > 1 && (
               <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
                 <p className="font-mono text-xs text-muted-foreground">
-                  Halaman {pagination.page} dari {pagination.totalPages} (
+                  Halaman {pagination.halaman} dari {pagination.total_halaman} (
                   {pagination.total} transaksi)
                 </p>
                 <div className="flex items-center gap-2">
@@ -796,7 +809,7 @@ export function TransactionsPage() {
                     variant="outline"
                     size="sm"
                     className="min-h-11 sm:min-h-9"
-                    disabled={pagination.page <= 1}
+                    disabled={pagination.halaman <= 1}
                     onClick={() => setPage((p) => Math.max(1, p - 1))}
                   >
                     <ChevronLeft aria-hidden="true" />
@@ -807,9 +820,9 @@ export function TransactionsPage() {
                     variant="outline"
                     size="sm"
                     className="min-h-11 sm:min-h-9"
-                    disabled={pagination.page >= pagination.totalPages}
+                    disabled={pagination.halaman >= pagination.total_halaman}
                     onClick={() =>
-                      setPage((p) => Math.min(pagination.totalPages, p + 1))
+                      setPage((p) => Math.min(pagination.total_halaman, p + 1))
                     }
                   >
                     Berikutnya
@@ -844,7 +857,7 @@ export function TransactionsPage() {
           void reloadProduct();
         }}
         onVoided={(result: SaveTransactionResult) => {
-          setProduct(result.product);
+          setProduct(result.produk);
           setVoidingTransaction(null);
           setRefreshTick((t) => t + 1);
           toast.success(result.message);

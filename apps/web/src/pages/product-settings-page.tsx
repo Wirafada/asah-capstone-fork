@@ -18,10 +18,12 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   buildWhatsappOrderMessage,
   buildWhatsappUrl,
+  formatCalendarDate,
   formatDecimalInput,
   formatKg,
   formatRupiah,
   hasMoreThanTwoDecimals,
+  isValidHttpUrl,
   normalizeDecimalDisplay,
   normalizeWhatsappInput,
   parseDecimalInput,
@@ -29,125 +31,121 @@ import {
 } from '@/lib/format';
 
 interface ProductFormValues {
-  name: string;
-  description: string;
-  pricePerKgIdr: string;
-  avgFishPerKg: string;
-  minOrderKg: string;
-  lowStockThresholdKg: string;
-  imageUrl: string;
-  whatsappNumber: string;
-  storeAddress: string;
-  operatingHours: string;
+  nama_produk: string;
+  deskripsi: string;
+  harga_per_kg_rp: string;
+  rata_ikan_per_kg: string;
+  minimal_pemesanan_kg: string;
+  batas_stok_menipis_kg: string;
+  url_foto: string;
+  nomor_whatsapp: string;
+  alamat: string;
+  jam_operasional: string;
 }
 
 function toFormValues(product: AdminProduct): ProductFormValues {
   return {
-    name: product.name,
-    description: product.description,
-    pricePerKgIdr: String(product.pricePerKgIdr),
-    avgFishPerKg: formatDecimalInput(product.avgFishPerKg),
-    minOrderKg: formatDecimalInput(product.minOrderKg),
-    lowStockThresholdKg: formatDecimalInput(product.lowStockThresholdKg),
-    imageUrl: product.imageUrl ?? '',
-    whatsappNumber: product.whatsappNumber,
-    storeAddress: product.storeAddress,
-    operatingHours: product.operatingHours,
+    nama_produk: product.nama_produk,
+    deskripsi: product.deskripsi,
+    harga_per_kg_rp: String(product.harga_per_kg_rp),
+    rata_ikan_per_kg: formatDecimalInput(product.rata_ikan_per_kg),
+    minimal_pemesanan_kg: formatDecimalInput(product.minimal_pemesanan_kg),
+    batas_stok_menipis_kg: formatDecimalInput(product.batas_stok_menipis_kg),
+    url_foto: product.url_foto ?? '',
+    nomor_whatsapp: product.nomor_whatsapp,
+    alamat: product.alamat,
+    jam_operasional: product.jam_operasional,
   };
-}
-
-function isValidHttpUrl(value: string): boolean {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value);
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
-  } catch {
-    return false;
-  }
 }
 
 function validateForm(values: ProductFormValues): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!values.name.trim()) {
-    errors.name = 'Nama produk wajib diisi.';
-  } else if (values.name.trim().length > 120) {
-    errors.name = 'Nama produk maksimal 120 karakter.';
+  if (!values.nama_produk.trim()) {
+    errors.nama_produk = 'Nama produk wajib diisi.';
+  } else if (values.nama_produk.trim().length > 120) {
+    errors.nama_produk = 'Nama produk maksimal 120 karakter.';
   }
 
-  if (values.description.trim().length > 2000) {
-    errors.description = 'Deskripsi produk maksimal 2000 karakter.';
+  if (values.deskripsi.trim().length > 2000) {
+    errors.deskripsi = 'Deskripsi produk maksimal 2000 karakter.';
   }
 
-  const trimmedPrice = values.pricePerKgIdr.trim();
+  const trimmedPrice = values.harga_per_kg_rp.trim();
   const price = /^\d+$/.test(trimmedPrice) ? Number(trimmedPrice) : Number.NaN;
   if (!Number.isSafeInteger(price) || price <= 0) {
-    errors.pricePerKgIdr =
+    errors.harga_per_kg_rp =
       'Harga per kilogram harus berupa angka bulat positif.';
+  } else if (price > 1_000_000_000) {
+    errors.harga_per_kg_rp = 'Harga per kilogram melebihi batas maksimum.';
   }
 
-  if (hasMoreThanTwoDecimals(values.avgFishPerKg)) {
-    errors.avgFishPerKg =
+  if (hasMoreThanTwoDecimals(values.rata_ikan_per_kg)) {
+    errors.rata_ikan_per_kg =
       'Rata-rata ikan per kg maksimal 2 angka di belakang koma.';
   } else {
-    const avgFishHundredths = parseDecimalToHundredths(values.avgFishPerKg);
+    const avgFishHundredths = parseDecimalToHundredths(values.rata_ikan_per_kg);
     const avgFish = avgFishHundredths / 100;
     if (!Number.isFinite(avgFish) || avgFish < 0.01) {
-      errors.avgFishPerKg = 'Rata-rata ikan per kg minimal 0,01 ekor/kg.';
+      errors.rata_ikan_per_kg = 'Rata-rata ikan per kg minimal 0,01 ekor/kg.';
     } else if (avgFish > 999.99) {
-      errors.avgFishPerKg = 'Rata-rata ikan per kg maksimal 999,99 ekor/kg.';
+      errors.rata_ikan_per_kg =
+        'Rata-rata ikan per kg maksimal 999,99 ekor/kg.';
     }
   }
 
-  if (hasMoreThanTwoDecimals(values.minOrderKg)) {
-    errors.minOrderKg = 'Minimal pemesanan maksimal 2 angka di belakang koma.';
+  if (hasMoreThanTwoDecimals(values.minimal_pemesanan_kg)) {
+    errors.minimal_pemesanan_kg =
+      'Minimal pemesanan maksimal 2 angka di belakang koma.';
   } else {
-    const minOrderHundredths = parseDecimalToHundredths(values.minOrderKg);
+    const minOrderHundredths = parseDecimalToHundredths(
+      values.minimal_pemesanan_kg,
+    );
     const minOrder = minOrderHundredths / 100;
     if (!Number.isFinite(minOrder) || minOrder < 0.01) {
-      errors.minOrderKg = 'Minimal pemesanan minimal 0,01 kg.';
+      errors.minimal_pemesanan_kg = 'Minimal pemesanan minimal 0,01 kg.';
     } else if (minOrder > 9999.99) {
-      errors.minOrderKg = 'Minimal pemesanan maksimal 9.999,99 kg.';
+      errors.minimal_pemesanan_kg = 'Minimal pemesanan maksimal 9.999,99 kg.';
     }
   }
 
-  if (hasMoreThanTwoDecimals(values.lowStockThresholdKg)) {
-    errors.lowStockThresholdKg =
+  if (hasMoreThanTwoDecimals(values.batas_stok_menipis_kg)) {
+    errors.batas_stok_menipis_kg =
       'Batas stok menipis maksimal 2 angka di belakang koma.';
   } else {
     const thresholdHundredths = parseDecimalToHundredths(
-      values.lowStockThresholdKg,
+      values.batas_stok_menipis_kg,
     );
     const threshold = thresholdHundredths / 100;
     if (!Number.isFinite(threshold) || threshold < 0) {
-      errors.lowStockThresholdKg = 'Batas stok menipis minimal 0 kg.';
+      errors.batas_stok_menipis_kg = 'Batas stok menipis minimal 0 kg.';
     } else if (threshold > 99999999.99) {
-      errors.lowStockThresholdKg =
+      errors.batas_stok_menipis_kg =
         'Batas stok menipis melebihi batas maksimum.';
     }
   }
 
-  const trimmedImage = values.imageUrl.trim();
+  const trimmedImage = values.url_foto.trim();
   if (trimmedImage) {
     if (trimmedImage.length > 2048) {
-      errors.imageUrl = 'URL foto maksimal 2048 karakter.';
+      errors.url_foto = 'URL foto maksimal 2048 karakter.';
     } else if (!isValidHttpUrl(trimmedImage)) {
-      errors.imageUrl =
+      errors.url_foto =
         'Masukkan URL foto http/https yang valid atau kosongkan.';
     }
   }
 
-  const normalizedWa = normalizeWhatsappInput(values.whatsappNumber);
+  const normalizedWa = normalizeWhatsappInput(values.nomor_whatsapp);
   if (!/^62[0-9]{7,13}$/.test(normalizedWa)) {
-    errors.whatsappNumber =
+    errors.nomor_whatsapp =
       'Nomor WhatsApp harus valid (contoh: 6281234567890 atau 081234567890).';
   }
 
-  if (values.storeAddress.trim().length > 500) {
-    errors.storeAddress = 'Alamat toko maksimal 500 karakter.';
+  if (values.alamat.trim().length > 500) {
+    errors.alamat = 'Alamat toko maksimal 500 karakter.';
   }
 
-  if (values.operatingHours.trim().length > 200) {
-    errors.operatingHours = 'Jam operasional maksimal 200 karakter.';
+  if (values.jam_operasional.trim().length > 200) {
+    errors.jam_operasional = 'Jam operasional maksimal 200 karakter.';
   }
 
   return errors;
@@ -182,20 +180,20 @@ export function ProductSettingsPage() {
 
   const previewValues = useMemo(() => {
     const price = Number(
-      form?.pricePerKgIdr.trim() ?? product?.pricePerKgIdr ?? 45000,
+      form?.harga_per_kg_rp.trim() ?? product?.harga_per_kg_rp ?? 47500,
     );
     const avgFish = form
-      ? parseDecimalInput(form.avgFishPerKg)
-      : (product?.avgFishPerKg ?? 2.5);
+      ? parseDecimalInput(form.rata_ikan_per_kg)
+      : (product?.rata_ikan_per_kg ?? 3.9);
     const safePrice =
       Number.isFinite(price) && price > 0 ? Math.round(price) : 0;
-    const safeAvgFish = Number.isFinite(avgFish) && avgFish > 0 ? avgFish : 2.5;
+    const safeAvgFish = Number.isFinite(avgFish) && avgFish > 0 ? avgFish : 3.9;
     const sampleWeight = 3;
-    const name = form?.name.trim() || 'Ikan Gurame Segar';
+    const name = form?.nama_produk.trim() || 'Ikan Gurame Segar';
     const description =
-      form?.description.trim() || 'Deskripsi produk akan tampil di sini.';
+      form?.deskripsi.trim() || 'Deskripsi produk akan tampil di sini.';
     const waDigits = normalizeWhatsappInput(
-      form?.whatsappNumber ?? product?.whatsappNumber ?? '',
+      form?.nomor_whatsapp ?? product?.nomor_whatsapp ?? '',
     );
     const waValid = /^62[0-9]{7,13}$/.test(waDigits);
     const waMessage = buildWhatsappOrderMessage({
@@ -206,7 +204,7 @@ export function ProductSettingsPage() {
       pickupLabel: 'COD (Bayar di Tempat)',
       customerName: 'Budi',
     });
-    const waUrl = waValid ? buildWhatsappUrl(waDigits, waMessage) : '';
+    const waUrl = waValid ? (buildWhatsappUrl(waDigits, waMessage) ?? '') : '';
 
     return {
       name,
@@ -237,7 +235,7 @@ export function ProductSettingsPage() {
   }
 
   function normalizeDecimalField(
-    key: 'avgFishPerKg' | 'minOrderKg' | 'lowStockThresholdKg',
+    key: 'rata_ikan_per_kg' | 'minimal_pemesanan_kg' | 'batas_stok_menipis_kg',
   ) {
     setDraft((prev) => {
       const base = prev ?? (product ? toFormValues(product) : null);
@@ -254,14 +252,16 @@ export function ProductSettingsPage() {
 
     const normalizedForm: ProductFormValues = {
       ...form,
-      avgFishPerKg: normalizeDecimalDisplay(form.avgFishPerKg),
-      minOrderKg: normalizeDecimalDisplay(form.minOrderKg),
-      lowStockThresholdKg: normalizeDecimalDisplay(form.lowStockThresholdKg),
+      rata_ikan_per_kg: normalizeDecimalDisplay(form.rata_ikan_per_kg),
+      minimal_pemesanan_kg: normalizeDecimalDisplay(form.minimal_pemesanan_kg),
+      batas_stok_menipis_kg: normalizeDecimalDisplay(
+        form.batas_stok_menipis_kg,
+      ),
     };
     if (
-      normalizedForm.avgFishPerKg !== form.avgFishPerKg ||
-      normalizedForm.minOrderKg !== form.minOrderKg ||
-      normalizedForm.lowStockThresholdKg !== form.lowStockThresholdKg
+      normalizedForm.rata_ikan_per_kg !== form.rata_ikan_per_kg ||
+      normalizedForm.minimal_pemesanan_kg !== form.minimal_pemesanan_kg ||
+      normalizedForm.batas_stok_menipis_kg !== form.batas_stok_menipis_kg
     ) {
       setDraft(normalizedForm);
     }
@@ -281,20 +281,23 @@ export function ProductSettingsPage() {
 
     try {
       const result = await updateAdminProduct({
-        name: normalizedForm.name.trim(),
-        description: normalizedForm.description.trim(),
-        pricePerKgIdr: Math.round(Number(normalizedForm.pricePerKgIdr.trim())),
-        avgFishPerKg:
-          parseDecimalToHundredths(normalizedForm.avgFishPerKg) / 100,
-        minOrderKg: parseDecimalToHundredths(normalizedForm.minOrderKg) / 100,
-        lowStockThresholdKg:
-          parseDecimalToHundredths(normalizedForm.lowStockThresholdKg) / 100,
-        imageUrl: normalizedForm.imageUrl.trim() || null,
-        whatsappNumber: normalizedForm.whatsappNumber.trim(),
-        storeAddress: normalizedForm.storeAddress.trim(),
-        operatingHours: normalizedForm.operatingHours.trim(),
+        nama_produk: normalizedForm.nama_produk.trim(),
+        deskripsi: normalizedForm.deskripsi.trim(),
+        harga_per_kg_rp: Math.round(
+          Number(normalizedForm.harga_per_kg_rp.trim()),
+        ),
+        rata_ikan_per_kg:
+          parseDecimalToHundredths(normalizedForm.rata_ikan_per_kg) / 100,
+        minimal_pemesanan_kg:
+          parseDecimalToHundredths(normalizedForm.minimal_pemesanan_kg) / 100,
+        batas_stok_menipis_kg:
+          parseDecimalToHundredths(normalizedForm.batas_stok_menipis_kg) / 100,
+        url_foto: normalizedForm.url_foto.trim() || null,
+        nomor_whatsapp: normalizedForm.nomor_whatsapp.trim(),
+        alamat: normalizedForm.alamat.trim(),
+        jam_operasional: normalizedForm.jam_operasional.trim(),
       });
-      setProduct(result.product);
+      setProduct(result.produk);
       setDraft(null);
       setFailedImageUrl(null);
       toast.success(result.message);
@@ -345,7 +348,7 @@ export function ProductSettingsPage() {
     return null;
   }
 
-  const trimmedImageUrl = form.imageUrl.trim();
+  const trimmedImageUrl = form.url_foto.trim();
   const hasValidPreviewImage = isValidHttpUrl(trimmedImageUrl);
   const previewImageSrc =
     hasValidPreviewImage && trimmedImageUrl !== failedImageUrl
@@ -367,6 +370,16 @@ export function ProductSettingsPage() {
         </h1>
         <p className="text-sm leading-[1.6] text-muted-foreground">
           Informasi ini tampil di halaman pelanggan dan pesan WhatsApp.
+          {product.tanggal_update && (
+            <>
+              {' '}
+              Terakhir diperbarui{' '}
+              <span className="font-mono">
+                {formatCalendarDate(product.tanggal_update)}
+              </span>
+              .
+            </>
+          )}
         </p>
       </div>
 
@@ -388,218 +401,236 @@ export function ProductSettingsPage() {
             </CardHeader>
             <div className="grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="name">Nama Produk</Label>
+                <Label htmlFor="nama_produk">Nama Produk</Label>
                 <Input
-                  id="name"
-                  name="name"
+                  id="nama_produk"
+                  name="nama_produk"
                   required
-                  value={form.name}
+                  maxLength={120}
+                  value={form.nama_produk}
                   disabled={saving}
-                  aria-invalid={!!fieldErrors.name}
-                  aria-describedby={fieldErrors.name ? 'name-error' : undefined}
-                  onChange={(e) => updateField('name', e.target.value)}
+                  aria-invalid={!!fieldErrors.nama_produk}
+                  aria-describedby={
+                    fieldErrors.nama_produk ? 'nama_produk-error' : undefined
+                  }
+                  onChange={(e) => updateField('nama_produk', e.target.value)}
                 />
-                {fieldErrors.name && (
-                  <p id="name-error" className="text-[13px] text-destructive">
-                    {fieldErrors.name}
+                {fieldErrors.nama_produk && (
+                  <p
+                    id="nama_produk-error"
+                    className="text-[13px] text-destructive"
+                  >
+                    {fieldErrors.nama_produk}
                   </p>
                 )}
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="description">
+                <Label htmlFor="deskripsi">
                   Deskripsi Produk{' '}
                   <span className="font-normal text-muted-foreground">
                     (opsional)
                   </span>
                 </Label>
                 <Textarea
-                  id="description"
-                  name="description"
+                  id="deskripsi"
+                  name="deskripsi"
                   rows={3}
-                  value={form.description}
+                  maxLength={2000}
+                  value={form.deskripsi}
                   disabled={saving}
-                  aria-invalid={!!fieldErrors.description}
+                  aria-invalid={!!fieldErrors.deskripsi}
                   aria-describedby={
-                    fieldErrors.description ? 'description-error' : undefined
+                    fieldErrors.deskripsi ? 'deskripsi-error' : undefined
                   }
-                  onChange={(e) => updateField('description', e.target.value)}
+                  onChange={(e) => updateField('deskripsi', e.target.value)}
                 />
-                {fieldErrors.description && (
+                {fieldErrors.deskripsi && (
                   <p
-                    id="description-error"
+                    id="deskripsi-error"
                     className="text-[13px] text-destructive"
                   >
-                    {fieldErrors.description}
+                    {fieldErrors.deskripsi}
                   </p>
                 )}
               </div>
 
               <div className="grid gap-5 sm:grid-cols-2">
                 <div className="grid gap-2">
-                  <Label htmlFor="pricePerKgIdr">Harga per Kilogram</Label>
+                  <Label htmlFor="harga_per_kg_rp">Harga per Kilogram</Label>
                   <UnitInput
-                    id="pricePerKgIdr"
-                    name="pricePerKgIdr"
+                    id="harga_per_kg_rp"
+                    name="harga_per_kg_rp"
                     type="text"
                     inputMode="numeric"
                     required
                     unit="Rp"
-                    value={form.pricePerKgIdr}
+                    value={form.harga_per_kg_rp}
                     disabled={saving}
-                    aria-invalid={!!fieldErrors.pricePerKgIdr}
+                    aria-invalid={!!fieldErrors.harga_per_kg_rp}
                     aria-describedby={
-                      fieldErrors.pricePerKgIdr
-                        ? 'pricePerKgIdr-error'
+                      fieldErrors.harga_per_kg_rp
+                        ? 'harga_per_kg_rp-error'
                         : undefined
                     }
                     onChange={(e) =>
-                      updateField('pricePerKgIdr', e.target.value)
+                      updateField('harga_per_kg_rp', e.target.value)
                     }
                   />
-                  {fieldErrors.pricePerKgIdr && (
+                  {fieldErrors.harga_per_kg_rp && (
                     <p
-                      id="pricePerKgIdr-error"
+                      id="harga_per_kg_rp-error"
                       className="text-[13px] text-destructive"
                     >
-                      {fieldErrors.pricePerKgIdr}
+                      {fieldErrors.harga_per_kg_rp}
                     </p>
                   )}
                 </div>
 
                 <div className="grid gap-2">
-                  <Label htmlFor="avgFishPerKg">Rata-rata Ikan per Kg</Label>
+                  <Label htmlFor="rata_ikan_per_kg">
+                    Rata-rata Ikan per Kg
+                  </Label>
                   <UnitInput
-                    id="avgFishPerKg"
-                    name="avgFishPerKg"
+                    id="rata_ikan_per_kg"
+                    name="rata_ikan_per_kg"
                     type="text"
                     inputMode="decimal"
-                    placeholder="2,50"
+                    placeholder="3,90"
                     required
                     unit="ekor/kg"
-                    value={form.avgFishPerKg}
+                    value={form.rata_ikan_per_kg}
                     disabled={saving}
-                    aria-invalid={!!fieldErrors.avgFishPerKg}
+                    aria-invalid={!!fieldErrors.rata_ikan_per_kg}
                     aria-describedby={
-                      fieldErrors.avgFishPerKg
-                        ? 'avgFishPerKg-error'
+                      fieldErrors.rata_ikan_per_kg
+                        ? 'rata_ikan_per_kg-error'
                         : undefined
                     }
-                    onBlur={() => normalizeDecimalField('avgFishPerKg')}
+                    onBlur={() => normalizeDecimalField('rata_ikan_per_kg')}
                     onChange={(e) =>
-                      updateField('avgFishPerKg', e.target.value)
+                      updateField('rata_ikan_per_kg', e.target.value)
                     }
                   />
-                  {fieldErrors.avgFishPerKg && (
+                  {fieldErrors.rata_ikan_per_kg && (
                     <p
-                      id="avgFishPerKg-error"
+                      id="rata_ikan_per_kg-error"
                       className="text-[13px] text-destructive"
                     >
-                      {fieldErrors.avgFishPerKg}
+                      {fieldErrors.rata_ikan_per_kg}
                     </p>
                   )}
                 </div>
 
                 <div className="grid gap-2">
-                  <Label htmlFor="minOrderKg">Minimal Pemesanan</Label>
+                  <Label htmlFor="minimal_pemesanan_kg">
+                    Minimal Pemesanan
+                  </Label>
                   <UnitInput
-                    id="minOrderKg"
-                    name="minOrderKg"
+                    id="minimal_pemesanan_kg"
+                    name="minimal_pemesanan_kg"
                     type="text"
                     inputMode="decimal"
                     placeholder="1,00"
                     required
                     unit="kg"
-                    value={form.minOrderKg}
+                    value={form.minimal_pemesanan_kg}
                     disabled={saving}
-                    aria-invalid={!!fieldErrors.minOrderKg}
+                    aria-invalid={!!fieldErrors.minimal_pemesanan_kg}
                     aria-describedby={
-                      fieldErrors.minOrderKg ? 'minOrderKg-error' : undefined
+                      fieldErrors.minimal_pemesanan_kg
+                        ? 'minimal_pemesanan_kg-error'
+                        : undefined
                     }
-                    onBlur={() => normalizeDecimalField('minOrderKg')}
-                    onChange={(e) => updateField('minOrderKg', e.target.value)}
+                    onBlur={() => normalizeDecimalField('minimal_pemesanan_kg')}
+                    onChange={(e) =>
+                      updateField('minimal_pemesanan_kg', e.target.value)
+                    }
                   />
-                  {fieldErrors.minOrderKg && (
+                  {fieldErrors.minimal_pemesanan_kg && (
                     <p
-                      id="minOrderKg-error"
+                      id="minimal_pemesanan_kg-error"
                       className="text-[13px] text-destructive"
                     >
-                      {fieldErrors.minOrderKg}
+                      {fieldErrors.minimal_pemesanan_kg}
                     </p>
                   )}
                 </div>
 
                 <div className="grid gap-2">
-                  <Label htmlFor="lowStockThresholdKg">
+                  <Label htmlFor="batas_stok_menipis_kg">
                     Batas Stok Menipis
                   </Label>
                   <UnitInput
-                    id="lowStockThresholdKg"
-                    name="lowStockThresholdKg"
+                    id="batas_stok_menipis_kg"
+                    name="batas_stok_menipis_kg"
                     type="text"
                     inputMode="decimal"
                     placeholder="10,00"
                     required
                     unit="kg"
-                    value={form.lowStockThresholdKg}
+                    value={form.batas_stok_menipis_kg}
                     disabled={saving}
-                    aria-invalid={!!fieldErrors.lowStockThresholdKg}
+                    aria-invalid={!!fieldErrors.batas_stok_menipis_kg}
                     aria-describedby={
-                      fieldErrors.lowStockThresholdKg
-                        ? 'lowStockThresholdKg-error'
+                      fieldErrors.batas_stok_menipis_kg
+                        ? 'batas_stok_menipis_kg-error'
                         : undefined
                     }
-                    onBlur={() => normalizeDecimalField('lowStockThresholdKg')}
+                    onBlur={() =>
+                      normalizeDecimalField('batas_stok_menipis_kg')
+                    }
                     onChange={(e) =>
-                      updateField('lowStockThresholdKg', e.target.value)
+                      updateField('batas_stok_menipis_kg', e.target.value)
                     }
                   />
-                  {fieldErrors.lowStockThresholdKg && (
+                  {fieldErrors.batas_stok_menipis_kg && (
                     <p
-                      id="lowStockThresholdKg-error"
+                      id="batas_stok_menipis_kg-error"
                       className="text-[13px] text-destructive"
                     >
-                      {fieldErrors.lowStockThresholdKg}
+                      {fieldErrors.batas_stok_menipis_kg}
                     </p>
                   )}
                 </div>
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="imageUrl">
+                <Label htmlFor="url_foto">
                   URL Foto Produk{' '}
                   <span className="font-normal text-muted-foreground">
                     (opsional)
                   </span>
                 </Label>
                 <Input
-                  id="imageUrl"
-                  name="imageUrl"
+                  id="url_foto"
+                  name="url_foto"
                   type="url"
+                  maxLength={2048}
                   placeholder="Foto bawaan aktif"
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck={false}
-                  value={form.imageUrl}
+                  value={form.url_foto}
                   disabled={saving}
-                  aria-invalid={!!fieldErrors.imageUrl}
+                  aria-invalid={!!fieldErrors.url_foto}
                   aria-describedby={[
-                    'imageUrl-hint',
-                    fieldErrors.imageUrl ? 'imageUrl-error' : '',
+                    'url_foto-hint',
+                    fieldErrors.url_foto ? 'url_foto-error' : '',
                   ]
                     .filter(Boolean)
                     .join(' ')}
                   onChange={(e) => {
                     setFailedImageUrl(null);
-                    updateField('imageUrl', e.target.value);
+                    updateField('url_foto', e.target.value);
                   }}
                 />
-                {fieldErrors.imageUrl && (
+                {fieldErrors.url_foto && (
                   <p
-                    id="imageUrl-error"
+                    id="url_foto-error"
                     className="text-[13px] text-destructive"
                   >
-                    {fieldErrors.imageUrl}
+                    {fieldErrors.url_foto}
                   </p>
                 )}
               </div>
@@ -610,13 +641,13 @@ export function ProductSettingsPage() {
                 disabled={saving}
                 onClick={() => {
                   setFailedImageUrl(null);
-                  updateField('imageUrl', '');
+                  updateField('url_foto', '');
                 }}
               >
                 Gunakan foto bawaan
               </Button>
               <p
-                id="imageUrl-hint"
+                id="url_foto-hint"
                 className="text-[13px] leading-[1.6] text-muted-foreground"
               >
                 Foto bawaan ditampilkan jika URL kosong atau gagal dimuat.
@@ -630,10 +661,10 @@ export function ProductSettingsPage() {
             </CardHeader>
             <div className="grid gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="whatsappNumber">Nomor WhatsApp Tujuan</Label>
+                <Label htmlFor="nomor_whatsapp">Nomor WhatsApp Tujuan</Label>
                 <Input
-                  id="whatsappNumber"
-                  name="whatsappNumber"
+                  id="nomor_whatsapp"
+                  name="nomor_whatsapp"
                   type="tel"
                   inputMode="tel"
                   required
@@ -641,24 +672,24 @@ export function ProductSettingsPage() {
                   autoCapitalize="none"
                   spellCheck={false}
                   className="font-mono"
-                  value={form.whatsappNumber}
+                  value={form.nomor_whatsapp}
                   disabled={saving}
-                  aria-invalid={!!fieldErrors.whatsappNumber}
+                  aria-invalid={!!fieldErrors.nomor_whatsapp}
                   aria-describedby={
-                    fieldErrors.whatsappNumber
-                      ? 'whatsappNumber-error'
+                    fieldErrors.nomor_whatsapp
+                      ? 'nomor_whatsapp-error'
                       : undefined
                   }
                   onChange={(e) =>
-                    updateField('whatsappNumber', e.target.value)
+                    updateField('nomor_whatsapp', e.target.value)
                   }
                 />
-                {fieldErrors.whatsappNumber && (
+                {fieldErrors.nomor_whatsapp && (
                   <p
-                    id="whatsappNumber-error"
+                    id="nomor_whatsapp-error"
                     className="text-[13px] text-destructive"
                   >
-                    {fieldErrors.whatsappNumber}
+                    {fieldErrors.nomor_whatsapp}
                   </p>
                 )}
               </div>
@@ -682,62 +713,61 @@ export function ProductSettingsPage() {
               )}
 
               <div className="grid gap-2">
-                <Label htmlFor="storeAddress">
+                <Label htmlFor="alamat">
                   Alamat Toko / Kolam{' '}
                   <span className="font-normal text-muted-foreground">
                     (opsional)
                   </span>
                 </Label>
                 <Input
-                  id="storeAddress"
-                  name="storeAddress"
-                  value={form.storeAddress}
+                  id="alamat"
+                  name="alamat"
+                  maxLength={500}
+                  value={form.alamat}
                   disabled={saving}
-                  aria-invalid={!!fieldErrors.storeAddress}
+                  aria-invalid={!!fieldErrors.alamat}
                   aria-describedby={
-                    fieldErrors.storeAddress ? 'storeAddress-error' : undefined
+                    fieldErrors.alamat ? 'alamat-error' : undefined
                   }
-                  onChange={(e) => updateField('storeAddress', e.target.value)}
+                  onChange={(e) => updateField('alamat', e.target.value)}
                 />
-                {fieldErrors.storeAddress && (
-                  <p
-                    id="storeAddress-error"
-                    className="text-[13px] text-destructive"
-                  >
-                    {fieldErrors.storeAddress}
+                {fieldErrors.alamat && (
+                  <p id="alamat-error" className="text-[13px] text-destructive">
+                    {fieldErrors.alamat}
                   </p>
                 )}
               </div>
 
               <div className="grid gap-2">
-                <Label htmlFor="operatingHours">
+                <Label htmlFor="jam_operasional">
                   Jam Operasional{' '}
                   <span className="font-normal text-muted-foreground">
                     (opsional)
                   </span>
                 </Label>
                 <Input
-                  id="operatingHours"
-                  name="operatingHours"
+                  id="jam_operasional"
+                  name="jam_operasional"
+                  maxLength={200}
                   className="font-mono"
-                  value={form.operatingHours}
+                  value={form.jam_operasional}
                   disabled={saving}
-                  aria-invalid={!!fieldErrors.operatingHours}
+                  aria-invalid={!!fieldErrors.jam_operasional}
                   aria-describedby={
-                    fieldErrors.operatingHours
-                      ? 'operatingHours-error'
+                    fieldErrors.jam_operasional
+                      ? 'jam_operasional-error'
                       : undefined
                   }
                   onChange={(e) =>
-                    updateField('operatingHours', e.target.value)
+                    updateField('jam_operasional', e.target.value)
                   }
                 />
-                {fieldErrors.operatingHours && (
+                {fieldErrors.jam_operasional && (
                   <p
-                    id="operatingHours-error"
+                    id="jam_operasional-error"
                     className="text-[13px] text-destructive"
                   >
-                    {fieldErrors.operatingHours}
+                    {fieldErrors.jam_operasional}
                   </p>
                 )}
               </div>
@@ -757,6 +787,7 @@ export function ProductSettingsPage() {
                 width={800}
                 height={600}
                 decoding="async"
+                referrerPolicy="no-referrer"
                 onError={() => {
                   if (hasValidPreviewImage) setFailedImageUrl(trimmedImageUrl);
                 }}
@@ -769,14 +800,14 @@ export function ProductSettingsPage() {
                 {formatRupiah(previewValues.safePrice)} / kg
               </p>
               <Badge
-                variant={product.availableWeightKg > 0 ? 'masuk' : 'neutral'}
+                variant={product.saldo_kg > 0 ? 'masuk' : 'neutral'}
                 className="font-mono"
               >
-                {product.availableWeightKg > 0
-                  ? `${formatKg(product.availableWeightKg)} kg tersedia`
+                {product.saldo_kg > 0
+                  ? `${formatKg(product.saldo_kg)} kg tersedia`
                   : 'Stok sedang kosong'}
               </Badge>
-              <p className="text-[13px] leading-[1.6] text-muted-foreground">
+              <p className="text-[13px] leading-[1.6] whitespace-pre-line text-muted-foreground">
                 {previewValues.description}
               </p>
               <Button

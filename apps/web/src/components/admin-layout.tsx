@@ -123,7 +123,7 @@ export function AdminLayout() {
       },
     );
     return () => {
-      controller.abort();
+      fetchController.current?.abort();
     };
   }, []);
 
@@ -166,7 +166,7 @@ export function AdminLayout() {
 
   const pageTitle = getPageTitle(location.pathname);
   const stockLabel = product
-    ? `${formatKg(product.availableWeightKg)} kg • ${product.availableFishCount} ekor`
+    ? `${formatKg(product.saldo_kg)} kg • ${product.saldo_ekor} ekor`
     : '— kg • — ekor';
   const isDashboardRoute =
     location.pathname === '/dashboard' || location.pathname === '/dashboard/';
@@ -242,6 +242,7 @@ export function AdminLayout() {
                 </Link>
               </Button>
               <Button
+                type="button"
                 variant="outline"
                 disabled={logoutPending}
                 onClick={() => {
@@ -278,9 +279,7 @@ export function AdminLayout() {
             </div>
             <div className="flex items-center gap-3">
               <Badge
-                variant={
-                  product && product.availableWeightKg > 0 ? 'masuk' : 'neutral'
-                }
+                variant={product && product.saldo_kg > 0 ? 'masuk' : 'neutral'}
                 className="font-mono"
                 aria-label={`Stok siap jual ${stockLabel}`}
               >
@@ -292,11 +291,11 @@ export function AdminLayout() {
                 <CsvExportMenu
                   id="header-csv-export"
                   align="end"
-                  {...(dashboardPeriod?.dateFrom
-                    ? { dateFrom: dashboardPeriod.dateFrom }
+                  {...(dashboardPeriod?.tanggal_mulai
+                    ? { tanggal_mulai: dashboardPeriod.tanggal_mulai }
                     : {})}
-                  {...(dashboardPeriod?.dateTo
-                    ? { dateTo: dashboardPeriod.dateTo }
+                  {...(dashboardPeriod?.tanggal_akhir
+                    ? { tanggal_akhir: dashboardPeriod.tanggal_akhir }
                     : {})}
                 />
               )}
@@ -307,9 +306,7 @@ export function AdminLayout() {
             <div className="grid gap-1">
               <span className="text-base font-semibold">{pageTitle}</span>
               <Badge
-                variant={
-                  product && product.availableWeightKg > 0 ? 'masuk' : 'neutral'
-                }
+                variant={product && product.saldo_kg > 0 ? 'masuk' : 'neutral'}
                 className="font-mono"
               >
                 <span aria-hidden="true">●</span>
@@ -390,13 +387,12 @@ export function AdminLayout() {
           className="w-full justify-start"
           onClick={() => setSheetOpen(false)}
         >
-          <Link to="/dashboard/inventory?action=restock">
+          <Link to="/dashboard/inventory?action=masuk">
             <Plus aria-hidden="true" />
             Tambah Stok Jual
           </Link>
         </Button>
-        {product &&
-        (product.availableWeightKg <= 0 || product.availableFishCount <= 0) ? (
+        {product && (product.saldo_kg <= 0 || product.saldo_ekor <= 0) ? (
           <Button
             type="button"
             variant="outline"
@@ -413,7 +409,7 @@ export function AdminLayout() {
             className="w-full justify-start"
             onClick={() => setSheetOpen(false)}
           >
-            <Link to="/dashboard/inventory?action=mortality">
+            <Link to="/dashboard/inventory?action=kematian">
               <Fish aria-hidden="true" />
               Catat Ikan Mati
             </Link>
@@ -425,7 +421,7 @@ export function AdminLayout() {
           className="w-full justify-start"
           onClick={() => setSheetOpen(false)}
         >
-          <Link to="/dashboard/inventory?action=correction">
+          <Link to="/dashboard/inventory?action=koreksi">
             <Scale aria-hidden="true" />
             Koreksi Stok
           </Link>

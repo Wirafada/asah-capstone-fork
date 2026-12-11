@@ -120,19 +120,17 @@ export function HarvestForm({
 }) {
   const idPrefix = useId();
   const [todayYmd, setTodayYmd] = useState(() => getTodayJakartaYmd());
-  const [harvestDate, setHarvestDate] = useState(
-    initialHarvest?.harvestDate ?? todayYmd,
+  const [tanggalPanen, setTanggalPanen] = useState(
+    initialHarvest?.tanggal_panen ?? todayYmd,
   );
   const [fishInput, setFishInput] = useState(
-    initialHarvest ? String(initialHarvest.fishCount) : '',
+    initialHarvest ? String(initialHarvest.jumlah_ekor) : '',
   );
   const [weightInput, setWeightInput] = useState(
-    initialHarvest ? formatDecimalInput(initialHarvest.weightKg) : '',
+    initialHarvest ? formatDecimalInput(initialHarvest.berat_kg) : '',
   );
-  const [pondLocation, setPondLocation] = useState(
-    initialHarvest?.pondLocation ?? '',
-  );
-  const [notes, setNotes] = useState(initialHarvest?.notes ?? '');
+  const [kolam, setKolam] = useState(initialHarvest?.kolam ?? '');
+  const [catatan, setCatatan] = useState(initialHarvest?.catatan ?? '');
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [errorCount, setErrorCount] = useState(0);
@@ -143,16 +141,18 @@ export function HarvestForm({
   const internalDateInputRef = useRef<HTMLInputElement>(null);
   const dateInputRef = externalDateInputRef ?? internalDateInputRef;
   const errorAlertRef = useRef<HTMLDivElement>(null);
+  const lastTodayRef = useRef(todayYmd);
 
   useEffect(() => {
     const syncToday = () => {
       const current = getTodayJakartaYmd();
-      setTodayYmd((prev) => {
-        if (prev !== current && !initialHarvest && !dateDirtyRef.current) {
-          setHarvestDate(current);
+      if (lastTodayRef.current !== current) {
+        lastTodayRef.current = current;
+        setTodayYmd(current);
+        if (!initialHarvest && !dateDirtyRef.current) {
+          setTanggalPanen(current);
         }
-        return current;
-      });
+      }
     };
 
     window.addEventListener('focus', syncToday);
@@ -226,23 +226,23 @@ export function HarvestForm({
     const currentToday = getTodayJakartaYmd();
     setTodayYmd(currentToday);
 
-    const dateError = validateHarvestDateField(harvestDate, currentToday);
-    if (dateError) errors.harvestDate = dateError;
+    const dateError = validateHarvestDateField(tanggalPanen, currentToday);
+    if (dateError) errors.tanggal_panen = dateError;
 
     const fishCheck = validateFishCountField(fishInput);
-    if (fishCheck.error) errors.fishCount = fishCheck.error;
+    if (fishCheck.error) errors.jumlah_ekor = fishCheck.error;
 
     const weightCheck = validateWeightField(normalizedWeight);
-    if (weightCheck.error) errors.weightKg = weightCheck.error;
+    if (weightCheck.error) errors.berat_kg = weightCheck.error;
 
-    const trimmedPond = pondLocation.trim();
+    const trimmedPond = kolam.trim();
     if (trimmedPond.length > 120) {
-      errors.pondLocation = 'Lokasi kolam maksimal 120 karakter.';
+      errors.kolam = 'Lokasi kolam maksimal 120 karakter.';
     }
 
-    const trimmedNotes = notes.trim();
+    const trimmedNotes = catatan.trim();
     if (trimmedNotes.length > 1000) {
-      errors.notes = 'Catatan panen maksimal 1000 karakter.';
+      errors.catatan = 'Catatan panen maksimal 1000 karakter.';
     }
 
     if (Object.keys(errors).length > 0) {
@@ -253,11 +253,11 @@ export function HarvestForm({
     }
 
     const payload: HarvestPayload = {
-      harvestDate: harvestDate.trim(),
-      fishCount: fishCheck.fishCount,
-      weightKg: weightCheck.weightKg,
-      pondLocation: trimmedPond,
-      notes: trimmedNotes,
+      tanggal_panen: tanggalPanen.trim(),
+      jumlah_ekor: fishCheck.fishCount,
+      berat_kg: weightCheck.weightKg,
+      kolam: trimmedPond,
+      catatan: trimmedNotes,
     };
 
     inFlight.current = true;
@@ -274,13 +274,13 @@ export function HarvestForm({
       if (!initialHarvest) {
         const freshToday = getTodayJakartaYmd();
         setTodayYmd(freshToday);
-        setHarvestDate(freshToday);
+        setTanggalPanen(freshToday);
         dateDirtyRef.current = false;
         editedFieldsRef.current.clear();
         setFishInput('');
         setWeightInput('');
-        setPondLocation('');
-        setNotes('');
+        setKolam('');
+        setCatatan('');
       }
       onSuccess(result);
     } catch (failure) {
@@ -322,38 +322,38 @@ export function HarvestForm({
         <Input
           ref={dateInputRef}
           id={`${idPrefix}-date`}
-          name="harvestDate"
+          name="tanggal_panen"
           type="date"
           required
           autoFocus={autoFocusDate}
           max={todayYmd}
-          value={harvestDate}
+          value={tanggalPanen}
           disabled={submitting}
-          aria-invalid={!!fieldErrors.harvestDate}
+          aria-invalid={!!fieldErrors.tanggal_panen}
           aria-describedby={
-            fieldErrors.harvestDate ? `${idPrefix}-date-error` : undefined
+            fieldErrors.tanggal_panen ? `${idPrefix}-date-error` : undefined
           }
           onBlur={() => {
-            if (editedFieldsRef.current.has('harvestDate')) {
+            if (editedFieldsRef.current.has('tanggal_panen')) {
               setSingleFieldError(
-                'harvestDate',
-                validateHarvestDateField(harvestDate, getTodayJakartaYmd()),
+                'tanggal_panen',
+                validateHarvestDateField(tanggalPanen, getTodayJakartaYmd()),
               );
             }
           }}
           onChange={(e) => {
             dateDirtyRef.current = true;
-            editedFieldsRef.current.add('harvestDate');
-            setHarvestDate(e.target.value);
-            clearFieldError('harvestDate');
+            editedFieldsRef.current.add('tanggal_panen');
+            setTanggalPanen(e.target.value);
+            clearFieldError('tanggal_panen');
           }}
         />
-        {fieldErrors.harvestDate && (
+        {fieldErrors.tanggal_panen && (
           <p
             id={`${idPrefix}-date-error`}
             className="text-[13px] text-destructive"
           >
-            {fieldErrors.harvestDate}
+            {fieldErrors.tanggal_panen}
           </p>
         )}
       </div>
@@ -362,7 +362,7 @@ export function HarvestForm({
         <Label htmlFor={`${idPrefix}-fish`}>Jumlah Ikan Dipanen</Label>
         <UnitInput
           id={`${idPrefix}-fish`}
-          name="fishCount"
+          name="jumlah_ekor"
           type="text"
           inputMode="numeric"
           required
@@ -370,30 +370,30 @@ export function HarvestForm({
           unit="ekor"
           value={fishInput}
           disabled={submitting}
-          aria-invalid={!!fieldErrors.fishCount}
+          aria-invalid={!!fieldErrors.jumlah_ekor}
           aria-describedby={
-            fieldErrors.fishCount ? `${idPrefix}-fish-error` : undefined
+            fieldErrors.jumlah_ekor ? `${idPrefix}-fish-error` : undefined
           }
           onBlur={() => {
-            if (editedFieldsRef.current.has('fishCount')) {
+            if (editedFieldsRef.current.has('jumlah_ekor')) {
               setSingleFieldError(
-                'fishCount',
+                'jumlah_ekor',
                 validateFishCountField(fishInput).error,
               );
             }
           }}
           onChange={(e) => {
-            editedFieldsRef.current.add('fishCount');
+            editedFieldsRef.current.add('jumlah_ekor');
             setFishInput(e.target.value);
-            clearFieldError('fishCount');
+            clearFieldError('jumlah_ekor');
           }}
         />
-        {fieldErrors.fishCount && (
+        {fieldErrors.jumlah_ekor && (
           <p
             id={`${idPrefix}-fish-error`}
             className="text-[13px] text-destructive"
           >
-            {fieldErrors.fishCount}
+            {fieldErrors.jumlah_ekor}
           </p>
         )}
       </div>
@@ -402,7 +402,7 @@ export function HarvestForm({
         <Label htmlFor={`${idPrefix}-weight`}>Total Berat Panen</Label>
         <UnitInput
           id={`${idPrefix}-weight`}
-          name="weightKg"
+          name="berat_kg"
           type="text"
           inputMode="decimal"
           required
@@ -410,35 +410,35 @@ export function HarvestForm({
           unit="kg"
           value={weightInput}
           disabled={submitting}
-          aria-invalid={!!fieldErrors.weightKg}
+          aria-invalid={!!fieldErrors.berat_kg}
           aria-describedby={
-            fieldErrors.weightKg ? `${idPrefix}-weight-error` : undefined
+            fieldErrors.berat_kg ? `${idPrefix}-weight-error` : undefined
           }
           onBlur={() => {
             const normalized = normalizeDecimalDisplay(weightInput);
             setWeightInput(normalized);
-            if (editedFieldsRef.current.has('weightKg')) {
+            if (editedFieldsRef.current.has('berat_kg')) {
               setSingleFieldError(
-                'weightKg',
+                'berat_kg',
                 validateWeightField(normalized).error,
               );
             }
           }}
           onChange={(e) => {
-            editedFieldsRef.current.add('weightKg');
+            editedFieldsRef.current.add('berat_kg');
             setWeightInput(e.target.value);
-            clearFieldError('weightKg');
+            clearFieldError('berat_kg');
           }}
         />
         <p className="font-mono text-[13px] leading-[1.6] text-muted-foreground">
           {liveAverage ?? 'Rata-rata ukuran dihitung otomatis'}
         </p>
-        {fieldErrors.weightKg && (
+        {fieldErrors.berat_kg && (
           <p
             id={`${idPrefix}-weight-error`}
             className="text-[13px] text-destructive"
           >
-            {fieldErrors.weightKg}
+            {fieldErrors.berat_kg}
           </p>
         )}
       </div>
@@ -450,27 +450,27 @@ export function HarvestForm({
         </Label>
         <Input
           id={`${idPrefix}-pond`}
-          name="pondLocation"
+          name="kolam"
           type="text"
           maxLength={120}
-          placeholder="Kolam A1"
-          value={pondLocation}
+          placeholder="Kolam Budidaya 1"
+          value={kolam}
           disabled={submitting}
-          aria-invalid={!!fieldErrors.pondLocation}
+          aria-invalid={!!fieldErrors.kolam}
           aria-describedby={
-            fieldErrors.pondLocation ? `${idPrefix}-pond-error` : undefined
+            fieldErrors.kolam ? `${idPrefix}-pond-error` : undefined
           }
           onChange={(e) => {
-            setPondLocation(e.target.value);
-            clearFieldError('pondLocation');
+            setKolam(e.target.value);
+            clearFieldError('kolam');
           }}
         />
-        {fieldErrors.pondLocation && (
+        {fieldErrors.kolam && (
           <p
             id={`${idPrefix}-pond-error`}
             className="text-[13px] text-destructive"
           >
-            {fieldErrors.pondLocation}
+            {fieldErrors.kolam}
           </p>
         )}
       </div>
@@ -482,27 +482,27 @@ export function HarvestForm({
         </Label>
         <Textarea
           id={`${idPrefix}-notes`}
-          name="notes"
+          name="catatan"
           rows={3}
           maxLength={1000}
-          placeholder="80 ekor siap jual, 20 ekor kecil dikembalikan ke kolam pembesaran."
-          value={notes}
+          placeholder="80 ekor layak jual, 20 ekor dikembalikan ke kolam budidaya."
+          value={catatan}
           disabled={submitting}
-          aria-invalid={!!fieldErrors.notes}
+          aria-invalid={!!fieldErrors.catatan}
           aria-describedby={
-            fieldErrors.notes ? `${idPrefix}-notes-error` : undefined
+            fieldErrors.catatan ? `${idPrefix}-notes-error` : undefined
           }
           onChange={(e) => {
-            setNotes(e.target.value);
-            clearFieldError('notes');
+            setCatatan(e.target.value);
+            clearFieldError('catatan');
           }}
         />
-        {fieldErrors.notes && (
+        {fieldErrors.catatan && (
           <p
             id={`${idPrefix}-notes-error`}
             className="text-[13px] text-destructive"
           >
-            {fieldErrors.notes}
+            {fieldErrors.catatan}
           </p>
         )}
       </div>
@@ -562,7 +562,7 @@ export function EditHarvestDialog({
     >
       {harvest && (
         <HarvestForm
-          key={`${harvest.id}-${harvest.updatedAt}`}
+          key={`${harvest.id}-${harvest.diperbarui_pada}`}
           initialHarvest={harvest}
           formAriaLabel="Edit Catatan Panen"
           autoFocusDate
@@ -606,7 +606,7 @@ function DeleteHarvestContent({
     try {
       const result = await deleteHarvest(harvest.id);
       toast.success(result.message);
-      onDeleted(result.deletedId);
+      onDeleted(result.id_terhapus);
     } catch (failure) {
       const described = describeHarvestError(failure);
       setErrorMessage(described.message);
@@ -632,21 +632,27 @@ function DeleteHarvestContent({
 
       <div className="grid gap-1 rounded-[var(--radius-control)] border border-border bg-muted px-4 py-3 text-[13px]">
         <div className="flex items-center justify-between gap-2">
+          <span className="text-muted-foreground">ID Panen:</span>
+          <span className="font-mono font-medium text-foreground">
+            {harvest.id_panen}
+          </span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">Tanggal panen:</span>
           <span className="font-mono font-medium text-foreground">
-            {formatCalendarDate(harvest.harvestDate)}
+            {formatCalendarDate(harvest.tanggal_panen)}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">Lokasi kolam:</span>
           <span className="font-medium text-foreground">
-            {harvest.pondLocation || '—'}
+            {harvest.kolam || '—'}
           </span>
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-muted-foreground">Hasil panen:</span>
           <span className="font-mono font-semibold text-foreground">
-            {harvest.fishCount} ekor • {formatKg(harvest.weightKg)} kg
+            {harvest.jumlah_ekor} ekor • {formatKg(harvest.berat_kg)} kg
           </span>
         </div>
       </div>

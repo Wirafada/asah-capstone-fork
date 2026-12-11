@@ -17,47 +17,48 @@ import {
 import { cn } from '@/lib/utils';
 
 const SERIES_TITLE_BY_GRANULARITY: Record<SeriesGranularity, string> = {
-  day: 'Tren Kas Masuk Harian (Rp)',
-  week: 'Tren Kas Masuk Mingguan (Rp)',
-  month: 'Tren Kas Masuk Bulanan (Rp)',
+  hari: 'Tren Kas Masuk Harian (Rp)',
+  minggu: 'Tren Kas Masuk Mingguan (Rp)',
+  bulan: 'Tren Kas Masuk Bulanan (Rp)',
 };
 
 export function CashInflowTrendCard({
-  totalCashInflowIdr,
+  total_rp,
   periodSubtitle,
-  dateFrom,
-  dateTo,
-  seriesGranularity,
+  tanggal_mulai,
+  tanggal_akhir,
+  granularitas_seri,
   series,
 }: {
-  totalCashInflowIdr: number;
+  total_rp: number;
   periodSubtitle: string;
-  dateFrom: string;
-  dateTo: string;
-  seriesGranularity: SeriesGranularity;
+  tanggal_mulai: string;
+  tanggal_akhir: string;
+  granularitas_seri: SeriesGranularity;
   series: DashboardCashInflowPoint[];
 }) {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const maxValue = series.reduce(
-    (max, point) => Math.max(max, point.cashInflowIdr),
+    (max, point) => Math.max(max, point.total_rp),
     0,
   );
   const latestNonZeroIndex = series.reduce(
-    (found, point, idx) => (point.cashInflowIdr > 0 ? idx : found),
+    (found, point, idx) => (point.total_rp > 0 ? idx : found),
     series.length - 1,
   );
   const showAllBarValues = series.length <= 7;
-  const activePoint = series.find((point) => point.key === selectedKey) ?? null;
+  const activePoint =
+    series.find((point) => point.kunci === selectedKey) ?? null;
 
   return (
     <Card className="gap-4 p-5 md:p-6">
       <h2 className="text-lg leading-[1.35] font-semibold tracking-[-0.02em]">
-        {SERIES_TITLE_BY_GRANULARITY[seriesGranularity]}
+        {SERIES_TITLE_BY_GRANULARITY[granularitas_seri]}
       </h2>
 
       <div className="flex flex-wrap items-baseline gap-3">
         <span className="font-mono text-[22px] font-semibold tracking-tight text-foreground">
-          {formatRupiah(totalCashInflowIdr)}
+          {formatRupiah(total_rp)}
         </span>
         <span className="text-[13px] leading-[1.6] text-muted-foreground">
           {periodSubtitle}
@@ -73,32 +74,32 @@ export function CashInflowTrendCard({
           <div className="overflow-x-auto pb-1">
             <div
               role="group"
-              aria-label={SERIES_TITLE_BY_GRANULARITY[seriesGranularity]}
+              aria-label={SERIES_TITLE_BY_GRANULARITY[granularitas_seri]}
               className="flex min-h-[220px] min-w-0 items-end gap-2 border-b border-border pt-8 sm:gap-3"
             >
               {series.map((point, index) => {
                 const heightPx =
-                  maxValue > 0 && point.cashInflowIdr > 0
+                  maxValue > 0 && point.total_rp > 0
                     ? Math.max(
                         12,
-                        Math.round((point.cashInflowIdr / maxValue) * 168),
+                        Math.round((point.total_rp / maxValue) * 168),
                       )
                     : 4;
                 const isLatest =
-                  point.cashInflowIdr > 0 && index === latestNonZeroIndex;
-                const isSelected = activePoint?.key === point.key;
+                  point.total_rp > 0 && index === latestNonZeroIndex;
+                const isSelected = activePoint?.kunci === point.kunci;
                 const isHighlighted = isSelected || (!activePoint && isLatest);
-                const valueText = formatRupiahDigits(point.cashInflowIdr);
+                const valueText = formatRupiahDigits(point.total_rp);
 
                 return (
                   <button
-                    key={point.key}
+                    key={point.kunci}
                     type="button"
                     aria-pressed={isSelected}
-                    aria-label={`${point.label}: ${formatRupiah(point.cashInflowIdr)} (${point.transactionCount} transaksi)`}
+                    aria-label={`${point.label}: ${formatRupiah(point.total_rp)} (${point.jumlah_transaksi} transaksi)`}
                     onClick={() =>
                       setSelectedKey((prev) =>
-                        prev === point.key ? null : point.key,
+                        prev === point.kunci ? null : point.kunci,
                       )
                     }
                     className="group flex min-w-11 flex-1 cursor-pointer flex-col items-center justify-end gap-2 rounded-t-[var(--radius-control)] pb-0.5 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none"
@@ -119,7 +120,7 @@ export function CashInflowTrendCard({
                       style={{ height: `${heightPx}px` }}
                       className={cn(
                         'block w-full rounded-t-sm transition-colors',
-                        point.cashInflowIdr === 0
+                        point.total_rp === 0
                           ? 'bg-muted'
                           : isHighlighted
                             ? 'bg-primary'
@@ -130,9 +131,9 @@ export function CashInflowTrendCard({
                       aria-hidden="true"
                       className="font-mono text-[10px] leading-none whitespace-nowrap text-foreground"
                     >
-                      <span className="sm:hidden">{point.compactLabel}</span>
+                      <span className="sm:hidden">{point.label_ringkas}</span>
                       <span className="hidden sm:inline">
-                        {point.shortLabel}
+                        {point.label_singkat}
                       </span>
                     </span>
                   </button>
@@ -142,7 +143,7 @@ export function CashInflowTrendCard({
           </div>
 
           <table className="sr-only">
-            <caption>{SERIES_TITLE_BY_GRANULARITY[seriesGranularity]}</caption>
+            <caption>{SERIES_TITLE_BY_GRANULARITY[granularitas_seri]}</caption>
             <thead>
               <tr>
                 <th scope="col">Periode</th>
@@ -152,10 +153,10 @@ export function CashInflowTrendCard({
             </thead>
             <tbody>
               {series.map((point) => (
-                <tr key={point.key}>
+                <tr key={point.kunci}>
                   <td>{point.label}</td>
-                  <td>{formatRupiah(point.cashInflowIdr)}</td>
-                  <td>{point.transactionCount} transaksi</td>
+                  <td>{formatRupiah(point.total_rp)}</td>
+                  <td>{point.jumlah_transaksi} transaksi</td>
                 </tr>
               ))}
             </tbody>
@@ -165,15 +166,16 @@ export function CashInflowTrendCard({
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="font-mono text-[13px] leading-[1.6] text-muted-foreground">
-          {formatDateRangeLabel(dateFrom, dateTo)} • hanya transaksi selesai
+          {formatDateRangeLabel(tanggal_mulai, tanggal_akhir)} • hanya transaksi
+          selesai
         </p>
         {activePoint && (
           <p
             aria-live="polite"
             className="font-mono text-xs font-medium text-foreground"
           >
-            {activePoint.label}: {formatRupiah(activePoint.cashInflowIdr)} (
-            {activePoint.transactionCount} transaksi)
+            {activePoint.label}: {formatRupiah(activePoint.total_rp)} (
+            {activePoint.jumlah_transaksi} transaksi)
           </p>
         )}
       </div>
@@ -194,25 +196,25 @@ export function PickupMethodCard({
 
       <div className="grid gap-4">
         {breakdown.map((item) => {
-          const label = PICKUP_METHOD_LABELS[item.pickupMethod];
+          const label = PICKUP_METHOD_LABELS[item.metode_pengambilan];
           return (
-            <div key={item.pickupMethod} className="grid gap-2">
+            <div key={item.metode_pengambilan} className="grid gap-2">
               <div className="flex items-center justify-between gap-2 text-[13px]">
                 <span className="text-foreground">{label}</span>
                 <span className="font-mono text-foreground">
-                  {item.percentage}%
+                  {item.persentase}%
                 </span>
               </div>
               <div
                 role="progressbar"
-                aria-label={`${label}: ${item.percentage}% (${item.count} transaksi)`}
+                aria-label={`${label}: ${item.persentase}% (${item.jumlah} transaksi)`}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={item.percentage}
+                aria-valuenow={item.persentase}
                 className="h-1.5 w-full overflow-hidden rounded-full bg-muted"
               >
                 <div
-                  style={{ width: `${item.percentage}%` }}
+                  style={{ width: `${item.persentase}%` }}
                   className="h-full rounded-full bg-primary transition-[width]"
                 />
               </div>
@@ -225,15 +227,15 @@ export function PickupMethodCard({
 }
 
 export function HarvestVsRestockCard({
-  harvestedWeightKg,
-  harvestedFishCount,
-  restockedWeightKg,
-  restockedFishCount,
+  panen_berat_kg,
+  panen_ekor,
+  masuk_berat_kg,
+  masuk_ekor,
 }: {
-  harvestedWeightKg: number;
-  harvestedFishCount: number;
-  restockedWeightKg: number;
-  restockedFishCount: number;
+  panen_berat_kg: number;
+  panen_ekor: number;
+  masuk_berat_kg: number;
+  masuk_ekor: number;
 }) {
   return (
     <Card className="gap-4 p-5 md:p-6">
@@ -246,10 +248,10 @@ export function HarvestVsRestockCard({
           Total Panen Kolam
         </span>
         <span className="font-mono text-[22px] font-semibold tracking-tight text-foreground">
-          {formatKg(harvestedWeightKg)} kg
+          {formatKg(panen_berat_kg)} kg
         </span>
         <span className="font-mono text-xs text-muted-foreground">
-          {harvestedFishCount.toLocaleString('id-ID')} ekor
+          {panen_ekor.toLocaleString('id-ID')} ekor
         </span>
       </div>
 
@@ -258,10 +260,10 @@ export function HarvestVsRestockCard({
           Dimasukkan ke Stok Jual
         </span>
         <span className="font-mono text-[22px] font-semibold tracking-tight text-foreground">
-          {formatKg(restockedWeightKg)} kg
+          {formatKg(masuk_berat_kg)} kg
         </span>
         <span className="font-mono text-xs text-muted-foreground">
-          {restockedFishCount.toLocaleString('id-ID')} ekor
+          {masuk_ekor.toLocaleString('id-ID')} ekor
         </span>
       </div>
 

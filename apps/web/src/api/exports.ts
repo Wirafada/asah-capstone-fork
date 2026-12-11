@@ -2,17 +2,19 @@ import axios from 'axios';
 import { apiClient } from './client';
 import { describeApiError, type ApiFailure } from './error';
 import type { InventoryReason } from './inventory';
+import type { SumberData } from './product';
 import type { PickupMethod, TransactionStatus } from './transaction';
 
 export type ExportDataset = 'transactions' | 'harvests' | 'inventory-movements';
 
 export interface ExportFilterParams {
-  dateFrom?: string;
-  dateTo?: string;
-  pickupMethod?: PickupMethod;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
+  metode_pengambilan?: PickupMethod;
   status?: TransactionStatus;
-  pondLocation?: string;
-  reason?: InventoryReason;
+  kolam?: string;
+  jenis?: InventoryReason;
+  sumber_data?: SumberData;
 }
 
 const DEFAULT_FILENAMES: Record<ExportDataset, string> = {
@@ -27,7 +29,14 @@ function extractFilename(
 ): string {
   if (!contentDisposition) return fallback;
   const match = /filename="?([^";\r\n]+)"?/i.exec(contentDisposition);
-  return match?.[1]?.trim() || fallback;
+  const raw = match?.[1]?.trim();
+  if (!raw) return fallback;
+  const sanitized = raw
+    .replace(/^.*[/\\]/, '')
+    .replace(/[^a-zA-Z0-9._-]/g, '_');
+  return sanitized && sanitized !== '.' && sanitized !== '..'
+    ? sanitized
+    : fallback;
 }
 
 export async function describeExportError(error: unknown): Promise<ApiFailure> {
@@ -66,12 +75,15 @@ export async function downloadCsvExport(
 ): Promise<string> {
   const response = await apiClient.get<Blob>(`/admin/exports/${dataset}.csv`, {
     params: {
-      ...(params.dateFrom ? { dateFrom: params.dateFrom } : {}),
-      ...(params.dateTo ? { dateTo: params.dateTo } : {}),
-      ...(params.pickupMethod ? { pickupMethod: params.pickupMethod } : {}),
+      ...(params.tanggal_mulai ? { tanggal_mulai: params.tanggal_mulai } : {}),
+      ...(params.tanggal_akhir ? { tanggal_akhir: params.tanggal_akhir } : {}),
+      ...(params.metode_pengambilan
+        ? { metode_pengambilan: params.metode_pengambilan }
+        : {}),
       ...(params.status ? { status: params.status } : {}),
-      ...(params.pondLocation ? { pondLocation: params.pondLocation } : {}),
-      ...(params.reason ? { reason: params.reason } : {}),
+      ...(params.kolam ? { kolam: params.kolam } : {}),
+      ...(params.jenis ? { jenis: params.jenis } : {}),
+      ...(params.sumber_data ? { sumber_data: params.sumber_data } : {}),
     },
     responseType: 'blob',
     timeout: 60_000,

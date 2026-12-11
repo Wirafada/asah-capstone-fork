@@ -5,7 +5,7 @@ import {
   parseDecimalToHundredths,
 } from './format';
 
-export type StorefrontPickupMethod = 'pickup_at_store' | 'cod' | 'deliver';
+export type StorefrontPickupMethod = 'lokasi' | 'cod' | 'antar';
 
 export interface StorefrontPickupOption {
   value: StorefrontPickupMethod;
@@ -15,9 +15,9 @@ export interface StorefrontPickupOption {
 }
 
 const PICKUP_AT_STORE_OPTION: StorefrontPickupOption = {
-  value: 'pickup_at_store',
-  label: 'Ambil di Tempat',
-  messageLabel: 'Ambil di Tempat',
+  value: 'lokasi',
+  label: 'Ambil di Lokasi',
+  messageLabel: 'Ambil di Lokasi',
   description: 'Datang langsung ke lokasi usaha sesuai jam operasional.',
 };
 
@@ -30,7 +30,7 @@ export const STOREFRONT_PICKUP_OPTIONS: StorefrontPickupOption[] = [
     description: 'Pesanan diantar, lalu dibayar tunai saat Anda terima.',
   },
   {
-    value: 'deliver',
+    value: 'antar',
     label: 'Diantar / Kurir',
     messageLabel: 'Diantar / Kurir',
     description:

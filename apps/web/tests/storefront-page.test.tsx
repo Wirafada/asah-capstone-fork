@@ -11,16 +11,19 @@ vi.mock('../src/api/product', async (original) => ({
 }));
 
 const baseProduct: PublicProduct = {
-  name: 'Ikan Gurame Segar',
-  description: 'Gurame sehat dari kolam sendiri.',
-  pricePerKgIdr: 45000,
-  avgFishPerKg: 2.5,
-  minOrderKg: 1,
-  availableWeightKg: 26.9,
-  imageUrl: null,
-  whatsappNumber: '6281234567890',
-  storeAddress: 'Jl. Raya Kolam Mandiri No. 12, Bogor',
-  operatingHours: 'Senin–Minggu, 07.00–17.00 WIB',
+  nama_produk: 'Ikan Gurame Segar',
+  deskripsi: 'Gurame konsumsi dari kolam sendiri',
+  harga_per_kg_rp: 45000,
+  rata_ikan_per_kg: 2.5,
+  minimal_pemesanan_kg: 1,
+  saldo_kg: 26.9,
+  url_foto: null,
+  nomor_whatsapp: '6281234567890',
+  alamat: 'Kabupaten Jombang, Jawa Timur',
+  jam_operasional: 'Senin–Minggu, 07.00–17.00 WIB',
+  tanggal_update: '2026-11-24',
+  sumber_data: 'sistem',
+  ref_sumber: '',
 };
 
 function openStorefront(product: Partial<PublicProduct> = {}) {
@@ -62,7 +65,7 @@ describe('StorefrontPage', () => {
       'Rp 45.000/ kg',
     );
     expect(
-      screen.getByText('Gurame sehat dari kolam sendiri.'),
+      screen.getByText('Gurame konsumsi dari kolam sendiri'),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('img', { name: 'Foto Ikan Gurame Segar' }),
@@ -70,7 +73,7 @@ describe('StorefrontPage', () => {
 
     const footer = screen.getByRole('contentinfo');
     expect(
-      within(footer).getByText('Jl. Raya Kolam Mandiri No. 12, Bogor'),
+      within(footer).getByText('Kabupaten Jombang, Jawa Timur'),
     ).toBeInTheDocument();
     expect(
       within(footer).getByText('Senin–Minggu, 07.00–17.00 WIB'),
@@ -117,8 +120,8 @@ describe('StorefrontPage', () => {
 
     const cases = [
       {
-        radio: /^Ambil di Tempat/,
-        label: 'Ambil di Tempat',
+        radio: /^Ambil di Lokasi/,
+        label: 'Ambil di Lokasi',
       },
       {
         radio: /^COD \(Bayar saat Terima\)/,
@@ -159,7 +162,7 @@ describe('StorefrontPage', () => {
   });
 
   it('validates the minimum order and decimal precision before enabling the CTA', async () => {
-    openStorefront({ minOrderKg: 2 });
+    openStorefront({ minimal_pemesanan_kg: 2 });
     const weightInput = await screen.findByLabelText('Berat yang diinginkan');
     expect(weightInput).toHaveValue('2');
     expect(screen.getByRole('button', { name: '1 kg' })).toBeDisabled();
@@ -195,7 +198,7 @@ describe('StorefrontPage', () => {
   });
 
   it('warns when the order exceeds ready stock and lets the customer cap it', async () => {
-    openStorefront({ availableWeightKg: 4.5 });
+    openStorefront({ saldo_kg: 4.5 });
     const user = userEvent.setup();
     const weightInput = await screen.findByLabelText('Berat yang diinginkan');
     await user.clear(weightInput);
@@ -223,11 +226,11 @@ describe('StorefrontPage', () => {
   });
 
   it('switches to a stock inquiry CTA when ready stock is zero', async () => {
-    openStorefront({ availableWeightKg: 0 });
+    openStorefront({ saldo_kg: 0 });
     expect(await screen.findByText('Stok sedang kosong')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Nama Anda/)).not.toBeInTheDocument();
     expect(
-      screen.queryByRole('radio', { name: /^Ambil di Tempat/ }),
+      screen.queryByRole('radio', { name: /^Ambil di Lokasi/ }),
     ).not.toBeInTheDocument();
 
     expect(getWhatsappLink(/Tanya Ketersediaan Stok via WhatsApp/).text).toBe(
@@ -267,12 +270,12 @@ describe('StorefrontPage', () => {
   });
 
   it('refreshes live stock when the customer returns to the tab', async () => {
-    openStorefront({ availableWeightKg: 0 });
+    openStorefront({ saldo_kg: 0 });
     expect(await screen.findByText('Stok sedang kosong')).toBeInTheDocument();
 
     vi.mocked(fetchPublicProduct).mockResolvedValue({
       ...baseProduct,
-      availableWeightKg: 30,
+      saldo_kg: 30,
     });
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,

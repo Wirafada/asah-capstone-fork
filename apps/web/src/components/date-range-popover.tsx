@@ -174,7 +174,9 @@ export function DateRangePopover({
         </div>
 
         {validationError && (
-          <p className="text-[13px] text-destructive">{validationError}</p>
+          <p role="alert" className="text-[13px] text-destructive">
+            {validationError}
+          </p>
         )}
 
         <div className="flex justify-end gap-2">

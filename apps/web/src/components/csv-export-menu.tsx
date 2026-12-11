@@ -12,13 +12,13 @@ const EXPORT_ITEMS: { dataset: ExportDataset; label: string }[] = [
 ];
 
 export function CsvExportMenu({
-  dateFrom,
-  dateTo,
+  tanggal_mulai,
+  tanggal_akhir,
   id,
   align = 'end',
 }: {
-  dateFrom?: string;
-  dateTo?: string;
+  tanggal_mulai?: string;
+  tanggal_akhir?: string;
   id?: string;
   align?: 'start' | 'end';
 }) {
@@ -38,8 +38,8 @@ export function CsvExportMenu({
 
   async function handleDownload(dataset: ExportDataset) {
     const ok = await exportCsv(dataset, {
-      ...(dateFrom ? { dateFrom } : {}),
-      ...(dateTo ? { dateTo } : {}),
+      ...(tanggal_mulai ? { tanggal_mulai } : {}),
+      ...(tanggal_akhir ? { tanggal_akhir } : {}),
     });
     if (ok) {
       closePopover(true);

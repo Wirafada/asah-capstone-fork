@@ -127,8 +127,48 @@ export function buildWhatsappStockInquiryMessage(params: {
   return `Halo Admin, saya melihat stok *${params.productName}* di website sedang habis. ${request} Terima kasih!`;
 }
 
-export function buildWhatsappUrl(phone: string, message: string): string {
+export const MIN_DASHBOARD_DATE = '1970-01-01';
+export const MAX_DASHBOARD_SPAN_DAYS = 1827;
+
+export function diffCalendarDaysInclusive(
+  dateFrom: string,
+  dateTo: string,
+): number {
+  const [fy, fm, fd] = dateFrom.split('-').map(Number);
+  const [ty, tm, td] = dateTo.split('-').map(Number);
+  const fromDt = new Date(0);
+  fromDt.setUTCFullYear(fy!, fm! - 1, fd!);
+  fromDt.setUTCHours(0, 0, 0, 0);
+  const toDt = new Date(0);
+  toDt.setUTCFullYear(ty!, tm! - 1, td!);
+  toDt.setUTCHours(0, 0, 0, 0);
+  return Math.round((toDt.getTime() - fromDt.getTime()) / 86_400_000) + 1;
+}
+
+export function isValidHttpUrl(value: string): boolean {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    if (
+      typeof window !== 'undefined' &&
+      window.location.protocol === 'https:'
+    ) {
+      return parsed.protocol === 'https:';
+    }
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function buildWhatsappUrl(
+  phone: string,
+  message: string,
+): string | null {
   const normalized = normalizeWhatsappInput(phone);
+  if (!/^62[0-9]{7,13}$/.test(normalized)) {
+    return null;
+  }
   return `https://wa.me/${normalized}?text=${encodeURIComponent(message)}`;
 }
 
@@ -292,11 +332,11 @@ export function formatHarvestAverage(
 }
 
 export function buildHarvestRestockNote(harvest: {
-  harvestDate: string;
-  pondLocation: string;
+  tanggal_panen: string;
+  kolam: string;
 }): string {
-  const dateLabel = formatCalendarDate(harvest.harvestDate);
-  const pond = harvest.pondLocation.trim();
+  const dateLabel = formatCalendarDate(harvest.tanggal_panen);
+  const pond = harvest.kolam.trim();
   const note = pond
     ? `Hasil sortir panen ${pond} — ${dateLabel}`
     : `Hasil sortir panen — ${dateLabel}`;
@@ -331,21 +371,21 @@ export function formatDateRangeLabel(
   return `${formatSingle(start)}–${formatSingle(end)}`;
 }
 
-export type TransactionPickupMethod = 'pickup_at_store' | 'cod' | 'deliver';
+export type TransactionPickupMethod = 'lokasi' | 'cod' | 'antar';
 
 export const PICKUP_METHOD_LABELS: Record<TransactionPickupMethod, string> = {
-  pickup_at_store: 'Ambil di Toko',
+  lokasi: 'Ambil di Lokasi',
   cod: 'COD',
-  deliver: 'Diantar',
+  antar: 'Diantar',
 };
 
 export const PICKUP_METHOD_OPTIONS: {
   value: TransactionPickupMethod;
   label: string;
 }[] = [
-  { value: 'pickup_at_store', label: 'Ambil di Toko' },
+  { value: 'lokasi', label: 'Ambil di Lokasi' },
   { value: 'cod', label: 'COD' },
-  { value: 'deliver', label: 'Diantar' },
+  { value: 'antar', label: 'Diantar' },
 ];
 
 export function calculateCashInflowIdr(
@@ -376,36 +416,40 @@ export function formatJakartaTimeWib(isoString: string): string {
 }
 
 export function buildWhatsappTransactionReceipt(tx: {
-  transactionDate: string;
-  createdAt: string;
-  buyerName: string;
-  fishCount: number;
-  weightKg: number;
-  pricePerKgIdr: number;
-  pickupMethod: TransactionPickupMethod;
-  cashInflowIdr: number;
+  id_transaksi?: string;
+  tanggal_transaksi: string;
+  waktu_dicatat: string;
+  nama_pembeli: string;
+  jumlah_ekor: number;
+  berat_kg: number;
+  harga_per_kg_rp: number;
+  metode_pengambilan: TransactionPickupMethod;
+  total_rp: number;
 }): string {
-  const dateLabel = formatCalendarDate(tx.transactionDate);
-  const createdDate = new Date(tx.createdAt);
+  const dateLabel = formatCalendarDate(tx.tanggal_transaksi);
+  const createdDate = new Date(tx.waktu_dicatat);
   const sameJakartaDate =
     !Number.isNaN(createdDate.getTime()) &&
-    getTodayJakartaYmd(createdDate) === tx.transactionDate;
-  const timeLabel = sameJakartaDate ? formatJakartaTimeWib(tx.createdAt) : '—';
+    getTodayJakartaYmd(createdDate) === tx.tanggal_transaksi;
+  const timeLabel = sameJakartaDate
+    ? formatJakartaTimeWib(tx.waktu_dicatat)
+    : '—';
   const headerDate =
     timeLabel !== '—' ? `${dateLabel} • ${timeLabel}` : dateLabel;
-  const buyer = tx.buyerName.trim();
+  const buyer = tx.nama_pembeli.trim();
 
   return [
     '*STRUK PEMBELIAN — USAHA GURAME*',
     '',
+    ...(tx.id_transaksi ? [`No. Transaksi: ${tx.id_transaksi}`] : []),
     headerDate,
     ...(buyer ? [`Pembeli: ${buyer}`] : []),
-    `Jumlah: ${tx.fishCount.toLocaleString('id-ID')} ekor`,
-    `Berat: ${formatKg(tx.weightKg)} kg`,
-    `Harga: ${formatRupiah(tx.pricePerKgIdr)}/kg`,
-    `Pengambilan: ${PICKUP_METHOD_LABELS[tx.pickupMethod]}`,
+    `Jumlah: ${tx.jumlah_ekor.toLocaleString('id-ID')} ekor`,
+    `Berat: ${formatKg(tx.berat_kg)} kg`,
+    `Harga: ${formatRupiah(tx.harga_per_kg_rp)}/kg`,
+    `Pengambilan: ${PICKUP_METHOD_LABELS[tx.metode_pengambilan]}`,
     '',
-    `*Total Bayar: ${formatRupiah(tx.cashInflowIdr)}*`,
+    `*Total Bayar: ${formatRupiah(tx.total_rp)}*`,
     '',
     'Terima kasih atas pembelian Anda.',
   ].join('\n');

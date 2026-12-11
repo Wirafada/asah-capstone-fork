@@ -51,7 +51,7 @@ The Pond-Side Admin Shell (`AdminLayout`) wraps all authenticated admin routes w
 
 ### Desktop (`md:` and up)
 
-- **Collapsible `260px` sidebar:** Contains brand identity (`Usaha Gurame • Area Admin`), 5 primary `NavLink` items (`min-h-12`), and bottom account actions (`Ubah Kata Sandi`, `Keluar`). Toggled via the header's `PanelLeft` icon button (`aria-expanded`).
+- **Collapsible `260px` sidebar:** Sticky viewport-height (`h-dvh`, internally scrollable if needed) drawer containing brand identity (`Usaha Gurame • Area Admin`), 5 primary `NavLink` items (`min-h-12`), and bottom account actions (`Ubah Kata Sandi`, `Keluar`). Toggled via the header's `PanelLeft` icon button (`aria-expanded`).
 - **Sticky top header:** Displays the active route title, live stock badge, [ThemeToggle](design-system.md), and on `/dashboard` the right-aligned `CsvExportMenu` (`Unduh CSV`).
 
 ### Mobile (`< md`, 390px Pond-Side view)

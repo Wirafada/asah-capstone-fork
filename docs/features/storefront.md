@@ -4,11 +4,12 @@ The public storefront turns `/` into the customer-facing Gurame page: customers 
 
 ## Key files
 
-| Workspace        | Files                                                                                                                                                                        |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@fullstack/web` | `src/pages/storefront-page.tsx`, `src/hooks/use-public-product.ts`, `src/api/product.ts` (`fetchPublicProduct`), `src/lib/storefront.ts`, `src/lib/format.ts`, `src/app.tsx` |
-| Tests            | `apps/web/tests/storefront-page.test.tsx`, `apps/web/tests/status-page.test.tsx` (`/status` route)                                                                           |
-| `@fullstack/api` | No changes — reuses the public `GET /api/v1/product` endpoint from [Product & store settings](product-settings.md)                                                           |
+| Workspace        | Files                                                                                                                                                                                                                                                                  |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@fullstack/web` | `src/pages/storefront-page.tsx`, `src/hooks/use-public-product.ts`, `src/api/product.ts` (`fetchPublicProduct`), `src/lib/storefront.ts`, `src/lib/seo.ts`, `src/lib/seo-content.ts`, `src/lib/format.ts`, `src/app.tsx`, `public/og-gurame.jpg`, `public/favicon.svg` |
+| `@fullstack/api` | `src/services/seo.service.ts`, `src/controllers/seo.controller.ts`, `src/routes/seo.ts` (server-enhanced HTML injection + `robots.txt`, `sitemap.xml`, `llms.txt`)                                                                                                     |
+| Deploy           | `deploy/caddy/Caddyfile`, `deploy/web/nginx.conf`, `deploy/compose.yml`                                                                                                                                                                                                |
+| Tests            | `apps/web/tests/storefront-page.test.tsx`, `apps/web/tests/status-page.test.tsx` (`/status` route), `apps/api/tests/seo-http.test.ts`                                                                                                                                  |
 
 ---
 
@@ -63,7 +64,13 @@ Message templates are documented in [Development phases — Standard Bahasa Indo
 
 ### Store info footer
 
-Store address (`MapPin`) and operating hours (`Clock`, `font-mono`) from the product record (each row hidden when empty), plus a subtle **Masuk Admin** link to `/login`.
+Store address (`MapPin`) and operating hours (`Clock`, `font-mono`) from the product record (each row hidden when empty), without exposing an admin login link on the public storefront.
+
+### SEO & GEO storefront sections & technical endpoints
+
+- **Enriched storefront copy (`/`):** Below the hero and calculator grid, `StorefrontSeoSections` renders _Keunggulan Gurame Segar dari Kolam Sendiri_, _Area Pengambilan & Pengiriman Lokal_ (Kabupaten Jombang, Jawa Timur), and an accessible native `<details>` **FAQ** matching the `FAQPage` JSON-LD schema.
+- **Head & JSON-LD synchronization (`src/lib/seo.ts`):** Updates `<title>`, meta description, `<link rel="canonical">`, Open Graph / Twitter Card tags, and `#storefront-jsonld` (`WebSite`, `LocalBusiness` + `Store`, `Product` + `Offer`, `FAQPage`) from live product data and `visibilitychange` refreshes, while `RouteRobotsSync` applies `noindex, nofollow` to non-storefront routes (`/status`, `/login`, `/dashboard*`, `/developer*`, and 404).
+- **Server-enhanced HTML & GEO endpoints (`/api/v1/seo/*`):** In production, Caddy routes `/`, `/robots.txt`, `/sitemap.xml`, and `/llms.txt` on `APP_DOMAIN` to Express (`seo.service.ts`), injecting live PostgreSQL product metadata, escaped JSON-LD, and semantic `#root` fallback markup into the built Vite `index.html` fetched from `WEB_SHELL_URL`, while `ADMIN_DOMAIN`, `DEVELOPER_DOMAIN`, and `API_DOMAIN` return `X-Robots-Tag: noindex, nofollow` and `Disallow: /`.
 
 ---
 

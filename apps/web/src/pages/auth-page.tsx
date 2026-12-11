@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   CircleAlert,
   CircleCheck,
-  Eye,
-  EyeOff,
   Info,
   LoaderCircle,
   ShieldCheck,
@@ -19,6 +17,7 @@ import {
   signIn,
   type AuthFailure,
 } from '@/api/auth';
+import pondHeroAvif from '@/assets/pond-hero.avif';
 import pondHero from '@/assets/pond-hero.jpg';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Alert } from '@/components/ui/alert';
@@ -30,7 +29,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
+import { Input, PasswordInput } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/use-auth';
 
@@ -68,6 +67,7 @@ interface Field {
   type: 'email' | 'password';
   autoComplete: string;
   placeholder?: string;
+  enterKeyHint?: 'next' | 'done';
 }
 
 const fields: Record<Mode, Field[]> = {
@@ -78,12 +78,14 @@ const fields: Record<Mode, Field[]> = {
       type: 'email',
       autoComplete: 'username',
       placeholder: 'admin@usahagurame.id',
+      enterKeyHint: 'next',
     },
     {
       name: 'password',
       label: 'Kata sandi',
       type: 'password',
       autoComplete: 'current-password',
+      enterKeyHint: 'done',
     },
   ],
   forgot: [
@@ -93,6 +95,7 @@ const fields: Record<Mode, Field[]> = {
       type: 'email',
       autoComplete: 'email',
       placeholder: 'admin@usahagurame.id',
+      enterKeyHint: 'done',
     },
   ],
   reset: [
@@ -101,12 +104,14 @@ const fields: Record<Mode, Field[]> = {
       label: 'Kata sandi baru',
       type: 'password',
       autoComplete: 'new-password',
+      enterKeyHint: 'next',
     },
     {
       name: 'confirmPassword',
       label: 'Konfirmasi kata sandi baru',
       type: 'password',
       autoComplete: 'new-password',
+      enterKeyHint: 'done',
     },
   ],
   change: [
@@ -115,31 +120,32 @@ const fields: Record<Mode, Field[]> = {
       label: 'Kata sandi saat ini',
       type: 'password',
       autoComplete: 'current-password',
+      enterKeyHint: 'next',
     },
     {
       name: 'newPassword',
       label: 'Kata sandi baru',
       type: 'password',
       autoComplete: 'new-password',
+      enterKeyHint: 'next',
     },
     {
       name: 'confirmPassword',
       label: 'Konfirmasi kata sandi baru',
       type: 'password',
       autoComplete: 'new-password',
+      enterKeyHint: 'done',
     },
   ],
 };
 
 function AuthField({
   field,
-  visible,
   error,
   disabled,
   clearError,
 }: {
   field: Field;
-  visible: boolean;
   error?: string;
   disabled: boolean;
   clearError: () => void;
@@ -153,21 +159,38 @@ function AuthField({
   return (
     <div className="grid gap-2">
       <Label htmlFor={field.name}>{field.label}</Label>
-      <Input
-        id={field.name}
-        name={field.name}
-        type={field.type === 'password' && visible ? 'text' : field.type}
-        autoComplete={field.autoComplete}
-        placeholder={field.placeholder}
-        autoCorrect={field.type === 'email' ? 'off' : undefined}
-        autoCapitalize={field.type === 'email' ? 'none' : undefined}
-        spellCheck={field.type === 'email' ? false : undefined}
-        required
-        disabled={disabled}
-        aria-invalid={!!error}
-        aria-describedby={describedBy}
-        onChange={clearError}
-      />
+      {field.type === 'password' ? (
+        <PasswordInput
+          id={field.name}
+          name={field.name}
+          autoComplete={field.autoComplete}
+          placeholder={field.placeholder}
+          enterKeyHint={field.enterKeyHint}
+          spellCheck={false}
+          required
+          disabled={disabled}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+          onChange={clearError}
+        />
+      ) : (
+        <Input
+          id={field.name}
+          name={field.name}
+          type={field.type}
+          autoComplete={field.autoComplete}
+          placeholder={field.placeholder}
+          enterKeyHint={field.enterKeyHint}
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          required
+          disabled={disabled}
+          aria-invalid={!!error}
+          aria-describedby={describedBy}
+          onChange={clearError}
+        />
+      )}
       {hint && (
         <p
           id={`${field.name}-hint`}
@@ -194,7 +217,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
       ? (new URLSearchParams(window.location.hash.slice(1)).get('token') ?? '')
       : '',
   );
-  const [showPasswords, setShowPasswords] = useState(false);
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const [failure, setFailure] = useState<AuthFailure | null>(null);
@@ -298,7 +320,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
 
   const flash = (location.state as { success?: string } | null)?.success;
   const invalidLink = mode === 'reset' && !/^[A-Za-z0-9_-]{43}$/.test(token);
-  const hasPasswordField = fields[mode].some((f) => f.type === 'password');
 
   function clearFieldError(name: string) {
     if (!failure?.fields[name]) return;
@@ -370,7 +391,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
         <AuthField
           key={field.name}
           field={field}
-          visible={showPasswords}
           disabled={pending || invalidLink}
           clearError={() => clearFieldError(field.name)}
           {...(failure?.fields[field.name]
@@ -378,25 +398,6 @@ export function AuthPage({ mode }: { mode: Mode }) {
             : {})}
         />
       ))}
-
-      {hasPasswordField && (
-        <button
-          type="button"
-          aria-pressed={showPasswords}
-          disabled={pending || invalidLink}
-          onClick={() => setShowPasswords((v) => !v)}
-          className="inline-flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground disabled:pointer-events-none disabled:opacity-50"
-        >
-          {showPasswords ? (
-            <EyeOff className="size-[18px]" aria-hidden="true" />
-          ) : (
-            <Eye className="size-[18px]" aria-hidden="true" />
-          )}
-          <span>
-            {showPasswords ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
-          </span>
-        </button>
-      )}
 
       {mode === 'login' && (
         <Link
@@ -466,16 +467,18 @@ export function AuthPage({ mode }: { mode: Mode }) {
   return (
     <main className="grid min-h-svh bg-background text-foreground lg:grid-cols-2">
       <aside className="relative hidden flex-col justify-between overflow-hidden bg-[var(--brand-forest)] p-12 text-[var(--brand-forest-foreground)] lg:flex">
-        <img
-          src={pondHero}
-          alt=""
-          width={720}
-          height={960}
-          loading="lazy"
-          decoding="async"
-          aria-hidden="true"
-          className="absolute inset-0 size-full object-cover"
-        />
+        <picture>
+          <source type="image/avif" srcSet={pondHeroAvif} />
+          <img
+            src={pondHero}
+            alt=""
+            width={720}
+            height={960}
+            decoding="async"
+            aria-hidden="true"
+            className="absolute inset-0 size-full object-cover"
+          />
+        </picture>
         <div
           aria-hidden="true"
           className="absolute inset-0 bg-gradient-to-t from-[var(--dark-canvas)] via-transparent to-[var(--brand-forest)] opacity-80"
@@ -506,18 +509,22 @@ export function AuthPage({ mode }: { mode: Mode }) {
         </div>
 
         <div className="flex flex-1 flex-col gap-8 p-5 sm:p-10">
-          <div className="flex items-center justify-between gap-3">
-            <Link
-              to={mode === 'login' ? '/' : '/login'}
-              className="inline-flex min-h-11 items-center gap-2.5 text-[13px] text-foreground underline-offset-4 hover:underline"
-            >
-              <ArrowLeft className="size-[18px]" aria-hidden="true" />
-              <span>
-                {mode === 'login'
-                  ? 'Kembali ke beranda'
-                  : 'Kembali ke halaman masuk'}
-              </span>
-            </Link>
+          <div
+            className={
+              mode === 'login'
+                ? 'flex items-center justify-end gap-3'
+                : 'flex items-center justify-between gap-3'
+            }
+          >
+            {mode !== 'login' && (
+              <Link
+                to="/login"
+                className="inline-flex min-h-11 items-center gap-2.5 text-[13px] text-foreground underline-offset-4 hover:underline"
+              >
+                <ArrowLeft className="size-[18px]" aria-hidden="true" />
+                <span>Kembali ke halaman masuk</span>
+              </Link>
+            )}
             <ThemeToggle />
           </div>
 

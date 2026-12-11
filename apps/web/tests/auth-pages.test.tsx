@@ -170,6 +170,22 @@ describe('authentication routes and forms', () => {
   });
   it('validates required fields and prevents submitting empty credentials', async () => {
     open('/login');
+    expect(
+      screen.queryByRole('link', { name: /Kembali ke beranda/i }),
+    ).not.toBeInTheDocument();
+    const passwordInput = screen.getByLabelText('Kata sandi', { exact: true });
+    expect(passwordInput).not.toHaveAttribute('placeholder');
+    expect(passwordInput).toHaveAttribute('type', 'password');
+
+    const toggleButton = screen.getByRole('button', {
+      name: 'Tampilkan kata sandi',
+    });
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'false');
+    expect(toggleButton).toHaveAttribute('aria-describedby');
+    await userEvent.click(toggleButton);
+    expect(passwordInput).toHaveAttribute('type', 'text');
+    expect(toggleButton).toHaveAttribute('aria-pressed', 'true');
+
     await userEvent.click(screen.getByRole('button', { name: 'Masuk' }));
     expect(screen.getByText('Email wajib diisi.')).toBeInTheDocument();
     expect(screen.getByLabelText('Email')).toHaveAttribute(

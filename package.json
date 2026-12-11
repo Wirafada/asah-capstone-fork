@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "engines": {
     "node": ">=26 <27",
@@ -14,7 +15,7 @@
     "dev": "concurrently --kill-others --names api,web --prefix-colors cyan,magenta \"npm run dev:api\" \"npm run dev:web\"",
     "dev:api": "npm run dev --workspace @fullstack/api",
     "dev:web": "npm run dev --workspace @fullstack/web",
-    "build": "npm run build --workspaces",
+    "build": "npm run build --workspace @fullstack/seo && npm run build --workspace @fullstack/api && npm run build --workspace @fullstack/web",
     "lint": "eslint . --max-warnings 0",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",

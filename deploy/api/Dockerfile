@@ -31,9 +31,10 @@ RUN npm ci --omit=dev --workspace @fullstack/api --include-workspace-root \
 COPY --from=build /app/packages/seo/dist ./packages/seo/dist
 COPY --from=build /app/apps/api/dist ./apps/api/dist
 COPY data/sintetis/produk_toko.csv ./data/sintetis/produk_toko.csv
+COPY --chmod=755 deploy/api/start.sh ./deploy/api/start.sh
 
 USER node
 
 EXPOSE 3000
 
-CMD ["node", "apps/api/dist/server.js"]
+CMD ["./deploy/api/start.sh"]

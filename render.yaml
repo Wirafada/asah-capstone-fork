@@ -1,0 +1,85 @@
+services:
+  - type: web
+    name: usaha-gurame-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./deploy/api/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/v1/health
+    domains:
+      - api.example.com
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: '3000'
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=384
+      - key: TRUST_PROXY
+        value: '1'
+      - key: AUTO_SEED_PRODUCT
+        value: 'true'
+      - key: CLIENT_ORIGIN
+        sync: false
+      - key: ADMIN_ORIGIN
+        sync: false
+      - key: DEVELOPER_ORIGIN
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_ISSUER
+        value: usaha-gurame-api
+      - key: JWT_AUDIENCE
+        value: usaha-gurame-admin
+      - key: ACCESS_TOKEN_TTL_SECONDS
+        value: '900'
+      - key: REFRESH_TOKEN_TTL_SECONDS
+        value: '604800'
+      - key: PASSWORD_RESET_TTL_SECONDS
+        value: '1800'
+      - key: DEVELOPER_ACCESS_KEY
+        sync: false
+      - key: DS_API_KEY
+        sync: false
+      - key: LOGIN_RATE_LIMIT
+        value: '10'
+      - key: LOGIN_RATE_WINDOW_SECONDS
+        value: '900'
+      - key: RECOVERY_RATE_LIMIT
+        value: '5'
+      - key: RECOVERY_RATE_WINDOW_SECONDS
+        value: '900'
+      - key: REFRESH_RATE_LIMIT
+        value: '30'
+      - key: REFRESH_RATE_WINDOW_SECONDS
+        value: '900'
+      - key: CHANGE_PASSWORD_RATE_LIMIT
+        value: '5'
+      - key: CHANGE_PASSWORD_RATE_WINDOW_SECONDS
+        value: '900'
+      - key: RESET_PASSWORD_RATE_LIMIT
+        value: '5'
+      - key: RESET_PASSWORD_RATE_WINDOW_SECONDS
+        value: '900'
+      - key: ADMIN_NAME
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        sync: false
+      - key: SMTP_PORT
+        sync: false
+      - key: SMTP_SECURE
+        sync: false
+      - key: SMTP_REQUIRE_TLS
+        sync: false
+      - key: SMTP_USER
+        sync: false
+      - key: SMTP_PASSWORD
+        sync: false
+      - key: MAIL_FROM
+        sync: false

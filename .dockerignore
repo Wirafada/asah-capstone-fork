@@ -12,8 +12,8 @@ apps/*/.env.*
 apps/*/dist
 coverage
 docs
-deploy/.env
-deploy/.env.*
-deploy/scripts
-deploy/caddy
-deploy/compose.yml
+vercel.json
+render.yaml
+deploy/api/.env
+deploy/api/.env.*
+!deploy/api/.env.example

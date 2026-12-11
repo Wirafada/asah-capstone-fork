@@ -49,6 +49,7 @@ beforeEach(() => {
 
 afterEach(() => {
   Reflect.deleteProperty(document, 'visibilityState');
+  document.getElementById('storefront-initial-data')?.remove();
 });
 
 describe('StorefrontPage', () => {
@@ -79,8 +80,8 @@ describe('StorefrontPage', () => {
       within(footer).getByText('Senin–Minggu, 07.00–17.00 WIB'),
     ).toBeInTheDocument();
     expect(
-      within(footer).getByRole('link', { name: 'Masuk Admin' }),
-    ).toHaveAttribute('href', '/login');
+      within(footer).queryByRole('link', { name: /Masuk Admin/i }),
+    ).not.toBeInTheDocument();
     expect(fetchPublicProduct).toHaveBeenCalledTimes(1);
   });
 
@@ -289,5 +290,87 @@ describe('StorefrontPage', () => {
     expect(
       screen.getByRole('link', { name: /Pesan Sekarang via WhatsApp/ }),
     ).toBeInTheDocument();
+
+    const jsonLd = document.getElementById('storefront-jsonld')?.textContent;
+    expect(jsonLd).toContain('"availability":"https://schema.org/InStock"');
+  });
+
+  it('syncs document SEO metadata, JSON-LD, and renders GEO/FAQ sections', async () => {
+    openStorefront();
+
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Keunggulan Gurame Segar dari Kolam Sendiri',
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: /Area Pengambilan & Pengiriman Lokal/,
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', {
+        name: 'Pertanyaan yang Sering Diajukan (FAQ)',
+      }),
+    ).toBeInTheDocument();
+
+    expect(document.title).toBe(
+      'Ikan Gurame Segar Jombang — Rp 45.000/kg | Usaha Gurame',
+    );
+    expect(
+      document
+        .querySelector('meta[name="description"]')
+        ?.getAttribute('content'),
+    ).toContain('Rp 45.000/kg');
+    expect(
+      document.querySelector('meta[name="robots"]')?.getAttribute('content'),
+    ).toBe('index, follow');
+    expect(
+      document.querySelector('link[rel="canonical"]')?.getAttribute('href'),
+    ).toBe(`${window.location.origin}/`);
+    expect(
+      document
+        .querySelector('meta[property="og:image"]')
+        ?.getAttribute('content'),
+    ).toBe(`${window.location.origin}/og-gurame.jpg`);
+
+    const jsonLdScript = document.getElementById('storefront-jsonld');
+    expect(jsonLdScript).not.toBeNull();
+    const parsed = JSON.parse(jsonLdScript!.textContent ?? '{}');
+    expect(parsed['@graph']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          '@type': 'Product',
+          name: 'Ikan Gurame Segar',
+          offers: expect.objectContaining({
+            price: 45000,
+            priceCurrency: 'IDR',
+            availability: 'https://schema.org/InStock',
+          }),
+        }),
+        expect.objectContaining({
+          '@type': 'FAQPage',
+        }),
+      ]),
+    );
+  });
+
+  it('hydrates immediately from #storefront-initial-data without a loading flash', () => {
+    const script = document.createElement('script');
+    script.id = 'storefront-initial-data';
+    script.type = 'application/json';
+    script.textContent = JSON.stringify(baseProduct);
+    document.head.appendChild(script);
+
+    window.history.replaceState(null, '', '/');
+    render(<App />);
+
+    expect(
+      screen.queryByRole('status', { name: /Memuat/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('heading', { name: 'Ikan Gurame Segar' }),
+    ).toBeInTheDocument();
+    expect(fetchPublicProduct).not.toHaveBeenCalled();
   });
 });

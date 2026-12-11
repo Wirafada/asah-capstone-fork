@@ -149,6 +149,9 @@ export function isValidHttpUrl(value: string): boolean {
   if (!value) return false;
   try {
     const parsed = new URL(value);
+    if (parsed.username || parsed.password) {
+      return false;
+    }
     if (
       typeof window !== 'undefined' &&
       window.location.protocol === 'https:'

@@ -13,11 +13,49 @@ const LOADING_STATE: PublicProductState = {
   error: null,
 };
 
+const INITIAL_DATA_SCRIPT_ID = 'storefront-initial-data';
+
+function isValidInitialProduct(value: unknown): value is PublicProduct {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    typeof candidate.nama_produk === 'string' &&
+    typeof candidate.harga_per_kg_rp === 'number' &&
+    typeof candidate.rata_ikan_per_kg === 'number' &&
+    typeof candidate.minimal_pemesanan_kg === 'number' &&
+    typeof candidate.saldo_kg === 'number' &&
+    typeof candidate.nomor_whatsapp === 'string'
+  );
+}
+
+function readInitialStorefrontProduct(): PublicProduct | null {
+  if (typeof document === 'undefined') return null;
+  const el = document.getElementById(INITIAL_DATA_SCRIPT_ID);
+  if (!el?.textContent) return null;
+  try {
+    const parsed: unknown = JSON.parse(el.textContent);
+    el.remove();
+    return isValidInitialProduct(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function usePublicProduct() {
-  const [state, setState] = useState<PublicProductState>(LOADING_STATE);
+  const [initialProduct] = useState<PublicProduct | null>(() =>
+    readInitialStorefrontProduct(),
+  );
+  const [state, setState] = useState<PublicProductState>(() =>
+    initialProduct
+      ? { status: 'ready', product: initialProduct, error: null }
+      : LOADING_STATE,
+  );
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
+    if (attempt === 0 && initialProduct) {
+      return;
+    }
     const controller = new AbortController();
     void fetchPublicProduct(controller.signal).then(
       (product) => {
@@ -36,7 +74,7 @@ export function usePublicProduct() {
       },
     );
     return () => controller.abort();
-  }, [attempt]);
+  }, [attempt, initialProduct]);
 
   useEffect(() => {
     let controller: AbortController | null = null;

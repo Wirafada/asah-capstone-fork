@@ -1,7 +1,8 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Calculator,
+  ChevronDown,
   CircleAlert,
   Clock,
   Fish,
@@ -10,8 +11,11 @@ import {
   MapPin,
   MessageCircle,
   Scale,
+  Truck,
 } from 'lucide-react';
 import type { PublicProduct } from '@/api/product';
+import gurameFallback480Avif from '@/assets/gurame-fallback-480.avif';
+import gurameFallback800Avif from '@/assets/gurame-fallback-800.avif';
 import gurameFallback from '@/assets/gurame-fallback.jpg';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Alert } from '@/components/ui/alert';
@@ -37,6 +41,12 @@ import {
   isValidHttpUrl,
   numberToHundredths,
 } from '@/lib/format';
+import { setRobotsMeta, syncStorefrontHead } from '@/lib/seo';
+import {
+  STOREFRONT_HIGHLIGHTS,
+  STOREFRONT_SERVICE_AREAS,
+  buildStorefrontFaqs,
+} from '@/lib/seo-content';
 import {
   MAX_CUSTOMER_NAME_LENGTH,
   QUICK_PICK_KG,
@@ -98,7 +108,7 @@ function StorefrontHeader() {
 function StorefrontFooter({ product }: { product: PublicProduct | null }) {
   return (
     <footer className="border-t border-border bg-card">
-      <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 py-8 sm:px-8 md:grid-cols-[1fr_auto] md:items-end">
+      <div className="mx-auto grid w-full max-w-6xl gap-6 px-5 py-8 sm:px-8">
         <div className="grid gap-4">
           <p className="text-[15px] font-semibold">Usaha Gurame</p>
           {product && (product.alamat || product.jam_operasional) && (
@@ -134,12 +144,6 @@ function StorefrontFooter({ product }: { product: PublicProduct | null }) {
             </dl>
           )}
         </div>
-        <Link
-          to="/login"
-          className="inline-flex min-h-11 w-fit items-center text-[13px] text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          Masuk Admin
-        </Link>
       </div>
     </footer>
   );
@@ -151,10 +155,8 @@ function ProductHero({ product }: { product: PublicProduct }) {
     product.url_foto && isValidHttpUrl(product.url_foto)
       ? product.url_foto
       : null;
-  const imageSrc =
-    safeImageUrl && safeImageUrl !== failedImageUrl
-      ? safeImageUrl
-      : gurameFallback;
+  const activeRemoteImageUrl =
+    safeImageUrl && safeImageUrl !== failedImageUrl ? safeImageUrl : null;
   const inStock = numberToHundredths(product.saldo_kg) > 0;
   const stockLabel = inStock
     ? `Stok tersedia: ${formatKg(product.saldo_kg)} kg`
@@ -163,19 +165,38 @@ function ProductHero({ product }: { product: PublicProduct }) {
   return (
     <section aria-labelledby="storefront-product-name" className="grid gap-6">
       <div className="relative overflow-hidden rounded-[var(--radius-card)] border border-border bg-muted">
-        <img
-          src={imageSrc}
-          alt={`Foto ${product.nama_produk}`}
-          width={1200}
-          height={900}
-          decoding="async"
-          fetchPriority="high"
-          referrerPolicy="no-referrer"
-          onError={() => {
-            if (product.url_foto) setFailedImageUrl(product.url_foto);
-          }}
-          className="aspect-[4/3] w-full object-cover"
-        />
+        {activeRemoteImageUrl ? (
+          <img
+            src={activeRemoteImageUrl}
+            alt={`Foto ${product.nama_produk}`}
+            width={800}
+            height={600}
+            decoding="async"
+            fetchPriority="high"
+            referrerPolicy="no-referrer"
+            onError={() => {
+              if (product.url_foto) setFailedImageUrl(product.url_foto);
+            }}
+            className="aspect-[4/3] w-full object-cover"
+          />
+        ) : (
+          <picture>
+            <source
+              type="image/avif"
+              srcSet={`${gurameFallback480Avif} 480w, ${gurameFallback800Avif} 800w`}
+              sizes="(max-width: 1023px) calc(100vw - 40px), 560px"
+            />
+            <img
+              src={gurameFallback}
+              alt={`Foto ${product.nama_produk}`}
+              width={800}
+              height={600}
+              decoding="async"
+              fetchPriority="high"
+              className="aspect-[4/3] w-full object-cover"
+            />
+          </picture>
+        )}
       </div>
 
       <div className="grid gap-4">
@@ -572,8 +593,126 @@ function StorefrontError({
   );
 }
 
+function StorefrontSeoSections({ product }: { product: PublicProduct }) {
+  const faqs = buildStorefrontFaqs(product);
+  const locationLabel =
+    product.alamat.trim() || 'Kabupaten Jombang, Jawa Timur';
+
+  return (
+    <div className="mt-12 grid gap-10 border-t border-border pt-10">
+      <section aria-labelledby="keunggulan-heading" className="grid gap-4">
+        <div className="grid gap-1.5">
+          <h2
+            id="keunggulan-heading"
+            className="text-xl leading-[1.3] font-semibold tracking-[-0.02em]"
+          >
+            Keunggulan Gurame Segar dari Kolam Sendiri
+          </h2>
+          <p className="max-w-prose text-sm leading-[1.6] text-muted-foreground">
+            Informasi kualitas, ukuran konsumsi, dan cara penimbangan ikan
+            gurame segar sebelum Anda memesan via WhatsApp.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {STOREFRONT_HIGHLIGHTS.map((item) => (
+            <div
+              key={item.title}
+              className="grid gap-2 rounded-[var(--radius-card)] border border-border bg-card p-5"
+            >
+              <h3 className="text-base font-semibold tracking-[-0.01em]">
+                {item.title}
+              </h3>
+              <p className="text-[13px] leading-[1.6] text-muted-foreground">
+                {item.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="area-layanan-heading" className="grid gap-4">
+        <div className="grid gap-1.5">
+          <h2
+            id="area-layanan-heading"
+            className="flex items-center gap-2 text-xl leading-[1.3] font-semibold tracking-[-0.02em]"
+          >
+            <Truck className="size-5 text-primary" aria-hidden="true" />
+            Area Pengambilan &amp; Pengiriman Lokal
+          </h2>
+          <p className="max-w-prose text-sm leading-[1.6] text-muted-foreground">
+            Melayani pemesanan ikan gurame konsumsi di {locationLabel}
+            {product.jam_operasional.trim()
+              ? ` pada jam operasional ${product.jam_operasional.trim()}.`
+              : '.'}
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {STOREFRONT_SERVICE_AREAS.map((area) => (
+            <div
+              key={area.title}
+              className="grid gap-2 rounded-[var(--radius-card)] border border-border bg-card p-5"
+            >
+              <h3 className="text-base font-semibold tracking-[-0.01em]">
+                {area.title}
+              </h3>
+              <p className="text-[13px] leading-[1.6] text-muted-foreground">
+                {area.description}
+              </p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section aria-labelledby="faq-heading" className="grid gap-4">
+        <div className="grid gap-1.5">
+          <h2
+            id="faq-heading"
+            className="text-xl leading-[1.3] font-semibold tracking-[-0.02em]"
+          >
+            Pertanyaan yang Sering Diajukan (FAQ)
+          </h2>
+          <p className="max-w-prose text-sm leading-[1.6] text-muted-foreground">
+            Jawaban ringkas seputar harga per kilogram, ukuran ikan, metode COD,
+            dan konfirmasi pesanan WhatsApp.
+          </p>
+        </div>
+        <div className="grid gap-3">
+          {faqs.map((faq, index) => (
+            <details
+              key={faq.id}
+              open={index === 0}
+              className="seo-faq-details rounded-[var(--radius-card)] border border-border bg-card"
+            >
+              <summary className="seo-faq-summary flex min-h-12 cursor-pointer items-center justify-between gap-4 px-5 py-3.5 text-sm font-semibold text-foreground outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50">
+                <span>{faq.question}</span>
+                <ChevronDown
+                  className="seo-faq-chevron size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+              </summary>
+              <div className="border-t border-border px-5 py-4 text-[13px] leading-[1.7] text-muted-foreground">
+                <p>{faq.answer}</p>
+              </div>
+            </details>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function StorefrontPage() {
   const { state, retry } = usePublicProduct();
+
+  useEffect(() => {
+    setRobotsMeta('index, follow');
+  }, []);
+
+  useEffect(() => {
+    if (state.status === 'ready') {
+      syncStorefrontHead(state.product);
+    }
+  }, [state]);
 
   return (
     <div className="flex min-h-svh flex-col bg-background text-foreground">
@@ -584,13 +723,16 @@ export function StorefrontPage() {
           <StorefrontError message={state.error} onRetry={retry} />
         )}
         {state.status === 'ready' && (
-          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-10">
-            <ProductHero product={state.product} />
-            <OrderCalculator
-              key={state.product.minimal_pemesanan_kg}
-              product={state.product}
-            />
-          </div>
+          <>
+            <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:gap-10">
+              <ProductHero product={state.product} />
+              <OrderCalculator
+                key={state.product.minimal_pemesanan_kg}
+                product={state.product}
+              />
+            </div>
+            <StorefrontSeoSections product={state.product} />
+          </>
         )}
       </main>
       <StorefrontFooter

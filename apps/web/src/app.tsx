@@ -1,10 +1,18 @@
-import { lazy, Suspense } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect } from 'react';
+import {
+  BrowserRouter,
+  Link,
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+} from 'react-router-dom';
 import { LoaderCircle } from 'lucide-react';
 import { Toaster } from 'sonner';
 import { AdminLayout } from './components/admin-layout';
 import { AuthGuard } from './components/auth-guard';
 import { resolveAppMode, type AppMode } from './lib/app-mode';
+import { removeStorefrontJsonLd, setRobotsMeta } from './lib/seo';
 import { useTheme } from './lib/theme';
 import { AuthPage } from './pages/auth-page';
 import { DashboardPage } from './pages/dashboard-page';
@@ -63,6 +71,23 @@ function NotFoundPage() {
   );
 }
 
+function RouteRobotsSync({ mode }: { mode: AppMode }) {
+  const { pathname } = useLocation();
+  const isPublicStorefront =
+    (mode === 'all' || mode === 'customer') && pathname === '/';
+
+  useEffect(() => {
+    if (isPublicStorefront) {
+      setRobotsMeta('index, follow');
+      return;
+    }
+    setRobotsMeta('noindex, nofollow');
+    removeStorefrontJsonLd();
+  }, [isPublicStorefront]);
+
+  return null;
+}
+
 export default function App({
   mode = resolveAppMode(),
 }: {
@@ -75,6 +100,7 @@ export default function App({
 
   return (
     <BrowserRouter>
+      <RouteRobotsSync mode={mode} />
       <Routes>
         <Route
           path="/"

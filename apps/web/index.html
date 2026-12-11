@@ -5,20 +5,29 @@
     <meta name="referrer" content="strict-origin-when-cross-origin" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="color-scheme" content="light dark" />
-    <script>
-      try {
-        var scheme = localStorage.getItem('color-scheme');
-        if (scheme === 'light' || scheme === 'dark') {
-          var meta = document.querySelector('meta[name="color-scheme"]');
-          if (meta) meta.setAttribute('content', scheme);
-        }
-      } catch (e) {}
-    </script>
+    <script src="/theme-init.js"></script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="robots" content="noindex, nofollow" />
     <meta
       name="description"
-      content="Sistem pengelolaan usaha ikan gurame segar."
+      content="Jual ikan gurame segar langsung dari kolam di Kabupaten Jombang, Jawa Timur. Cek stok live, hitung estimasi harga per kg, dan pesan via WhatsApp (COD, ambil di lokasi, atau diantar)."
     />
-    <title>Usaha Gurame</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Usaha Gurame" />
+    <meta
+      property="og:title"
+      content="Ikan Gurame Segar Jombang — Harga per Kg &amp; Stok Live | Usaha Gurame"
+    />
+    <meta
+      property="og:description"
+      content="Jual ikan gurame segar langsung dari kolam di Kabupaten Jombang, Jawa Timur. Cek stok live, hitung estimasi harga per kg, dan pesan via WhatsApp (COD, ambil di lokasi, atau diantar)."
+    />
+    <meta property="og:image" content="/og-gurame.jpg" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>
+      Ikan Gurame Segar Jombang — Harga per Kg &amp; Stok Live | Usaha Gurame
+    </title>
   </head>
   <body>
     <div id="root"></div>
